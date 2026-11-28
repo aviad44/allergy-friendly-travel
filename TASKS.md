@@ -413,6 +413,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Operations & Cost
 
+- [x] Reserve ₪30/month of the shared Google budget exclusively for real on-site visitor search
+  - RATIONALE: Daily billing check (2026-11-28) showed this month's shared spend hit ₪135.2 of ₪150 (the 90% trip point), driven almost entirely by `content-pipeline`'s own automated daily discovery — meaning a real visitor searching the site got zero live results for the rest of the month, even though it was the background job, not visitor traffic, that used the budget up. User, unprompted: "בכל חודש להשאיר תקציב לחיפוש רגיל באתר כי זו כל מהות האתר" — live visitor search is the actual point of the site and must never be starved by an automated job.
+  - HOW-TO: Added `LIVE_SEARCH_RESERVE_ILS = 30` and `CONTENT_PIPELINE_SUB_CEILING_ILS = MONTHLY_BUDGET_ILS - LIVE_SEARCH_RESERVE_ILS` (₪120) to `content-pipeline`'s own copy of the shared budget guard (`supabase/functions/content-pipeline/index.ts`). `isMonthlyBudgetExceeded()` now blocks discovery once either the existing shared ₪135 trip point is hit OR content-pipeline's own `mode='content_pipeline'` spend alone reaches ₪120, whichever comes first. `hotel-search`/`restaurants-search` are unchanged (they ARE the live visitor search this protects).
+  - DoD: Deployed `content-pipeline` v65, verified byte-for-byte against the local file post-deploy. See CHANGELOG.md 2026-11-28.
+
 - [x] Trigger Netlify rebuild even when content-pipeline times out mid-run
   - RATIONALE: Weekly Search Console audit (2026-11-02) found `restaurants/ljubljana-food-allergy-restaurants/` served with the homepage's stale `<title>`/canonical instead of its own. Root cause: the 2026-11-01 15:31 UTC scheduled run published Ljubljana's article, then timed out on a second city (`HTTP 504 IDLE_TIMEOUT`, Supabase's 150s Edge Function limit) — the failed step made `content-pipeline.yml`'s "Trigger Netlify rebuild" step (`if: success()`) skip entirely, even though real content had already been written to `seo_articles`.
   - HOW-TO: Changed the step's condition to `if: always()` — a rebuild after a run that wrote nothing is a harmless no-op.

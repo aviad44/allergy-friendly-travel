@@ -835,6 +835,24 @@ const MONTHLY_BUDGET_ILS = 150;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
+// Reserved for real on-site visitor search (hotels_fast/fast) — added
+// 2026-11-28 after this function's own automated daily discovery runs
+// pushed the shared ceiling past its 90% trip point (₪135.2 of ₪150 on
+// 2026-11-28), blocking a real visitor's live search for the rest of the
+// month even though content-pipeline, not visitor traffic, was what used
+// the budget up. Explicit user policy: "בכל חודש להשאיר תקציב לחיפוש רגיל
+// באתר כי זו כל מהות האתר" — live visitor search is the actual point of
+// the site and must never be the thing that runs out of budget because an
+// automated background job spent it first. This function now self-caps at
+// MONTHLY_BUDGET_ILS - LIVE_SEARCH_RESERVE_ILS of its OWN mode='content_pipeline'
+// spend, regardless of how much headroom the shared ceiling still has —
+// guaranteeing this reserve stays available to hotels_fast/fast even on a
+// day content-pipeline would otherwise keep discovering. hotel-search/
+// restaurants-search's own copies of this guard are real visitor search
+// itself and are deliberately NOT given this same self-cap.
+const LIVE_SEARCH_RESERVE_ILS = 30;
+const CONTENT_PIPELINE_SUB_CEILING_ILS = MONTHLY_BUDGET_ILS - LIVE_SEARCH_RESERVE_ILS;
+
 async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
   try {
     const monthStart = new Date();
@@ -843,7 +861,7 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const { data, error } = await supabase
       .from('search_log')
-      .select('google_calls_count')
+      .select('google_calls_count, mode')
       .in('mode', ['hotels_fast', 'fast', 'article_photo', 'content_pipeline', 'quote_verify'])
       .eq('cache_hit', false)
       .gte('created_at', monthStart.toISOString());
@@ -856,7 +874,14 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
     const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
     const costIls = totalCalls * COST_PER_CALL_ILS;
 
-    return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
+    if (costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN) return true;
+
+    const contentPipelineCalls = data
+      .filter((row: any) => row.mode === 'content_pipeline')
+      .reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
+    const contentPipelineCostIls = contentPipelineCalls * COST_PER_CALL_ILS;
+
+    return contentPipelineCostIls >= CONTENT_PIPELINE_SUB_CEILING_ILS;
   } catch (err) {
     console.log('⚠️ Budget check threw, failing closed:', err);
     return true;
