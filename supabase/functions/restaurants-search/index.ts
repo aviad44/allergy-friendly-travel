@@ -380,7 +380,14 @@ async function fetchReviews(placeId: string, apiKey: string): Promise<any | null
 // (live visitor search had hit its own ₪150 ceiling that week; the user
 // explicitly prioritized live search over content-pipeline's separate,
 // untouched ₪100 ceiling).
-const MONTHLY_BUDGET_ILS = 170;
+//
+// Reset to ₪100/month 2026-11-29 (same day, follow-up message) — see
+// hotel-search/index.ts's copy of this constant for the full writeup.
+// Standing policy now: TOTAL Google budget across every function is
+// ₪100/month; live search (this file + hotel-search) must always have
+// room to run, and article generation/discovery uses a lower ₪50
+// sub-ceiling that trips first, reserving the rest for search.
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 

@@ -409,12 +409,24 @@ async function fetchDetails(placeId: string, apiKey: string): Promise<any | null
 // week (₪135.23 of the 90%-of-150=₪135 trip point, per search_log), on top
 // of content-pipeline's separate ₪100 ceiling already blocking the daily
 // automated job for weeks. User explicitly prioritized live search over
-// article generation: this raise only touches hotel-search/restaurants-
-// search's own ceiling, not content-pipeline's (still ₪100, untouched) —
-// both check the same shared search_log total but against their own
-// independent constant, so this doesn't give content-pipeline any more
-// room to run.
-const MONTHLY_BUDGET_ILS = 170;
+// article generation: this raise only touched hotel-search/restaurants-
+// search's own ceiling, not content-pipeline's.
+//
+// Reset to ₪100/month 2026-11-29 (same day, follow-up message), standing
+// policy going forward per explicit user decision: the TOTAL Google budget
+// across every function is ₪100/month — not ₪170, not a per-function sum.
+// Live visitor search (this file + restaurants-search) must ALWAYS have
+// budget to run — a visitor failing to search because of this ceiling is
+// not an acceptable outcome, ever. Article generation / one-off discovery
+// (content-pipeline, verify-quote, discover-city) deliberately uses a
+// LOWER sub-ceiling (₪50, see their own copies of this constant) that
+// trips first against the exact same shared search_log total, reserving
+// the rest of this ₪100 exclusively for search. If that means no budget
+// is left some month for new articles, that is accepted and expected —
+// flag it to the user rather than raising anything unilaterally. See
+// CLAUDE.md's cost-ceiling policy section for the full writeup; this is
+// now the standing rule, not a one-off adjustment.
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 

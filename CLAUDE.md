@@ -24,18 +24,40 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   source (Google review snippet via `content-pipeline`, or a real
   Tripadvisor review via `tripadvisor-reviews`).
 - **Hard cost ceilings, enforced in our own code, never trust a
-  third-party "expected cost" UI.** Google Places (`hotel-search`,
-  `restaurants-search`): ₪450/month as of the 2026-10-18 raise, calibrated from a real GCP invoice
-  (`COST_PER_CALL_ILS` in both functions — raise history is in each
-  function's own comment). Tripadvisor (`tripadvisor-reviews`,
-  `discover-city-tripadvisor`, `content-pipeline`'s TA path, one shared
-  ceiling): ₪180/month as of the same 2026-10-18 raise, list-price estimate
-  (not yet invoice-calibrated — check Tripadvisor's Billing page
-  periodically and recalibrate `TRIPADVISOR_COST_PER_CALL_ILS` the same way
-  Google's was). Both guards
-  fail *closed* (block the live call) if spend can't be verified. Never
-  raise a ceiling without telling the user first — this has been litigated
-  extensively in this project's history.
+  third-party "expected cost" UI.** **Standing budget policy, set by the
+  user 2026-11-29 and meant to outlive any single session (institutionalized
+  here rather than as a one-off chat instruction):**
+  1. The **total** Google budget across every Google-calling function is
+     **₪100/month** — not a per-function sum, one shared ceiling read from
+     the same `search_log` total by every function below.
+  2. **Live visitor search must always have budget to run.** A visitor
+     failing to search because of this ceiling is never an acceptable
+     outcome.
+  3. If that means no budget is left some month for new article
+     generation, that's accepted — but flag it to the user. Never raise
+     any ceiling unilaterally; always tell the user first (litigated
+     extensively in this project's history).
+
+  Mechanically, this is enforced by giving live-search functions the full
+  ₪100 and giving article-generation/one-off-discovery tools a lower ₪50
+  sub-ceiling that trips first against that same shared total — so the
+  ₪50–₪100 range is reserved exclusively for search:
+  - **Full ₪100/month** (`MONTHLY_BUDGET_ILS` in each): `hotel-search`,
+    `restaurants-search` — the two live-visitor-search endpoints.
+  - **₪50/month** (half of the above, sacrificed first):
+    `content-pipeline`'s Google-discovery path, `discover-city`,
+    `verify-quote`.
+  - `COST_PER_CALL_ILS = 0.0342` in all five, calibrated from a real GCP
+    invoice — raise/lower history is in each function's own comment.
+
+  Tripadvisor (`tripadvisor-reviews`, `discover-city-tripadvisor`,
+  `content-pipeline`'s TA path, one shared ceiling, separate from the
+  Google ceiling above since the user's 2026-11-29 policy addressed only
+  Google): ₪180/month as of the 2026-10-18 raise, list-price estimate (not
+  yet invoice-calibrated — check Tripadvisor's Billing page periodically
+  and recalibrate `TRIPADVISOR_COST_PER_CALL_ILS` the same way Google's
+  was). All of these guards fail *closed* (block the live call) if spend
+  can't be verified.
 - **Every new table needs RLS enabled at creation time**, not after the
   fact — `tripadvisor_cache` shipped without it and sat publicly
   writable/deletable for days until Supabase's own security advisor caught

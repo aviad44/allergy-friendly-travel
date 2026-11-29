@@ -219,7 +219,16 @@ async function fetchDetails(placeId: string, apiKey: string): Promise<any | null
 // — this rebuild adds it from the start rather than repeating the mistake.
 // Logs under its own mode, 'quote_verify', and the other five functions'
 // isMonthlyBudgetExceeded() checks now include this mode too.
-const MONTHLY_BUDGET_ILS = 250;
+//
+// Also found committed here as ₪250 but live-deployed at ₪450 (the
+// 2026-10-18 raise was deployed but never committed to this file) — moot
+// now: lowered to ₪50/month 2026-11-29, standing policy per explicit user
+// decision — see hotel-search/index.ts's copy of this constant for the
+// full writeup. TOTAL Google budget across every function is now
+// ₪100/month; this one-off tool (same tier as content-pipeline/
+// discover-city) deliberately sits at HALF that, ₪50, so its own spend
+// trips first, reserving the rest exclusively for live visitor search.
+const MONTHLY_BUDGET_ILS = 50;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 

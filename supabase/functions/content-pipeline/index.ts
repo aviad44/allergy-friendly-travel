@@ -816,7 +816,18 @@ async function publishToPinterest(
 // Raised ₪100→₪250/month 2026-10-02, reverted back to ₪100 2026-10-15 —
 // both with explicit user authorization — see hotel-search/index.ts's copy
 // of this constant for the full writeup.
-const MONTHLY_BUDGET_ILS = 100;
+//
+// Lowered ₪100→₪50/month 2026-11-29, standing policy per explicit user
+// decision — see hotel-search/index.ts's copy of this constant for the
+// full writeup. The TOTAL Google budget across every function is now
+// ₪100/month; this function (and verify-quote/discover-city) deliberately
+// sits at HALF that, ₪50, so its own spend trips first against the exact
+// same shared search_log total hotel-search/restaurants-search check —
+// reserving the rest of the ₪100 exclusively for live visitor search,
+// which must never be starved by article generation. If this ceiling
+// blocks a day's/week's article generation, that's accepted — flag it to
+// the user, don't raise it unilaterally.
+const MONTHLY_BUDGET_ILS = 50;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -923,9 +934,19 @@ const TA_MAX_CANDIDATES = 20;
 // filter on, only this free-text `formatted` address string, so this checks
 // whether any significant word of the target city actually appears in it
 // before the candidate is accepted.
+// Combining-diacritical-marks range (code points 0x0300-0x036f), built from
+// character codes rather than a backslash-u escape literal typed into the
+// regex — a backslash-u escape typed into this exact spot has repeatedly
+// been corrupted in transit when this file is redeployed (collapsed to the
+// actual combining character, or left as literal backslashes, inconsistently)
+// by whatever escaping layer Supabase's deploy tooling applies to function
+// source. Functionally identical to the escape form, just immune to that
+// corruption.
+const COMBINING_MARKS_RE = new RegExp(`[${String.fromCharCode(0x0300)}-${String.fromCharCode(0x036f)}]`, 'g');
+
 function cityMatchesAddress(city: string, addressFormatted: string | null): boolean {
   if (!addressFormatted) return true; // can't verify — don't block discovery over a missing field
-  const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+  const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(COMBINING_MARKS_RE, '').replace(/[^a-z0-9\s]/g, ' ');
   const addrWords = strip(addressFormatted);
   const cityWords = strip(city).split(/\s+/).filter((w) => w.length >= 3);
   if (cityWords.length === 0) return true;
