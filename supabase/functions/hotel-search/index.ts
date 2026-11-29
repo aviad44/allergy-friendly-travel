@@ -397,7 +397,24 @@ async function fetchDetails(placeId: string, apiKey: string): Promise<any | null
 // ran ~200 calls/day, spike days (2026-10-01/02) hit ~1,600/day; budgeted
 // for ~400 calls/day × 13 remaining days to 2026-11-01 reset on top of the
 // ₪228 already spent this month. Re-evaluate at next month's reset.
-const MONTHLY_BUDGET_ILS = 450;
+//
+// Lowered ₪450→₪150/month 2026-11-06, explicit user request ("מבקש שהתקציב
+// החודשי לא יעלה על 150 שח") — deployed directly to Supabase that day but
+// never committed here until now (found via a weekly health-check cross-
+// check against the live deployed source on 2026-11-29).
+//
+// Raised ₪150→₪170/month 2026-11-29, explicit user request ("תעלה את
+// התקרה ב-20 שח ותאפשר רק חיפוש באתר. זה תמיד מה שהכי חשוב - יותר מיצירת
+// כתבות חדשות") — live visitor search had hit its own ₪150 ceiling that
+// week (₪135.23 of the 90%-of-150=₪135 trip point, per search_log), on top
+// of content-pipeline's separate ₪100 ceiling already blocking the daily
+// automated job for weeks. User explicitly prioritized live search over
+// article generation: this raise only touches hotel-search/restaurants-
+// search's own ceiling, not content-pipeline's (still ₪100, untouched) —
+// both check the same shared search_log total but against their own
+// independent constant, so this doesn't give content-pipeline any more
+// room to run.
+const MONTHLY_BUDGET_ILS = 170;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 
