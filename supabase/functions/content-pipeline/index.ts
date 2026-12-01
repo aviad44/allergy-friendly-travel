@@ -831,7 +831,15 @@ async function publishToPinterest(
 // discovery attempted). Synced to ₪150 now so all three functions share one
 // real ceiling again — not a new raise, just catching this copy up to the
 // value the user already authorized on 2026-11-06.
-const MONTHLY_BUDGET_ILS = 150;
+//
+// Lowered ₪150→₪100/month 2026-12-01 along with hotel-search/
+// restaurants-search per explicit user policy: always keep enough of the
+// monthly budget reserved for real on-site visitor search so it's never
+// exhausted by month-end — see hotel-search/index.ts's copy of this
+// constant for the full writeup, including why this wasn't applied
+// mid-November (Nov spend had already passed this new ceiling's trip
+// point).
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
