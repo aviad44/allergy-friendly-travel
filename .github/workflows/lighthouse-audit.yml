@@ -6,8 +6,9 @@ name: Lighthouse & Accessibility Audit
 # when a given deploy has finished.
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"   # every Monday at 06:00 UTC
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
+  # weekly in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch: {}
 
 jobs:

@@ -14,11 +14,9 @@ name: Content Pipeline (Real Hotel Discovery + Article Generation)
 # manual-override run only ever produces one article.
 
 on:
-  schedule:
-    # Daily at 09:00 UTC — with hotel/restaurant alternation, each content
-    # type still publishes roughly every 2 days, matching the original
-    # hotel-only cadence from before restaurants existed.
-    - cron: "0 9 * * *"
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
+  # weekly in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch:
     inputs:
       content_type:
@@ -98,8 +96,11 @@ jobs:
       # visible to real users (the app fetches them client-side) — but the
       # static prerendered snapshot bots see (see scripts/prerender.mjs) is
       # only regenerated on deploy. Trigger one so that snapshot stays fresh.
+      # always(), not success(): a run can publish an article and then time
+      # out on a second city (Supabase's 150s limit, see TASKS.md 2026-11-02).
+      # A rebuild after a run that wrote nothing is a harmless no-op.
       - name: Trigger Netlify rebuild
-        if: success()
+        if: always()
         env:
           NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
         run: |

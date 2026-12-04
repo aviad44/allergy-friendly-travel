@@ -189,6 +189,17 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 
 ## Recurring automation
 
+**All GitHub Actions automation runs from one workflow: `site-agent.yml`
+(Site Agent, daily 15:00 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
+workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
+newsletter on Tuesdays -> GSC/GA4/Lighthouse and LinkedIn-if-
+`LINKEDIN_ENABLED` on the Monday 06:00 run -> thin-article re-expand on the 1st) and ends
+with one summary table; a failed step fails the run. No other workflow has a
+`schedule` any more: don't add a new cron to an individual workflow, add a
+`workflow_call` trigger and a job in `site-agent.yml` instead. Each workflow
+can still be run by hand. Pinterest/LinkedIn are paused via those repo
+variables (Settings -> Secrets and variables -> Actions -> Variables).
+
 Two report-only Routines exist (each self-bound to the session that set it
 up, not a fresh session per firing — see `list_triggers` for current
 schedules and which session each fires into):

@@ -18,8 +18,19 @@ name: Newsletter (weekly)
 # anything else stops all sends instantly.
 
 on:
-  schedule:
-    - cron: "0 15 * * 2"   # Tuesdays at 15:00 UTC
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this on
+  # Tuesdays, as the last step after the day's article is published.
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: send
+      dry_run:
+        type: boolean
+        default: false
+      to:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       mode:
@@ -51,10 +62,11 @@ jobs:
         id: call
         env:
           CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
-          # Scheduled runs have no inputs: default to a real send. Manual
-          # runs default to dry_run=true so a stray click can't email anyone.
+          # Site Agent calls default to a real send (dry_run input defaults to
+          # false). Manual runs default to dry_run=true so a stray click can't
+          # email anyone.
           MODE_INPUT: ${{ inputs.mode || 'send' }}
-          DRY_RUN_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run && 'true' || 'false' }}
           TO_INPUT: ${{ inputs.to }}
         run: |
           SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
