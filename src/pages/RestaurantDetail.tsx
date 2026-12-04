@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
+import { ArticleMarkdown } from "@/components/ArticleMarkdown";
 import { supabase } from "@/integrations/supabase/client";
 import { MetaManager } from "@/components/MetaManager";
 import { TripadvisorEnrichedHotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
@@ -232,7 +232,7 @@ const RestaurantDetail = () => {
           )}
 
           <div className="prose prose-blue max-w-none mb-10 border-t pt-8">
-            <ReactMarkdown>{article.content_markdown || ''}</ReactMarkdown>
+            <ArticleMarkdown markdown={article.content_markdown || ''} />
           </div>
 
           <div className="mb-10">
