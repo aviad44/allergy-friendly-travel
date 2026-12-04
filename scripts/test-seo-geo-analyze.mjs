@@ -98,3 +98,13 @@ console.log('seo-geo-analyze: all assertions passed');
   if (once.includes('no slug')) throw new Error('row without slug was listed');
   console.log('llms-txt: all assertions passed');
 }
+
+// ---- HTML comments must not be read as tags (false canonical-missing, 2026-12-04) ----
+{
+  const html = `<html lang="en"><head><title>Rome allergy-friendly hotel guide 2026</title>
+<!-- do not add <link rel="canonical"> here, MetaManager sets it -->
+<link rel="canonical" href="${B}/destinations/rome-guide/"></head><body><h1>x</h1></body></html>`;
+  const r = auditPageHtml(`${B}/destinations/rome-guide/`, html);
+  if (r.issues.some((i) => i.code === 'canonical-missing' || i.code === 'canonical-mismatch')) throw new Error('comment was read as a canonical tag');
+  console.log('comments: all assertions passed');
+}
