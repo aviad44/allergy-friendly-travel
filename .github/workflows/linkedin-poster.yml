@@ -8,9 +8,9 @@ name: LinkedIn Poster (Weekly Business Digest)
 # daily consumer-travel posts. See linkedin-poster/index.ts for the reasoning.
 
 on:
-  schedule:
-    # Monday 09:00 UTC — once a week.
-    - cron: "0 9 * * 1"
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
+  # weekly in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch: {}
 
 jobs:

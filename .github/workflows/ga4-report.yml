@@ -19,8 +19,9 @@ name: GA4 Hotel Booking Click Report
 # than doing nothing silently.
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"  # weekly, Monday 06:00 UTC — same slot as gsc-report
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
+  # weekly in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch: {}    # allow manual trigger from the GitHub Actions UI
 
 jobs:

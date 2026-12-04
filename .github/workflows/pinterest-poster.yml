@@ -11,8 +11,9 @@ name: Pinterest Poster (backlog sweep)
 # All secrets (Pinterest) live in Supabase, not here.
 
 on:
-  schedule:
-    - cron: "30 15 * * *"   # daily at 15:30 UTC, offset from social-poster's 15:00
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
+  # weekly in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch:
     inputs:
       sandbox_test:

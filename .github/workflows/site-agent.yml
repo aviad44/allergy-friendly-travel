@@ -1,0 +1,237 @@
+name: Site Agent (daily)
+
+# The one scheduled entry point for all of the site's automation. Before
+# 2026-12-04 every job below had its own cron (content at 09:00, Facebook/
+# Instagram at 15:00, Pinterest at 15:30, reports Monday 06:00, LinkedIn
+# Monday 09:00, newsletter Tuesday 15:00, thin-article re-expand monthly).
+# They now run here, once a day, in a fixed order, and finish with ONE summary
+# of what ran, what was skipped and what failed. If any step fails, this run
+# goes red and GitHub emails the repo owner, so there is one place to look.
+#
+# Two schedules, one agent:
+#   - daily 15:00 UTC (17:00 Israel in winter): steps 1-3 and 5 below
+#   - Monday 06:00 UTC: step 4 only. Reports stay early on Monday because the
+#     "Weekly Search Console audit & fix" scheduled task reads this week's
+#     gsc_report at 07:47 UTC.
+#
+# Order of a run:
+#   1. publish     content-pipeline: discover real evidence, publish one article,
+#                  trigger a Netlify rebuild
+#   2. promote     social-poster (Facebook + Instagram), after publishing
+#                  pinterest-poster, only if repo variable PINTEREST_ENABLED=true
+#   3. newsletter  Tuesdays only, after publishing (still fails closed in Supabase
+#                  until NEWSLETTER_LIVE_SEND=true)
+#   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe
+#                  linkedin-poster, only if repo variable LINKEDIN_ENABLED=true
+#   5. maintain    1st of the month: re-run discovery for thin articles
+#   6. summary     one table for the whole run
+#
+# Each step is still its own workflow file (called here with workflow_call),
+# so every one of them can also be run by hand from the Actions tab, exactly
+# as before. Cost guards are unchanged: they live in the Edge Functions.
+#
+# Pinterest and LinkedIn are paused, not deleted: Pinterest is waiting on
+# Standard API access, LinkedIn on its app and secrets (see CLAUDE.md). To turn
+# either back on: Settings -> Secrets and variables -> Actions -> Variables ->
+# New repository variable PINTEREST_ENABLED (or LINKEDIN_ENABLED) = true.
+
+on:
+  schedule:
+    - cron: "0 15 * * *" # daily at 15:00 UTC: publish, promote, newsletter, maintain
+    - cron: "0 6 * * 1"  # Monday 06:00 UTC: weekly reports only
+  workflow_dispatch:
+    inputs:
+      skip_publish:
+        description: "Skip publishing a new article (each publish spends Google Places budget)"
+        type: boolean
+        default: true
+      run_weekly_reports:
+        description: "Also run the Monday reports (Search Console, GA4, Lighthouse) now"
+        type: boolean
+        default: false
+      send_newsletter:
+        description: "Tuesdays only: also run the newsletter send (fails closed unless NEWSLETTER_LIVE_SEND=true)"
+        type: boolean
+        default: false
+
+# Never let two agent runs overlap (e.g. a manual run during the daily one).
+concurrency:
+  group: site-agent
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan today's run
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      promote: ${{ steps.plan.outputs.promote }}
+      weekly: ${{ steps.plan.outputs.weekly }}
+      newsletter: ${{ steps.plan.outputs.newsletter }}
+      monthly: ${{ steps.plan.outputs.monthly }}
+    steps:
+      - name: Decide which steps run today
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          SKIP_PUBLISH: ${{ inputs.skip_publish }}
+          RUN_WEEKLY: ${{ inputs.run_weekly_reports }}
+          SEND_NEWSLETTER: ${{ inputs.send_newsletter }}
+        run: |
+          DOW=$(date -u +%u)   # 1 = Monday, 2 = Tuesday
+          DOM=$(date -u +%d)
+
+          if [ "$EVENT" = "schedule" ] && [ "$CRON" = "0 6 * * 1" ]; then
+            PUBLISH=false; PROMOTE=false; WEEKLY=true; NEWSLETTER=false; MONTHLY=false
+          elif [ "$EVENT" = "schedule" ]; then
+            PUBLISH=true
+            PROMOTE=true
+            WEEKLY=false
+            NEWSLETTER=$([ "$DOW" = "2" ] && echo true || echo false)
+            MONTHLY=$([ "$DOM" = "01" ] && echo true || echo false)
+          else
+            # Manual runs only do what was ticked, so a test click can't
+            # publish, spend budget or email subscribers by accident.
+            PUBLISH=$([ "$SKIP_PUBLISH" = "true" ] && echo false || echo true)
+            PROMOTE=true   # posting only works the existing backlog, no spend
+            WEEKLY=$RUN_WEEKLY
+            NEWSLETTER=$([ "$SEND_NEWSLETTER" = "true" ] && [ "$DOW" = "2" ] && echo true || echo false)
+            MONTHLY=false
+          fi
+
+          {
+            echo "publish=$PUBLISH"
+            echo "promote=$PROMOTE"
+            echo "weekly=$WEEKLY"
+            echo "newsletter=$NEWSLETTER"
+            echo "monthly=$MONTHLY"
+          } >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH promote=$PROMOTE weekly=$WEEKLY newsletter=$NEWSLETTER monthly=$MONTHLY"
+
+  # 1. publish
+  publish:
+    name: Publish article
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    uses: ./.github/workflows/content-pipeline.yml
+    secrets: inherit
+
+  # 2. promote. Runs even if publishing failed: social-poster works through
+  # the backlog of recent unposted articles, so a bad publish day shouldn't
+  # also be a no-post day. Not on the Monday-morning reports-only run.
+  social:
+    name: Post to Facebook + Instagram
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.plan.outputs.promote == 'true' }}
+    uses: ./.github/workflows/social-poster.yml
+    secrets: inherit
+
+  pinterest:
+    name: Pin to Pinterest
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.plan.outputs.promote == 'true' && vars.PINTEREST_ENABLED == 'true' }}
+    uses: ./.github/workflows/pinterest-poster.yml
+    secrets: inherit
+
+  # 3. newsletter (Tuesdays), after the day's article so it can be included
+  newsletter:
+    name: Send weekly newsletter
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.plan.outputs.newsletter == 'true' }}
+    uses: ./.github/workflows/newsletter-send.yml
+    with:
+      mode: send
+      dry_run: false
+    secrets: inherit
+
+  # 4. reports (Monday 06:00 run, or ticked on a manual run). Report-only, independent of publishing.
+  gsc:
+    name: Search Console report
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    uses: ./.github/workflows/gsc-report.yml
+    secrets: inherit
+
+  ga4:
+    name: GA4 booking-click report
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    uses: ./.github/workflows/ga4-report.yml
+    secrets: inherit
+
+  lighthouse:
+    name: Lighthouse + accessibility audit
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    uses: ./.github/workflows/lighthouse-audit.yml
+    secrets: inherit
+
+  linkedin:
+    name: LinkedIn weekly digest
+    needs: plan
+    if: ${{ needs.plan.outputs.weekly == 'true' && vars.LINKEDIN_ENABLED == 'true' }}
+    uses: ./.github/workflows/linkedin-poster.yml
+    secrets: inherit
+
+  # 5. maintain (1st of the month), after publishing so they never overlap
+  reexpand:
+    name: Re-expand thin articles
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.plan.outputs.monthly == 'true' }}
+    uses: ./.github/workflows/batch-reexpand-thin-articles.yml
+    secrets: inherit
+
+  # 6. one summary for the whole run
+  summary:
+    name: Daily summary
+    needs: [plan, publish, social, pinterest, newsletter, gsc, ga4, lighthouse, linkedin, reexpand]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write summary
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PINTEREST_ENABLED: ${{ vars.PINTEREST_ENABLED }}
+          LINKEDIN_ENABLED: ${{ vars.LINKEDIN_ENABLED }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          rows = [
+              ("plan", "Plan today's run"),
+              ("publish", "Publish article"),
+              ("social", "Facebook + Instagram"),
+              ("pinterest", "Pinterest"),
+              ("newsletter", "Newsletter (Tuesdays)"),
+              ("gsc", "Search Console report (Mondays)"),
+              ("ga4", "GA4 report (Mondays)"),
+              ("lighthouse", "Lighthouse + axe (Mondays)"),
+              ("linkedin", "LinkedIn (Mondays)"),
+              ("reexpand", "Re-expand thin articles (1st of month)"),
+          ]
+          icon = {"success": "✅ ran", "failure": "❌ failed", "cancelled": "⚠️ cancelled", "skipped": "– not today"}
+          paused = {
+              "pinterest": os.environ.get("PINTEREST_ENABLED") != "true",
+              "linkedin": os.environ.get("LINKEDIN_ENABLED") != "true",
+          }
+          lines = ["## Site Agent daily summary", "", "| Step | Result |", "|---|---|"]
+          failed = []
+          for key, label in rows:
+              result = needs.get(key, {}).get("result", "skipped")
+              text = icon.get(result, result)
+              if result == "skipped" and paused.get(key):
+                  text = "⏸ paused (set repo variable to re-enable)"
+              if result in ("failure", "cancelled"):
+                  failed.append(label)
+              lines.append(f"| {label} | {text} |")
+          lines += ["", "Details for each step are in its own job summary on this run."]
+          if failed:
+              lines += ["", "**Needs attention:** " + ", ".join(failed)]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          if failed:
+              print(f"::error::Site Agent steps failed: {', '.join(failed)}")
+              sys.exit(1)
+          PY

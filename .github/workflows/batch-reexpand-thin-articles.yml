@@ -22,10 +22,9 @@ name: Batch Re-expand Low-Hotel-Count Articles
 # query against seo_articles, not something this workflow can do for itself.
 
 on:
-  schedule:
-    # Monthly (1st at 07:00 UTC) — Google's review index doesn't turn over
-    # fast enough for a tighter cadence to be worth the extra runs.
-    - cron: "0 7 1 * *"
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this monthly
+  # (1st of the month) in a fixed order. Manual runs from the Actions tab still work.
+  workflow_call: {}
   workflow_dispatch: {}
 
 jobs:
