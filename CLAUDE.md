@@ -88,6 +88,15 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `newsletter` is deployed `verify_jwt=false` (mail clients call its
   one-click unsubscribe without our anon key; the per-subscriber token is the
   credential). Never put subscriber emails in logs or in repo files.
+- **SEO + GEO agent** (`seo-geo-agent`, called by the Site Agent: `mode=daily`
+  after publishing, `mode=weekly` on the Monday reports run after
+  `gsc-report`): site-file checks, recent-article audit, Google indexing
+  follow-up per article via the read-only URL Inspection API
+  (`seo_index_status`), full traffic-ranked crawl weekly; full JSON per run in
+  `seo_audit_runs`. Content changes are suggestions only; the one automatic
+  fix is build-time: `scripts/llms-txt.mjs` lists every published guide in
+  `/llms.txt`. IndexNow is inert until the `INDEXNOW_KEY` secret equals the
+  key in `public/<key>.txt`. Interactive playbook: `.claude/agents/seo-geo-agent.md`.
 - **Social posts never redistribute Google Places Photos.** They're
   licensed for on-site display in the context of Places API results (with
   the contributor attribution shown on-page), not for export to
@@ -192,7 +201,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 **All GitHub Actions automation runs from one workflow: `site-agent.yml`
 (Site Agent, daily 15:00 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
 workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
-newsletter on Tuesdays -> GSC/GA4/Lighthouse and LinkedIn-if-
+newsletter on Tuesdays -> daily SEO + GEO check -> GSC/GA4/Lighthouse, then the weekly SEO + GEO crawl, and LinkedIn-if-
 `LINKEDIN_ENABLED` on the Monday 06:00 run -> thin-article re-expand on the 1st) and ends
 with one summary table; a failed step fails the run. No other workflow has a
 `schedule` any more: don't add a new cron to an individual workflow, add a

@@ -19,6 +19,12 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## SEO
 
+- [ ] Daily SEO + GEO step in the Site Agent (2026-12-04, replaces PR #64)
+  - RATIONALE: Owner asked for a daily SEO/GEO task connected to Search Console: automatic technical fixes only, content changes as suggestions. PR #64's audit was deployed but never ran.
+  - HOW-TO: `supabase/functions/seo-geo-agent/` (`mode: daily|weekly`; pure checks in `analyze.ts`, Search Console in `gsc.ts`), `.github/workflows/seo-geo-agent.yml` (called by `site-agent.yml` jobs `seo_daily` / `seo_weekly`), `scripts/llms-txt.mjs` (build-time llms.txt with every guide), AI-referral sessions in `ga4-report`. Tests: `node --experimental-strip-types scripts/test-seo-geo-analyze.mjs`. Results: `seo_audit_runs`, `seo_index_status`, `pipeline_log` (`seo_geo_daily` / `seo_geo_audit`).
+  - TO ACTIVATE: merge after the Site Agent PR (#71); deploy `seo-geo-agent` and `ga4-report`; apply migration `20261204130000_add_seo_geo_tables.sql`. Optional: Supabase secret `INDEXNOW_KEY` = `fed1ade834e25b48e83055cc909827a6` (the key in `public/fed1ade834e25b48e83055cc909827a6.txt`) and verify the site in Bing Webmaster Tools. Then point the "SEO + GEO weekly findings report" scheduled task at `seo_audit_runs` instead of the old standalone workflow.
+  - DoD: a real `seo_geo_daily` success row; `seo_index_status` filling; live `/llms.txt` lists the guides; first weekly `seo_geo_audit` triaged.
+
 - [x] News section (`/news/`) for fact-checked, dated travel-and-allergy news
   - RATIONALE: Timely policy news (FAA/DOT/airline changes) is what travelers and AI answer engines search for; a dated, source-linked format builds the E-E-A-T this YMYL topic needs.
   - HOW-TO: Add a module to `src/data/news/` (see `types.ts`), register it in `src/data/news/index.ts`, and add its path to `STATIC_PATHS` in `netlify/functions/sitemap.cjs` (drives sitemap + prerender). Every factual claim must link to a primary source listed in `sources`; bump `updatedAt` on any edit.

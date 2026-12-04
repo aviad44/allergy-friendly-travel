@@ -70,6 +70,36 @@ async function getAccessToken(credentialsJson: string): Promise<string> {
   return token.access_token;
 }
 
+// GEO measurement (2026-12-04): sessions that arrived from AI answer
+// engines, by referring source. This is the only direct signal we have that
+// ChatGPT/Perplexity/Copilot/Gemini/Claude are citing and linking our pages;
+// no API reports AI citations themselves. Google AI Overviews clicks are
+// counted by GA4 as ordinary google/organic and cannot be separated here.
+const AI_SOURCE_REGEX = '.*(chatgpt|openai|perplexity|copilot|gemini\\.google|bard\\.google|claude\\.ai|you\\.com|phind|deepseek|meta\\.ai).*';
+
+async function fetchAiReferrals(accessToken: string, propertyId: string, startDate: string, endDate: string): Promise<{ source: string; sessions: number }[]> {
+  const res = await fetch(
+    `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate, endDate }],
+        dimensions: [{ name: 'sessionSource' }],
+        metrics: [{ name: 'sessions' }],
+        dimensionFilter: {
+          filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'FULL_REGEXP', value: AI_SOURCE_REGEX, caseSensitive: false } },
+        },
+        orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+        limit: '15',
+      }),
+    }
+  );
+  if (!res.ok) throw new Error(`Analytics Data API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = await res.json();
+  return (data.rows || []).map((r: GA4Row) => ({ source: r.dimensionValues[0].value, sessions: parseInt(r.metricValues[0].value, 10) }));
+}
+
 async function runReport(
   accessToken: string,
   propertyId: string,
@@ -217,11 +247,12 @@ serve(async (req) => {
     // count too, even though both of those queries were succeeding fine on
     // their own — so every single run logged a total failure with zero
     // data captured, despite 2/3 of the report being fully available.
-    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult] = await Promise.allSettled([
+    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult, aiReferralsResult] = await Promise.allSettled([
       runReport(accessToken, propertyId, 'customEvent:hotel_name', startDate, endDate),
       runReport(accessToken, propertyId, 'pagePath', startDate, endDate),
       fetchTotalEventCount(accessToken, propertyId, startDate, endDate),
       fetchSearchResultsClickCount(accessToken, propertyId, startDate, endDate),
+      fetchAiReferrals(accessToken, propertyId, startDate, endDate),
     ]);
 
     const partialFailures: string[] = [];
@@ -250,13 +281,21 @@ serve(async (req) => {
       partialFailures.push(`/search-results click count unavailable (${reason})`);
     }
 
+    const aiReferrals = aiReferralsResult.status === 'fulfilled' ? aiReferralsResult.value : [];
+    if (aiReferralsResult.status === 'rejected') {
+      const reason = aiReferralsResult.reason instanceof Error ? aiReferralsResult.reason.message : String(aiReferralsResult.reason);
+      partialFailures.push(`AI-referral sessions unavailable (${reason})`);
+    }
+    const aiSessions = aiReferrals.reduce((n, r) => n + r.sessions, 0);
+
     const topHotels = byHotel.map((r) => ({ hotel: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
     const topPages = byPage.map((r) => ({ page: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
 
     const summary = `${totalClicks} hotel_booking_click events in ${startDate}..${endDate}. `
       + `Top hotels: ${topHotels.slice(0, 5).map((h) => `${h.hotel} (${h.clicks})`).join(', ') || 'none'}. `
       + `Top pages: ${topPages.slice(0, 5).map((p) => `${p.page} (${p.clicks})`).join(', ') || 'none'}. `
-      + `/search-results clicks: ${searchResultsClicks}.`
+      + `/search-results clicks: ${searchResultsClicks}. `
+      + `AI-engine referral sessions: ${aiSessions}${aiReferrals.length ? ` (${aiReferrals.slice(0, 5).map((r) => `${r.source} ${r.sessions}`).join(', ')})` : ''}.`
       + (partialFailures.length > 0 ? ` PARTIAL: ${partialFailures.join(' | ')}` : '');
 
     // Real data was captured for at least page breakdown or total count —
@@ -276,6 +315,7 @@ serve(async (req) => {
       topHotels,
       topPages,
       searchResultsClicks,
+      aiReferrals,
       partialFailures: partialFailures.length > 0 ? partialFailures : undefined,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
