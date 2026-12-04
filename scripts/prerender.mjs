@@ -14,6 +14,7 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 import { createClient } from '@supabase/supabase-js';
 import { STATIC_PATHS } from '../netlify/functions/sitemap.cjs';
+import { buildLlmsTxt } from './llms-txt.mjs';
 
 const DIST = path.resolve('dist');
 const PORT = process.env.PRERENDER_PORT || 4173;
@@ -64,15 +65,17 @@ const MIME = {
 
 async function getRoutes() {
   const routes = new Set(STATIC_PATHS.map((p) => p.path));
+  let articles = [];
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-    const { data: articles, error } = await supabase
+    const { data, error } = await supabase
       .from('seo_articles')
-      .select('slug, content_type')
+      .select('slug, content_type, title, meta_description, published_at')
       .eq('status', 'published');
     if (error) throw error;
-    for (const a of articles || []) {
+    articles = data || [];
+    for (const a of articles) {
       const base = a.content_type === 'restaurant' ? 'restaurants' : 'destinations';
       routes.add(`/${base}/${a.slug}`);
     }
@@ -80,7 +83,21 @@ async function getRoutes() {
     console.warn('[prerender] Could not fetch published article slugs, skipping /destinations/* and /restaurants/*:', err.message);
   }
 
-  return [...routes];
+  return { routes: [...routes], articles };
+}
+
+// Rewrites dist/llms.txt with every published guide listed (scripts/llms-txt.mjs).
+// Best effort: a failure here keeps the hand-written copy Vite already put in dist/.
+async function writeLlmsTxt(articles) {
+  if (articles.length === 0) return;
+  try {
+    const file = path.join(DIST, 'llms.txt');
+    const base = await readFile(file, 'utf8');
+    await writeFile(file, buildLlmsTxt(base, articles));
+    console.log(`[prerender] llms.txt: listed ${articles.length} published guides`);
+  } catch (err) {
+    console.warn('[prerender] Could not update llms.txt, keeping the static copy:', err.message);
+  }
 }
 
 // Static-file server with SPA fallback, mirroring Netlify's own `/* -> /index.html`
@@ -168,7 +185,8 @@ async function main() {
     process.exit(1);
   }
 
-  const routes = await getRoutes();
+  const { routes, articles } = await getRoutes();
+  await writeLlmsTxt(articles);
   console.log(`[prerender] Rendering ${routes.length} routes`);
 
   const server = await startServer();

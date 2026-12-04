@@ -9,7 +9,7 @@ name: Site Agent (daily)
 # goes red and GitHub emails the repo owner, so there is one place to look.
 #
 # Two schedules, one agent:
-#   - daily 15:00 UTC (17:00 Israel in winter): steps 1-3 and 5 below
+#   - daily 15:00 UTC (17:00 Israel in winter): steps 1-3b and 5 below
 #   - Monday 06:00 UTC: step 4 only. Reports stay early on Monday because the
 #     "Weekly Search Console audit & fix" scheduled task reads this week's
 #     gsc_report at 07:47 UTC.
@@ -21,7 +21,11 @@ name: Site Agent (daily)
 #                  pinterest-poster, only if repo variable PINTEREST_ENABLED=true
 #   3. newsletter  Tuesdays only, after publishing (still fails closed in Supabase
 #                  until NEWSLETTER_LIVE_SEND=true)
-#   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe
+#   3b. seo        seo-geo-agent mode=daily: site files + the last 2 days' articles,
+#                  Google indexing follow-up, IndexNow ping (report-only for content)
+#   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe, then the
+#                  weekly SEO + GEO full crawl (after Search Console, so it ranks
+#                  findings by this week's impressions)
 #                  linkedin-poster, only if repo variable LINKEDIN_ENABLED=true
 #   5. maintain    1st of the month: re-run discovery for thin articles
 #   6. summary     one table for the whole run
@@ -145,6 +149,17 @@ jobs:
       dry_run: false
     secrets: inherit
 
+  # 3b. daily SEO + GEO check, after publish and posting. Runs even if
+  # publishing failed (it checks the site, not today's article only).
+  seo_daily:
+    name: SEO + GEO daily check
+    needs: [plan, publish, social]
+    if: ${{ !cancelled() && needs.plan.outputs.promote == 'true' }}
+    uses: ./.github/workflows/seo-geo-agent.yml
+    with:
+      mode: daily
+    secrets: inherit
+
   # 4. reports (Monday 06:00 run, or ticked on a manual run). Report-only, independent of publishing.
   gsc:
     name: Search Console report
@@ -167,6 +182,15 @@ jobs:
     uses: ./.github/workflows/lighthouse-audit.yml
     secrets: inherit
 
+  seo_weekly:
+    name: SEO + GEO weekly audit
+    needs: [plan, gsc]
+    if: ${{ !cancelled() && needs.plan.outputs.weekly == 'true' }}
+    uses: ./.github/workflows/seo-geo-agent.yml
+    with:
+      mode: weekly
+    secrets: inherit
+
   linkedin:
     name: LinkedIn weekly digest
     needs: plan
@@ -185,7 +209,7 @@ jobs:
   # 6. one summary for the whole run
   summary:
     name: Daily summary
-    needs: [plan, publish, social, pinterest, newsletter, gsc, ga4, lighthouse, linkedin, reexpand]
+    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, linkedin, reexpand]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -204,9 +228,11 @@ jobs:
               ("social", "Facebook + Instagram"),
               ("pinterest", "Pinterest"),
               ("newsletter", "Newsletter (Tuesdays)"),
+              ("seo_daily", "SEO + GEO daily check"),
               ("gsc", "Search Console report (Mondays)"),
               ("ga4", "GA4 report (Mondays)"),
               ("lighthouse", "Lighthouse + axe (Mondays)"),
+              ("seo_weekly", "SEO + GEO weekly audit (Mondays)"),
               ("linkedin", "LinkedIn (Mondays)"),
               ("reexpand", "Re-expand thin articles (1st of month)"),
           ]

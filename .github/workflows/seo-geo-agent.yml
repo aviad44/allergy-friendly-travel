@@ -1,0 +1,104 @@
+name: SEO + GEO Agent
+
+# One step of the Site Agent (site-agent.yml), which calls it:
+#   - daily (after publish + Facebook/Instagram): mode=daily. Audits robots.txt,
+#     sitemap.xml, llms.txt and the articles published/updated in the last 2
+#     days; follows every article until Google reports it indexed (read-only
+#     URL Inspection API, results in the seo_index_status table); pings
+#     IndexNow (Bing & co.) for those new URLs.
+#   - Monday reports run (after gsc-report): mode=weekly. Full crawl of up to
+#     40 pages ranked by real Search Console impressions, for Google, Bing and
+#     AI answer engines (ChatGPT search, Claude, Perplexity, AI Overviews,
+#     Copilot), plus a re-check of already-indexed pages.
+# Full results: seo_audit_runs table; one-line summary: pipeline_log
+# (run_type seo_geo_daily / seo_geo_audit).
+#
+# Report-only for content: never edits seo_articles, no Google Places /
+# Tripadvisor calls (cost ceilings untouched), never calls Google's Indexing
+# API. The automatic technical fix, the full llms.txt list of guides, happens
+# at build time in scripts/llms-txt.mjs, not here. IndexNow stays "skipped"
+# until the INDEXNOW_KEY Supabase secret is set (see CLAUDE.md).
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "daily or weekly"
+        type: string
+        default: daily
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily (new articles + indexing) or weekly (full crawl)"
+        type: choice
+        options: [daily, weekly]
+        default: daily
+      submit_indexnow:
+        description: "Submit new/updated URLs to IndexNow (needs INDEXNOW_KEY secret)"
+        type: boolean
+        default: true
+
+jobs:
+  run-seo-geo-agent:
+    name: SEO + GEO check (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call seo-geo-agent Edge Function
+        id: call
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          MODE: ${{ inputs.mode || 'daily' }}
+          SUBMIT_INDEXNOW: ${{ github.event.inputs.submit_indexnow || 'true' }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+
+          RESPONSE=$(curl -sS --max-time 170 -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/seo-geo-agent" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "{\"mode\": \"$MODE\", \"submit_indexnow\": $SUBMIT_INDEXNOW}")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP status: $HTTP_CODE"
+          echo "Response: $BODY"
+          printf '%s' "$BODY" > result.json
+
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::seo-geo-agent returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+      - name: Write job summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
+          try:
+              r = json.load(open("result.json"))
+          except Exception:
+              out.write("## SEO + GEO Agent\n\nNo valid response (see the step log).\n")
+              raise SystemExit(0)
+          out.write(f"## SEO + GEO Agent ({r.get('mode', '?')})\n\n{r.get('summary', r)}\n\n")
+          idx = r.get("indexing") or {}
+          if idx.get("newlyIndexed"):
+              out.write("**Newly indexed by Google:**\n" + "".join(f"- {u}\n" for u in idx["newlyIndexed"]) + "\n")
+          if idx.get("slowToIndex"):
+              out.write("**Not indexed 14+ days after publishing:**\n" + "".join(f"- {x['url']} ({x['days']} days, {x.get('coverageState') or '?'})\n" for x in idx["slowToIndex"]) + "\n")
+          issues = [i for i in r.get("siteIssues", []) if i.get("severity") != "info"]
+          if issues:
+              out.write("**Site-level issues:**\n" + "".join(f"- [{i['severity']}/{i['engine']}] {i['message']}\n" for i in issues) + "\n")
+          fixes = r.get("topFixes", [])[:8]
+          if fixes:
+              out.write("| Fix | Severity | Engine | Pages | Impressions |\n|---|---|---|---|---|\n")
+              out.write("".join(f"| {f['code']} | {f['severity']} | {f['engine']} | {f['pagesAffected']} | {f['impressionsAffected']} |\n" for f in fixes))
+          out.write(f"\nIndexNow: {(r.get('indexNow') or {}).get('status')}\n")
+          PY
