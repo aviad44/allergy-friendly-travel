@@ -225,8 +225,18 @@ serve(async (req) => {
   const runType = mode === 'daily' ? 'seo_geo_daily' : 'seo_geo_audit';
 
   const supabase = createClient(supabaseUrl, supabaseKey);
-  const { data: logRow } = await supabase
+  // A failed log insert (e.g. pipeline_log's run_type CHECK constraint not
+  // knowing a new run type, which is exactly what broke the first live run on
+  // 2026-12-04) must never crash the audit itself: log only if we got an id.
+  const { data: logRow, error: logError } = await supabase
     .from('pipeline_log').insert({ run_type: runType, status: 'running' }).select('id').single();
+  if (logError) console.error('seo-geo-agent: pipeline_log insert failed:', logError.message);
+  const finishLog = async (status: 'success' | 'error', message: string) => {
+    if (!logRow?.id) return;
+    await supabase.from('pipeline_log').update({
+      status, error_message: message, finished_at: new Date().toISOString(),
+    }).eq('id', logRow.id);
+  };
 
   try {
     // ---- site-level files ----
@@ -336,17 +346,13 @@ serve(async (req) => {
       indexNow,
     };
     await supabase.from('seo_audit_runs').insert({ mode, summary, result });
-    await supabase.from('pipeline_log').update({
-      status: 'success', error_message: summary, finished_at: new Date().toISOString(),
-    }).eq('id', logRow.id);
+    await finishLog('success', summary);
 
     return new Response(JSON.stringify(result), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (err) {
     const message = err instanceof Error ? err.message : JSON.stringify(err);
-    await supabase.from('pipeline_log').update({
-      status: 'error', error_message: message, finished_at: new Date().toISOString(),
-    }).eq('id', logRow.id);
+    await finishLog('error', message);
     console.error('seo-geo-agent error:', err);
     return new Response(JSON.stringify({ error: 'seo-geo-agent failed', message }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
