@@ -25,9 +25,19 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   Tripadvisor review via `tripadvisor-reviews`).
 - **Hard cost ceilings, enforced in our own code, never trust a
   third-party "expected cost" UI.** Google Places (`hotel-search`,
-  `restaurants-search`): ₪450/month as of the 2026-10-18 raise, calibrated from a real GCP invoice
-  (`COST_PER_CALL_ILS` in both functions — raise history is in each
-  function's own comment). Tripadvisor (`tripadvisor-reviews`,
+  `restaurants-search`, `content-pipeline`): ₪100/month as of the 2026-12-01
+  lowering, down from ₪450 — explicit standing user policy: always keep
+  enough of the shared monthly budget reserved for real on-site visitor
+  search (the actual point of the site) so it's never exhausted by
+  month-end because an automated background job (content-pipeline) spent
+  it first. `content-pipeline` additionally self-caps at ₪70 of its own
+  spend (`LIVE_SEARCH_RESERVE_ILS` = ₪30 reserved for `hotels_fast`/`fast`
+  visitor traffic specifically) — see `hotel-search/index.ts`'s copy of
+  `MONTHLY_BUDGET_ILS` for the full raise/lower history and rationale.
+  `COST_PER_CALL_ILS` in all three functions — keep these three copies in
+  sync; a past drift where `content-pipeline`'s copy lagged a real raise
+  caused it to silently self-block discovery for days while the real
+  ceiling still had headroom (see CHANGELOG.md 2026-11-20/28). Tripadvisor (`tripadvisor-reviews`,
   `discover-city-tripadvisor`, `content-pipeline`'s TA path, one shared
   ceiling): ₪180/month as of the same 2026-10-18 raise, list-price estimate
   (not yet invoice-calibrated — check Tripadvisor's Billing page

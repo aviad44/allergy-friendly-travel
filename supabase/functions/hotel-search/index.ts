@@ -396,8 +396,19 @@ async function fetchDetails(placeId: string, apiKey: string): Promise<any | null
 // Sized from real search_log data: normal-day live search (hotels_fast+fast)
 // ran ~200 calls/day, spike days (2026-10-01/02) hit ~1,600/day; budgeted
 // for ~400 calls/day × 13 remaining days to 2026-11-01 reset on top of the
-// ₪228 already spent this month. Re-evaluate at next month's reset.
-const MONTHLY_BUDGET_ILS = 450;
+// ₪228 already spent this month.
+//
+// Lowered ₪450→₪100/month 2026-12-01 per explicit user policy: always keep
+// enough of the monthly budget reserved for real on-site visitor search
+// (the actual point of the site) so it's never exhausted by month-end.
+// Deliberately NOT applied until the December reset — real Nov spend had
+// already reached ₪135, over this new ceiling's ₪90 trip point, so applying
+// it mid-November would have blocked live visitor search for the rest of
+// that month, the opposite of the policy's intent. content-pipeline's own
+// copy of this constant carries a further self-cap (LIVE_SEARCH_RESERVE_ILS)
+// reserving ₪30 of this ceiling specifically for this function's own
+// hotels_fast/fast traffic — see content-pipeline/index.ts.
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 

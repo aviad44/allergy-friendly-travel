@@ -371,7 +371,13 @@ async function fetchReviews(placeId: string, apiKey: string): Promise<any | null
 // Raised ₪250→₪450/month 2026-10-18 with explicit user authorization — see
 // hotel-search/index.ts's copy of this constant for the full writeup (live
 // visitor search had been completely blocked for 12 days this month).
-const MONTHLY_BUDGET_ILS = 450;
+//
+// Lowered ₪450→₪100/month 2026-12-01 per explicit user policy: always keep
+// enough of the monthly budget reserved for real on-site visitor search so
+// it's never exhausted by month-end — see hotel-search/index.ts's copy of
+// this constant for the full writeup, including why this wasn't applied
+// mid-November.
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 
