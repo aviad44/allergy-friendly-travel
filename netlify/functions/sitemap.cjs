@@ -75,6 +75,11 @@ exports.handler = async () => {
   const entries = STATIC_PATHS.map((p) =>
     urlEntry(`${BASE_URL}${withSlash(p.path)}`, today, p.changefreq, p.priority)
   );
+  // A hand-written destination page (e.g. /destinations/rome/) and a
+  // published seo_article with the same slug resolve to the same URL. Listing
+  // it twice gave 7 duplicate <loc>s (seo-geo-agent, 2026-12-04); keep the
+  // first (static) entry only.
+  const seen = new Set(STATIC_PATHS.map((p) => `${BASE_URL}${withSlash(p.path)}`));
 
   try {
     // Same fallback pattern as scripts/prerender.mjs: these are the public
@@ -97,7 +102,10 @@ exports.handler = async () => {
       for (const article of articles || []) {
         const lastmod = (article.updated_at || article.published_at || today).split('T')[0];
         const base = article.content_type === 'restaurant' ? 'restaurants' : 'destinations';
-        entries.push(urlEntry(`${BASE_URL}/${base}/${article.slug}/`, lastmod, 'weekly', '0.7'));
+        const loc = `${BASE_URL}/${base}/${article.slug}/`;
+        if (seen.has(loc)) continue;
+        seen.add(loc);
+        entries.push(urlEntry(loc, lastmod, 'weekly', '0.7'));
       }
     }
   } catch (err) {

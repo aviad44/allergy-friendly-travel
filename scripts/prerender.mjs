@@ -45,6 +45,9 @@ const THIRD_PARTY_SCRIPT_RE = new RegExp(
   'g',
 );
 
+const GUIDE_ROUTE_RE = /^\/(destinations|restaurants)\/[^/]+\/?$/;
+const NOINDEX_RE = /<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/i;
+
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://embuxlxugjkjgsusrmlx.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
   || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVtYnV4bHh1Z2pramdzdXNybWx4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzQwODAxMjgsImV4cCI6MjA0OTY1NjEyOH0.iVA1pxwT2_GUBMBCIovf45o23E84FsGu8HByFDQOscQ';
@@ -156,6 +159,17 @@ async function renderRoute(browser, route, attempt = 1) {
         `media="print" onload="this.media='all'"`,
       )
       .replace(THIRD_PARTY_SCRIPT_RE, '');
+
+    // A guide page must never be saved with robots noindex. That only
+    // happens when the article's data failed to load at build time and the
+    // page fell back to NotFound (which is noindex). Google then sees noindex
+    // on a real guide: seen live for the Innsbruck restaurant guide in Search
+    // Console ("Excluded by 'noindex' tag", 2026-12-04). Retry once; if it is
+    // still noindex, write nothing so Netlify serves the SPA shell (no robots
+    // meta, indexable) and the browser renders the real page.
+    if (GUIDE_ROUTE_RE.test(route) && NOINDEX_RE.test(html)) {
+      throw new Error('rendered with robots noindex (article data probably failed to load)');
+    }
 
     const outDir = route === '/' ? DIST : path.join(DIST, route);
     await mkdir(outDir, { recursive: true });

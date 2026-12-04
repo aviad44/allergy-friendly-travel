@@ -4,7 +4,7 @@ import {
   SITE_URL, auditPageHtml, auditRobots, auditSitemap, auditLlmsTxt, parseSitemap,
   findDuplicates, rankFixes, type PageAudit, type Issue,
 } from "./analyze.ts";
-import { getGscAccessToken, inspectUrl, type Inspection } from "./gsc.ts";
+import { getGscAccessToken, inspectUrl, listSitemaps, type Inspection, type SitemapStatus } from "./gsc.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -178,6 +178,28 @@ async function trackIndexing(supabase: any, articles: { url: string; publishedAt
   return out;
 }
 
+// Is Google reading our sitemap? Missing credentials or an API error make
+// this informational, never a failed run.
+async function checkSitemaps(): Promise<{ status: string; sitemaps: SitemapStatus[]; issues: Issue[] }> {
+  const creds = Deno.env.get('GOOGLE_SEARCH_CONSOLE_CREDENTIALS');
+  if (!creds) return { status: 'skipped (no credentials)', sitemaps: [], issues: [] };
+  try {
+    const sitemaps = await listSitemaps(await getGscAccessToken(creds));
+    const issues: Issue[] = [];
+    const ours = sitemaps.find((s) => s.path === `${SITE_URL}/sitemap.xml`);
+    if (!ours) {
+      issues.push({ severity: 'critical', code: 'sitemap-not-submitted', engine: 'google', message: `${SITE_URL}/sitemap.xml is not submitted in Search Console (submitted: ${sitemaps.map((s) => s.path).join(', ') || 'none'}). Submit it under Search Console -> Sitemaps.` });
+    } else {
+      const age = ours.lastDownloaded ? Math.floor((Date.now() - new Date(ours.lastDownloaded).getTime()) / 86_400_000) : null;
+      if (age === null || age > 7) issues.push({ severity: 'warning', code: 'sitemap-not-read-recently', engine: 'google', message: `Google last downloaded sitemap.xml ${age === null ? 'never' : `${age} days ago`}. Resubmitting it in Search Console asks Google to re-read it.` });
+      if (ours.errors > 0) issues.push({ severity: 'critical', code: 'sitemap-gsc-errors', engine: 'google', message: `Search Console reports ${ours.errors} error(s) in sitemap.xml.` });
+    }
+    return { status: ours ? `last downloaded ${ours.lastDownloaded || 'never'}` : 'not submitted', sitemaps, issues };
+  } catch (err) {
+    return { status: `error: ${err instanceof Error ? err.message : String(err)}`, sitemaps: [], issues: [] };
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
@@ -273,8 +295,11 @@ serve(async (req) => {
 
     // ---- indexing follow-up (runs alongside the crawl) ----
     const indexingPromise = trackIndexing(supabase, articles, mode);
+    const sitemapPromise = checkSitemaps();
     const pages = await mapLimit(targets, CONCURRENCY, auditPage);
     const indexing = await indexingPromise;
+    const gscSitemaps = await sitemapPromise;
+    siteIssues.push(...gscSitemaps.issues);
     siteIssues.push(...findDuplicates(pages));
     if (indexing.slowToIndex.length) {
       siteIssues.push({ severity: 'warning', code: 'article-not-indexed-14d', engine: 'google', message: `${indexing.slowToIndex.length} article(s) published 14+ days ago are still not indexed by Google: ${indexing.slowToIndex.slice(0, 3).map((x) => x.url).join(', ')}` });
@@ -294,7 +319,7 @@ serve(async (req) => {
     const summary = `[${mode}] Audited ${pages.length} page(s)${mode === 'daily' ? ` (${recent.length} new/updated in ${days}d)` : `/${entries.length} sitemap URLs`}, avg score ${avgScore}/100. `
       + `Issue types — critical: ${count('critical')}, warning: ${count('warning')}, info: ${count('info')}. `
       + `Top fix: ${fixes[0] ? `${fixes[0].code} (${fixes[0].pagesAffected} pages)` : 'none'}. `
-      + `Indexing: ${indexing.status}. IndexNow: ${indexNow.status}.`;
+      + `Indexing: ${indexing.status}. Sitemap in GSC: ${gscSitemaps.status}. IndexNow: ${indexNow.status}.`;
 
     const result = {
       mode,
@@ -307,6 +332,7 @@ serve(async (req) => {
       topFixes: fixes.slice(0, 25),
       worstPages: [...pages].sort((a, b) => a.score - b.score).slice(0, 10).map((p) => ({ url: p.url, score: p.score, issues: p.issues.map((i) => i.code) })),
       indexing,
+      gscSitemaps: { status: gscSitemaps.status, sitemaps: gscSitemaps.sitemaps },
       indexNow,
     };
     await supabase.from('seo_audit_runs').insert({ mode, summary, result });

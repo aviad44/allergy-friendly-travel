@@ -142,7 +142,12 @@ export function classifyPage(url: string): PageKind {
 
 const ARTICLE_TYPES = new Set(['Article', 'NewsArticle', 'BlogPosting', 'TravelGuide']);
 
-export function auditPageHtml(url: string, html: string, status = 200): PageAudit {
+export function auditPageHtml(url: string, rawHtml: string, status = 200): PageAudit {
+  // Drop HTML comments first: index.html carries a comment that mentions
+  // `<link rel="canonical">`, which the tag regexes below would otherwise read
+  // as a real, empty canonical tag (a false "canonical-missing" on every page,
+  // seen on the first live run, 2026-12-04).
+  const html = rawHtml.replace(/<!--[\s\S]*?-->/g, '');
   const issues: Issue[] = [];
   const add = (severity: Severity, code: string, engine: Engine, message: string) =>
     issues.push({ severity, code, engine, message });
