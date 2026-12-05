@@ -8,6 +8,7 @@ import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
 import { destinationHotelsJsonLd } from "@/utils/jsonld";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
+import { TravelEssentials } from "@/components/TravelEssentials";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
@@ -237,6 +238,10 @@ const RestaurantDetail = () => {
 
           <div className="mb-10">
             <AllergyCardPromo />
+          </div>
+
+          <div className="mb-10 empty:hidden">
+            <TravelEssentials city={destinationCity} kind="restaurant" />
           </div>
 
           <p className="text-sm text-gray-600">
