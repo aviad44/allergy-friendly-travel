@@ -3,6 +3,7 @@ import { HOME_CONTENT } from "@/constants/home";
 import { Separator } from "@/components/ui/separator";
 import { Facebook } from "lucide-react";
 import { isAffiliateActive } from "@/utils/bookingAffiliate";
+import { isAmazonActive, isSafetyWingActive } from "@/constants/affiliates";
 import { NEWSLETTER_ENABLED } from "@/constants/newsletter";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 
@@ -24,9 +25,10 @@ export const Footer = () => {
             <p className="text-sm text-muted-foreground" itemProp="copyrightNotice">
               © {currentYear} {HOME_CONTENT.navigation.brand}. All rights reserved by <span itemProp="author" itemScope itemType="https://schema.org/Organization"><span itemProp="name">Allergy-Free Travel Team</span></span>
             </p>
-            {isAffiliateActive() && (
+            {(isAffiliateActive() || isSafetyWingActive() || isAmazonActive()) && (
               <p className="text-xs text-muted-foreground mt-2">
-                Some Booking.com links on this site are affiliate links: if you book through them we may earn a commission, at no extra cost to you. It never affects which hotels we list or how we rank them.
+                Some links on this site (Booking.com{isSafetyWingActive() ? ", SafetyWing" : ""}{isAmazonActive() ? ", Amazon" : ""}) are affiliate links: if you book or buy through them we may earn a commission, at no extra cost to you. It never affects which hotels we list or how we rank them.
+                {isAmazonActive() && " As an Amazon Associate we earn from qualifying purchases."}
               </p>
             )}
           </div>
