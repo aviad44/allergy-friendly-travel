@@ -10,7 +10,8 @@
 // SafetyWing Ambassador program (travel medical insurance). After approval,
 // copy your personal referral link from the Ambassador dashboard, e.g.
 // 'https://safetywing.com/?referenceID=XXXXXXXX'. Leave '' until then.
-export const SAFETYWING_REFERRAL_URL = '';
+export const SAFETYWING_REFERRAL_URL =
+  'https://safetywing.com/?referenceID=26650920&utm_source=26650920&utm_medium=Ambassador';
 
 // Amazon Associates tracking ID (looks like 'yourname-20' on amazon.com).
 // Found in Associates Central, top right. Leave '' until approved.
