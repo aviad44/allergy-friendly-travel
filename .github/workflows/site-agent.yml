@@ -9,7 +9,9 @@ name: Site Agent (daily)
 # goes red and GitHub emails the repo owner, so there is one place to look.
 #
 # Two schedules, one agent:
-#   - daily 15:00 UTC (17:00 Israel in winter): steps 1-3b and 5 below
+#   - daily 14:47 UTC (16:47 Israel in winter): steps 1-3b and 5 below. Off
+#     the top of the hour on purpose: the first 15:00 run (2026-12-04) started
+#     7h20m late, and GitHub delays scheduled runs most at :00.
 #   - Monday 06:00 UTC: step 4 only. Reports stay early on Monday because the
 #     "Weekly Search Console audit & fix" scheduled task reads this week's
 #     gsc_report at 07:47 UTC.
@@ -41,7 +43,7 @@ name: Site Agent (daily)
 
 on:
   schedule:
-    - cron: "0 15 * * *" # daily at 15:00 UTC: publish, promote, newsletter, maintain
+    - cron: "47 14 * * *" # daily at 14:47 UTC: publish, promote, newsletter, maintain
     - cron: "0 6 * * 1"  # Monday 06:00 UTC: weekly reports only
   workflow_dispatch:
     inputs:
