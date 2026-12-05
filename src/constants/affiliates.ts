@@ -15,7 +15,7 @@ export const SAFETYWING_REFERRAL_URL =
 
 // Amazon Associates tracking ID (looks like 'yourname-20' on amazon.com).
 // Found in Associates Central, top right. Leave '' until approved.
-export const AMAZON_ASSOCIATES_TAG = '';
+export const AMAZON_ASSOCIATES_TAG = 'allergyfreetr-20';
 
 // Amazon store the links point to. amazon.com ships to Israel and most of our
 // readers are English speakers; the tag above must belong to this store.
