@@ -70,7 +70,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 - **Newsletter** (`newsletter` + `newsletter-send`): visitors sign up via the
   footer/article forms (`NEWSLETTER_ENABLED` in `src/constants/newsletter.ts`)
   with double opt-in; `newsletter-send` emails confirmed subscribers every
-  Tuesday 15:00 UTC (`.github/workflows/newsletter-send.yml`, authenticated
+  Tuesday ~14:47 UTC via the Site Agent (`.github/workflows/newsletter-send.yml`, authenticated
   with the same `CRON_SHARED_SECRET` as the other workflows). Content is ONLY
   the newest unsent published `seo_articles` (real title/description/link;
   Google Places hero photos are omitted, never sent). It fails closed: nothing
@@ -199,7 +199,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 ## Recurring automation
 
 **All GitHub Actions automation runs from one workflow: `site-agent.yml`
-(Site Agent, daily 15:00 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
+(Site Agent, daily 14:47 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
 workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
 newsletter on Tuesdays -> daily SEO + GEO check -> GSC/GA4/Lighthouse, then the weekly SEO + GEO crawl, and LinkedIn-if-
 `LINKEDIN_ENABLED` on the Monday 06:00 run -> thin-article re-expand on the 1st) and ends
