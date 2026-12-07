@@ -2,14 +2,16 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CalendarDays, MapPin, Search, X } from "lucide-react";
 import { suggestDestinations, destinationSearchText, type BookingDestination } from "@/data/bookingDestinations";
 import { Button } from "@/components/ui/button";
-import { trackGAEvent, trackHotelBookingClick } from "@/utils/googleAnalytics";
-import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
+import { trackGAEvent } from "@/utils/googleAnalytics";
+import { useNavigate } from "react-router-dom";
+import { allergySuggestions } from "@/utils/searchSuggestions";
 import {
   MAX_ADULTS,
   MAX_CHILDREN,
   MAX_CHILD_AGE,
   MAX_NIGHTS,
   addDaysIso,
+  bookingDatesToParams,
   isValidStay,
   nightsBetween,
   setBookingDates,
@@ -21,15 +23,23 @@ import {
 // Destination / check-in / check-out / adults / children (with ages) for
 // Booking.com. Choosing a stay here updates every Booking.com link on the
 // page (hotel cards, region lists, chains, the "Plan your trip" box) through
-// src/utils/bookingDates.ts — the CJ tracking wrapper is unchanged. The
-// Search button opens a Booking.com search for the destination with the same
-// stay, also through CJ. Native date inputs on purpose: phones open their own
+// src/utils/bookingDates.ts — the CJ tracking wrapper is unchanged.
+//
+// The Search button deliberately does NOT open a general Booking.com search
+// (that would list every hotel in the city, vetted or not). It runs the
+// site's own search (/search-results/, the `hotel-search` function: only
+// hotels with real guest reviews about allergy handling), carrying the stay,
+// so each result's "Check Availability" opens that one hotel on Booking.com
+// with the visitor's dates, through CJ. That search needs an allergy, hence
+// the Allergy field. Native date inputs on purpose: phones open their own
 // date picker, and they're accessible with no extra JS (see .aft-date-input in
 // index.css for the iOS width fix).
 
 interface BookingDatePickerProps {
   /** Prefills the destination field (city guides, search results). */
   city?: string | null;
+  /** Prefills the allergy field (search results page). */
+  allergy?: string | null;
   placement: string;
   className?: string;
 }
@@ -39,7 +49,7 @@ type ChildAges = (number | null)[];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export const BookingDatePicker = ({ city, placement, className = "" }: BookingDatePickerProps) => {
+export const BookingDatePicker = ({ city, allergy: initialAllergy, placement, className = "" }: BookingDatePickerProps) => {
   const saved = useBookingDates();
   const id = useId();
   const destinationRef = useRef<HTMLInputElement>(null);
@@ -49,6 +59,9 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
   const [adults, setAdults] = useState(saved?.adults ?? 2);
   const [childAges, setChildAges] = useState<ChildAges>(saved?.children ?? []);
   const [needDestination, setNeedDestination] = useState(false);
+  const [allergy, setAllergy] = useState(initialAllergy ?? "");
+  const [needAllergy, setNeedAllergy] = useState(false);
+  const navigate = useNavigate();
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const suggestions = useMemo(() => suggestDestinations(destination), [destination]);
@@ -67,6 +80,10 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
   useEffect(() => {
     setDestination(city ?? "");
   }, [city]);
+
+  useEffect(() => {
+    setAllergy(initialAllergy ?? "");
+  }, [initialAllergy]);
 
   // Another picker on the page changed the shared stay: mirror it here.
   // A null store while this picker holds a half-edited/invalid stay is our
@@ -172,10 +189,36 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
   const rangeError =
     checkin && checkout && !isValidStay({ checkin, checkout, adults, children: [] }, today);
 
-  const place = destination.trim();
-  const searchTarget = place
-    ? `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(place)}`
-    : "";
+  // The site search matches hotels by city name, so send the bare place
+  // name: a picked suggestion fills "Berlin, Germany", the search gets "Berlin".
+  const placeForSearch = () => {
+    const typed = destination.trim();
+    const picked = suggestDestinations(typed.split(",")[0]).find(
+      d => destinationSearchText(d).toLowerCase() === typed.toLowerCase(),
+    );
+    return picked ? picked.name : typed;
+  };
+
+  const runSiteSearch = () => {
+    const place = placeForSearch();
+    if (!place) {
+      setNeedDestination(true);
+      destinationRef.current?.focus();
+      return;
+    }
+    if (!allergy) {
+      setNeedAllergy(true);
+      return;
+    }
+    const params = new URLSearchParams({
+      destination: place,
+      allergies: allergy,
+      mode: "hotels",
+      ...bookingDatesToParams(saved),
+    });
+    trackGAEvent("booking_picker_search", { placement, destination: place, has_dates: !!saved });
+    navigate(`/search-results/?${params.toString()}`);
+  };
 
   const guestsText = hasStay
     ? [
@@ -200,7 +243,7 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
         When are you traveling?
       </h2>
       <p className="text-sm text-muted-foreground mb-3">
-        Add your dates and every "Check Availability" link on this page opens Booking.com with live prices for your stay.
+        Add your dates and every "Check Availability" link opens Booking.com with live prices for your stay. Search shows only hotels with real guest reviews about allergies.
       </p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 min-w-0">
@@ -324,6 +367,23 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
             ))}
           </select>
         </div>
+        <div className="col-span-2 sm:col-span-4 min-w-0">
+          <label htmlFor={`${id}-allergy`} className={labelClass}>Allergy</label>
+          <select
+            id={`${id}-allergy`}
+            className={`${fieldClass} ${needAllergy && !allergy ? "border-amber-500" : ""}`}
+            value={allergy}
+            onChange={e => {
+              setAllergy(e.target.value);
+              if (e.target.value) setNeedAllergy(false);
+            }}
+          >
+            <option value="">Choose an allergy</option>
+            {allergySuggestions.map(a => (
+              <option key={a} value={a}>{a}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {childAges.length > 0 && (
@@ -355,6 +415,8 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
           <span className="text-amber-800">Choose each child's age to apply your dates.</span>
         ) : needDestination ? (
           <span className="text-amber-800">Type a destination to search.</span>
+        ) : needAllergy && !allergy ? (
+          <span className="text-amber-800">Choose an allergy to find hotels with real reviews about it.</span>
         ) : hasStay ? (
           <span className="text-green-800">
             {plural(nights, "night", "nights")}, {guestsText}: hotel links now open with these dates.
@@ -369,31 +431,10 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
             Clear dates
           </Button>
         )}
-        {searchTarget ? (
-          <Button asChild className="gap-2 w-full sm:w-auto h-11 text-base">
-            <a
-              href={withBookingAffiliate(searchTarget, `${placement}-search`)}
-              target="_blank"
-              rel={outboundRel(searchTarget)}
-              onClick={() => trackHotelBookingClick(`Search: ${place}`, searchTarget)}
-            >
-              <Search className="h-5 w-5" aria-hidden="true" />
-              Search on Booking.com
-            </a>
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            className="gap-2 w-full sm:w-auto h-11 text-base"
-            onClick={() => {
-              setNeedDestination(true);
-              destinationRef.current?.focus();
-            }}
-          >
-            <Search className="h-5 w-5" aria-hidden="true" />
-            Search on Booking.com
-          </Button>
-        )}
+        <Button type="button" onClick={runSiteSearch} className="gap-2 w-full sm:w-auto h-11 text-base">
+          <Search className="h-5 w-5" aria-hidden="true" />
+          Find allergy-friendly hotels
+        </Button>
       </div>
     </section>
   );

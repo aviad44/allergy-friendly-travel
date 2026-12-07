@@ -136,3 +136,30 @@ export function applyBookingDates(url: string, dates: BookingDates | null): stri
     return url;
   }
 }
+
+// --- URL round-trip --------------------------------------------------------
+// The picker's Search button runs the site's own allergy-vetted hotel search
+// (/search-results/) and carries the stay in the URL too, so a results link
+// is shareable and opens with the same dates. Parameter names mirror
+// Booking's own: checkin, checkout, adults, children (comma-separated ages).
+
+export function bookingDatesToParams(dates: BookingDates | null): Record<string, string> {
+  if (!isValidStay(dates)) return {};
+  const params: Record<string, string> = {
+    checkin: dates.checkin,
+    checkout: dates.checkout,
+    adults: String(dates.adults),
+  };
+  if (dates.children.length) params.children = dates.children.join(',');
+  return params;
+}
+
+export function bookingDatesFromParams(params: URLSearchParams): BookingDates | null {
+  const checkin = params.get('checkin') ?? '';
+  const checkout = params.get('checkout') ?? '';
+  const adults = Number(params.get('adults') ?? '2');
+  const childrenRaw = params.get('children');
+  const children = childrenRaw ? childrenRaw.split(',').map(Number) : [];
+  const dates = { checkin, checkout, adults, children };
+  return isValidStay(dates) ? dates : null;
+}
