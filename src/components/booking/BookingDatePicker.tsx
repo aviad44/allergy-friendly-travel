@@ -1,10 +1,12 @@
-import { useEffect, useId, useState } from "react";
-import { CalendarDays, ExternalLink, Search, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { CalendarDays, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackGAEvent, trackHotelBookingClick } from "@/utils/googleAnalytics";
-import { withBookingAffiliate, outboundRel, isAffiliateActive } from "@/utils/bookingAffiliate";
+import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
 import {
   MAX_ADULTS,
+  MAX_CHILDREN,
+  MAX_CHILD_AGE,
   MAX_NIGHTS,
   addDaysIso,
   isValidStay,
@@ -12,68 +14,99 @@ import {
   setBookingDates,
   todayIso,
   useBookingDates,
+  type BookingDates,
 } from "@/utils/bookingDates";
 
-// Check-in / check-out / guests for Booking.com. Choosing a stay here updates
-// every Booking.com link on the page (hotel cards, region lists, chains, the
-// "Plan your trip" box) through src/utils/bookingDates.ts — the CJ tracking
-// wrapper is unchanged. Native date inputs on purpose: they open the phone's
-// own date wheel/calendar on mobile, need no extra JS, and are accessible.
-//
-// With `city`, also shows a "Search hotels in {city}" button that opens a
-// dated Booking.com search for the whole city.
+// Destination / check-in / check-out / adults / children (with ages) for
+// Booking.com. Choosing a stay here updates every Booking.com link on the
+// page (hotel cards, region lists, chains, the "Plan your trip" box) through
+// src/utils/bookingDates.ts — the CJ tracking wrapper is unchanged. The
+// Search button opens a Booking.com search for the destination with the same
+// stay, also through CJ. Native date inputs on purpose: phones open their own
+// date picker, and they're accessible with no extra JS (see .aft-date-input in
+// index.css for the iOS width fix).
 
 interface BookingDatePickerProps {
+  /** Prefills the destination field (city guides, search results). */
   city?: string | null;
   placement: string;
   className?: string;
 }
 
+// null = a child was added but their age isn't chosen yet.
+type ChildAges = (number | null)[];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export const BookingDatePicker = ({ city, placement, className = "" }: BookingDatePickerProps) => {
   const saved = useBookingDates();
   const id = useId();
+  const destinationRef = useRef<HTMLInputElement>(null);
+  const [destination, setDestination] = useState(city ?? "");
   const [checkin, setCheckin] = useState(saved?.checkin ?? "");
   const [checkout, setCheckout] = useState(saved?.checkout ?? "");
   const [adults, setAdults] = useState(saved?.adults ?? 2);
+  const [childAges, setChildAges] = useState<ChildAges>(saved?.children ?? []);
+  const [needDestination, setNeedDestination] = useState(false);
 
-  // Another picker on the page changed the shared dates: mirror them here.
-  // A null store while this picker holds a half-edited/invalid range is our
-  // own doing (commit() clears it), so don't wipe what the visitor typed.
+  useEffect(() => {
+    setDestination(city ?? "");
+  }, [city]);
+
+  // Another picker on the page changed the shared stay: mirror it here.
+  // A null store while this picker holds a half-edited/invalid stay is our
+  // own doing (commit() clears it), so don't wipe what the visitor entered.
   useEffect(() => {
     if (saved) {
       setCheckin(saved.checkin);
       setCheckout(saved.checkout);
       setAdults(saved.adults);
-    } else if (isValidStay({ checkin, checkout, adults })) {
+      setChildAges(saved.children);
+    } else if (
+      childAges.every(age => age !== null) &&
+      isValidStay({ checkin, checkout, adults, children: childAges as number[] })
+    ) {
       setCheckin("");
       setCheckout("");
       setAdults(2);
+      setChildAges([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved]);
 
   const today = todayIso();
+  const agesComplete = childAges.every(age => age !== null);
 
-  const commit = (nextCheckin: string, nextCheckout: string, nextAdults: number) => {
-    const next = { checkin: nextCheckin, checkout: nextCheckout, adults: nextAdults };
-    if (isValidStay(next, today)) {
-      if (
+  const commit = (next: { checkin: string; checkout: string; adults: number; childAges: ChildAges }) => {
+    const stay: BookingDates = {
+      checkin: next.checkin,
+      checkout: next.checkout,
+      adults: next.adults,
+      children: next.childAges.filter((age): age is number => age !== null),
+    };
+    const complete = next.childAges.every(age => age !== null);
+    if (complete && isValidStay(stay, today)) {
+      const changed =
         !saved ||
-        saved.checkin !== next.checkin ||
-        saved.checkout !== next.checkout ||
-        saved.adults !== next.adults
-      ) {
-        setBookingDates(next);
+        saved.checkin !== stay.checkin ||
+        saved.checkout !== stay.checkout ||
+        saved.adults !== stay.adults ||
+        saved.children.join(",") !== stay.children.join(",");
+      if (changed) {
+        setBookingDates(stay);
         trackGAEvent("booking_dates_set", {
           placement,
-          nights: nightsBetween(next.checkin, next.checkout),
-          adults: next.adults,
+          nights: nightsBetween(stay.checkin, stay.checkout),
+          adults: stay.adults,
+          children: stay.children.length,
         });
       }
     } else if (saved) {
       setBookingDates(null);
     }
   };
+
+  const current = { checkin, checkout, adults, childAges };
 
   const onCheckin = (value: string) => {
     let nextCheckout = checkout;
@@ -86,56 +119,98 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
     }
     setCheckin(value);
     setCheckout(nextCheckout);
-    commit(value, nextCheckout, adults);
+    commit({ ...current, checkin: value, checkout: nextCheckout });
   };
 
   const onCheckout = (value: string) => {
     setCheckout(value);
-    commit(checkin, value, adults);
+    commit({ ...current, checkout: value });
   };
 
   const onAdults = (value: number) => {
     setAdults(value);
-    commit(checkin, checkout, value);
+    commit({ ...current, adults: value });
+  };
+
+  const onChildCount = (count: number) => {
+    const next = Array.from({ length: count }, (_, i) => childAges[i] ?? null);
+    setChildAges(next);
+    commit({ ...current, childAges: next });
+  };
+
+  const onChildAge = (index: number, age: number | null) => {
+    const next = childAges.map((a, i) => (i === index ? age : a));
+    setChildAges(next);
+    commit({ ...current, childAges: next });
   };
 
   const clear = () => {
     setCheckin("");
     setCheckout("");
     setAdults(2);
+    setChildAges([]);
     setBookingDates(null);
   };
 
   const hasStay = isValidStay(saved, today);
   const nights = hasStay ? nightsBetween(saved.checkin, saved.checkout) : 0;
-  const rangeError = checkin && checkout && !isValidStay({ checkin, checkout, adults }, today);
+  const rangeError =
+    checkin && checkout && !isValidStay({ checkin, checkout, adults, children: [] }, today);
 
-  const cityUrl = city ? `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(city)}` : "";
+  const place = destination.trim();
+  const searchTarget = place
+    ? `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(place)}`
+    : "";
+
+  const guestsText = hasStay
+    ? [
+        plural(saved.adults, "adult", "adults"),
+        saved.children.length ? plural(saved.children.length, "child", "children") : "",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   const labelClass = "block text-xs font-medium text-muted-foreground mb-1";
-  const inputClass =
-    "w-full min-w-0 h-10 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40";
+  const fieldClass =
+    "w-full min-w-0 h-11 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40";
 
   return (
     <section
-      className={`rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5 min-w-0 ${className}`}
+      className={`rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5 min-w-0 max-w-full overflow-hidden ${className}`}
       aria-labelledby={`${id}-title`}
     >
       <h2 id={`${id}-title`} className="flex items-center gap-2 text-base sm:text-lg font-semibold mb-1">
-        <CalendarDays className="h-5 w-5 text-primary" aria-hidden="true" />
+        <CalendarDays className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
         When are you traveling?
       </h2>
       <p className="text-sm text-muted-foreground mb-3">
         Add your dates and every "Check Availability" link on this page opens Booking.com with live prices for your stay.
       </p>
 
-      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 min-w-0">
+        <div className="col-span-2 sm:col-span-4 min-w-0">
+          <label htmlFor={`${id}-dest`} className={labelClass}>Destination</label>
+          <input
+            id={`${id}-dest`}
+            ref={destinationRef}
+            type="text"
+            className={fieldClass}
+            placeholder="City, region or hotel"
+            autoComplete="off"
+            value={destination}
+            onChange={e => {
+              setDestination(e.target.value);
+              if (e.target.value.trim()) setNeedDestination(false);
+            }}
+          />
+        </div>
         <div className="min-w-0">
           <label htmlFor={`${id}-in`} className={labelClass}>Check-in</label>
           <input
             id={`${id}-in`}
             type="date"
-            className={inputClass}
+            className={`${fieldClass} aft-date-input`}
             min={today}
             value={checkin}
             onChange={e => onCheckin(e.target.value)}
@@ -146,18 +221,18 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
           <input
             id={`${id}-out`}
             type="date"
-            className={inputClass}
+            className={`${fieldClass} aft-date-input`}
             min={checkin ? addDaysIso(checkin, 1) : addDaysIso(today, 1)}
             max={checkin ? addDaysIso(checkin, MAX_NIGHTS) : undefined}
             value={checkout}
             onChange={e => onCheckout(e.target.value)}
           />
         </div>
-        <div className="min-w-0 col-span-2 sm:col-span-1">
+        <div className="min-w-0">
           <label htmlFor={`${id}-adults`} className={labelClass}>Adults</label>
           <select
             id={`${id}-adults`}
-            className={`${inputClass} sm:w-24`}
+            className={fieldClass}
             value={adults}
             onChange={e => onAdults(Number(e.target.value))}
           >
@@ -166,40 +241,89 @@ export const BookingDatePicker = ({ city, placement, className = "" }: BookingDa
             ))}
           </select>
         </div>
+        <div className="min-w-0">
+          <label htmlFor={`${id}-children`} className={labelClass}>Children</label>
+          <select
+            id={`${id}-children`}
+            className={fieldClass}
+            value={childAges.length}
+            onChange={e => onChildCount(Number(e.target.value))}
+          >
+            {Array.from({ length: MAX_CHILDREN + 1 }, (_, i) => i).map(n => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
-        <p className="text-sm min-w-0 flex-1" aria-live="polite">
-          {rangeError ? (
-            <span className="text-red-700">Check-out must be after check-in (up to {MAX_NIGHTS} nights).</span>
-          ) : hasStay ? (
-            <span className="text-green-800">
-              {nights} night{nights === 1 ? "" : "s"}, {saved.adults} adult{saved.adults === 1 ? "" : "s"}: hotel links now open with these dates.
-            </span>
-          ) : null}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {hasStay && (
-            <Button type="button" variant="ghost" size="sm" onClick={clear} className="gap-1">
-              <X className="h-4 w-4" aria-hidden="true" />
-              Clear dates
-            </Button>
-          )}
-          {cityUrl && isAffiliateActive() && (
-            <Button asChild size="sm" className="gap-1 w-full sm:w-auto">
-              <a
-                href={withBookingAffiliate(cityUrl, `${placement}-dates`)}
-                target="_blank"
-                rel={outboundRel(cityUrl)}
-                onClick={() => trackHotelBookingClick(`City search: ${city}`, cityUrl)}
+      {childAges.length > 0 && (
+        <fieldset className="mt-3 min-w-0">
+          <legend className={labelClass}>Age of each child at check-out (Booking.com needs it for the right price)</legend>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 min-w-0">
+            {childAges.map((age, i) => (
+              <select
+                key={i}
+                aria-label={`Child ${i + 1} age`}
+                className={`${fieldClass} px-2 ${age === null ? "border-amber-500" : ""}`}
+                value={age ?? ""}
+                onChange={e => onChildAge(i, e.target.value === "" ? null : Number(e.target.value))}
               >
-                <Search className="h-4 w-4" aria-hidden="true" />
-                Search hotels in {city}
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-            </Button>
-          )}
-        </div>
+                <option value="">Age</option>
+                {Array.from({ length: MAX_CHILD_AGE + 1 }, (_, a) => a).map(a => (
+                  <option key={a} value={a}>{a === 0 ? "Under 1" : a}</option>
+                ))}
+              </select>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <p className="text-sm mt-3 min-h-[1.25rem]" aria-live="polite">
+        {rangeError ? (
+          <span className="text-red-700">Check-out must be after check-in (up to {MAX_NIGHTS} nights).</span>
+        ) : !agesComplete ? (
+          <span className="text-amber-800">Choose each child's age to apply your dates.</span>
+        ) : needDestination ? (
+          <span className="text-amber-800">Type a destination to search.</span>
+        ) : hasStay ? (
+          <span className="text-green-800">
+            {plural(nights, "night", "nights")}, {guestsText}: hotel links now open with these dates.
+          </span>
+        ) : null}
+      </p>
+
+      <div className="mt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+        {hasStay && (
+          <Button type="button" variant="ghost" size="sm" onClick={clear} className="gap-1 self-start sm:self-auto">
+            <X className="h-4 w-4" aria-hidden="true" />
+            Clear dates
+          </Button>
+        )}
+        {searchTarget ? (
+          <Button asChild className="gap-2 w-full sm:w-auto h-11 text-base">
+            <a
+              href={withBookingAffiliate(searchTarget, `${placement}-search`)}
+              target="_blank"
+              rel={outboundRel(searchTarget)}
+              onClick={() => trackHotelBookingClick(`Search: ${place}`, searchTarget)}
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+              Search on Booking.com
+            </a>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            className="gap-2 w-full sm:w-auto h-11 text-base"
+            onClick={() => {
+              setNeedDestination(true);
+              destinationRef.current?.focus();
+            }}
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+            Search on Booking.com
+          </Button>
+        )}
       </div>
     </section>
   );

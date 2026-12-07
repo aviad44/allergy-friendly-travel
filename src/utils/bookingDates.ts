@@ -16,11 +16,15 @@ export interface BookingDates {
   checkin: string; // YYYY-MM-DD
   checkout: string; // YYYY-MM-DD
   adults: number;
+  /** One entry per child: age in years (0-17), as Booking.com requires. */
+  children: number[];
 }
 
 const STORAGE_KEY = 'aft-booking-dates';
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_ADULTS = 10;
+export const MAX_CHILDREN = 6;
+export const MAX_CHILD_AGE = 17;
 // Booking.com refuses stays longer than 90 nights (30 for some properties);
 // cap at its hard limit so we never generate a search it rejects outright.
 export const MAX_NIGHTS = 90;
@@ -52,7 +56,13 @@ export function isValidStay(dates: BookingDates | null | undefined, today = toda
   if (checkin < today) return false;
   const nights = nightsBetween(checkin, checkout);
   if (nights < 1 || nights > MAX_NIGHTS) return false;
-  return Number.isInteger(adults) && adults >= 1 && adults <= MAX_ADULTS;
+  if (!Number.isInteger(adults) || adults < 1 || adults > MAX_ADULTS) return false;
+  const children = dates.children ?? [];
+  return (
+    Array.isArray(children) &&
+    children.length <= MAX_CHILDREN &&
+    children.every(age => Number.isInteger(age) && age >= 0 && age <= MAX_CHILD_AGE)
+  );
 }
 
 // --- store -----------------------------------------------------------------
@@ -68,7 +78,7 @@ function load(): BookingDates | null {
     if (typeof window === 'undefined') return null;
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as BookingDates) : null;
-    current = isValidStay(parsed) ? parsed : null;
+    current = isValidStay(parsed) ? { ...parsed, children: parsed.children ?? [] } : null;
   } catch {
     current = null;
   }
@@ -115,7 +125,11 @@ export function applyBookingDates(url: string, dates: BookingDates | null): stri
     u.searchParams.set('checkin', dates.checkin);
     u.searchParams.set('checkout', dates.checkout);
     u.searchParams.set('group_adults', String(dates.adults));
-    u.searchParams.set('group_children', '0');
+    const children = dates.children ?? [];
+    u.searchParams.set('group_children', String(children.length));
+    // Booking.com takes one repeated `age` parameter per child.
+    u.searchParams.delete('age');
+    children.forEach(age => u.searchParams.append('age', String(age)));
     u.searchParams.set('no_rooms', '1');
     return u.toString();
   } catch {
