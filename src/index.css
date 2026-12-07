@@ -233,3 +233,10 @@
   text-align: left;
   margin: 0;
 }
+/* With the native appearance removed, iOS top-aligns the date text; centre
+   it vertically in the h-11 field. */
+.aft-date-input {
+  line-height: calc(2.75rem - 2px);
+  padding-top: 0;
+  padding-bottom: 0;
+}
