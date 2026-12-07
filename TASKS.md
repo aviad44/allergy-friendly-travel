@@ -127,6 +127,7 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 - [ ] Stay-date picker for Booking.com links (2026-12-07)
   - RATIONALE: Owner asked for a date picker that searches by the visitor's dates. The CJ Booking.com MEA program is in-session only (no cookie), so sending a visitor straight to live prices for their own dates should make a booking in that same session more likely.
   - HOW-TO: `src/components/booking/BookingDatePicker.tsx` + store `src/utils/bookingDates.ts`. `withBookingAffiliate()` adds `checkin`/`checkout`/`group_adults`/`group_children`/`no_rooms` to the Booking URL before the CJ wrap. Any component rendering a Booking link calls `useBookingDates()` so it re-renders when dates change.
+  - PILOT: only on `/search-results/` + the 5 paths in `src/constants/bookingPicker.ts`, collapsed by default. Review 2-4 weeks after launch: `hotel_booking_click` on those paths vs the 4 weeks before (Rome 23, Tokyo 5, London 3, Cyprus 2, Cancun 1 in 2026-11-07..12-06), share with `has_dates=yes`, `booking_picker_opened` -> `booking_dates_set` -> `booking_picker_search` funnel, and CJ commissions. Then widen, keep or remove.
   - DoD: After deploy, choosing dates on a hotel guide changes every "Check Availability" link to a CJ link whose `url=` contains `checkin=`/`checkout=`, the click lands on Booking.com with those dates and the CJ `aid=818288` label, and `booking_dates_set` shows in GA4.
 
 - [x] Booking.com affiliate links (monetize the "Book Now" exit)

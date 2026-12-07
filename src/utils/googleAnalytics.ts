@@ -3,6 +3,8 @@
 // guards every call so a page never throws if gtag hasn't finished loading
 // yet, or if an ad blocker stripped it out entirely.
 
+import { getBookingDates } from './bookingDates';
+
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
@@ -28,6 +30,8 @@ export function trackHotelBookingClick(hotelName: string, url?: string) {
   trackGAEvent('hotel_booking_click', {
     hotel_name: hotelName,
     link_url: url,
+    // Date-picker pilot: did this click carry the visitor's stay dates?
+    has_dates: getBookingDates() ? 'yes' : 'no',
   });
 }
 

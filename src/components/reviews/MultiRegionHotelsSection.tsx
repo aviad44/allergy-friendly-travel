@@ -6,7 +6,6 @@ import { Separator } from "@/components/ui/separator";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
 import { useBookingDates } from "@/utils/bookingDates";
-import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 
 interface RegionConfig {
   key: string;
@@ -68,7 +67,6 @@ export const MultiRegionHotelsSection = ({
 
   return (
     <section className="space-y-8">
-      {hotels.length > 0 && <BookingDatePicker placement="region-guide" />}
       {regions.map((region, index) => {
         const regionHotels = getHotelsForRegion(region);
         const regionRestaurants = region.key === 'israel' ? getRestaurantsForRegion(region) : [];

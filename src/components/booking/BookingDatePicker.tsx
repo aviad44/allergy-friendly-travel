@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { CalendarDays, MapPin, Search, X } from "lucide-react";
+import { CalendarDays, ChevronUp, MapPin, Pencil, Search, X } from "lucide-react";
 import { suggestDestinations, destinationSearchText, type BookingDestination } from "@/data/bookingDestinations";
 import { Button } from "@/components/ui/button";
 import { trackGAEvent } from "@/utils/googleAnalytics";
@@ -61,6 +61,9 @@ export const BookingDatePicker = ({ city, allergy: initialAllergy, placement, cl
   const [needDestination, setNeedDestination] = useState(false);
   const [allergy, setAllergy] = useState(initialAllergy ?? "");
   const [needAllergy, setNeedAllergy] = useState(false);
+  // Pilot: collapsed by default so the page reads as before until the
+  // visitor asks for it (see constants/bookingPicker.ts).
+  const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
@@ -229,6 +232,46 @@ export const BookingDatePicker = ({ city, allergy: initialAllergy, placement, cl
         .join(", ")
     : "";
 
+  const formatDay = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+  const expand = () => {
+    setExpanded(true);
+    trackGAEvent("booking_picker_opened", { placement, had_dates: hasStay });
+  };
+
+  if (!expanded) {
+    return (
+      <div className={`rounded-xl border border-primary/20 bg-primary/5 p-3 min-w-0 max-w-full ${className}`}>
+        {hasStay ? (
+          <div className="flex items-center gap-3 min-w-0">
+            <CalendarDays className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+            <p className="text-sm min-w-0 flex-1">
+              <span className="font-medium">
+                {formatDay(saved.checkin)} – {formatDay(saved.checkout)}
+              </span>
+              <span className="text-muted-foreground"> · {guestsText}. Hotel links open with these dates.</span>
+            </p>
+            <Button type="button" variant="ghost" size="sm" onClick={expand} className="gap-1 shrink-0">
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Change
+            </Button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={expand}
+            aria-expanded={false}
+            className="w-full flex items-center justify-center gap-2 min-h-[2.75rem] rounded-md text-base font-medium text-primary hover:bg-primary/10"
+          >
+            <CalendarDays className="h-5 w-5" aria-hidden="true" />
+            Add your dates to see live prices
+          </button>
+        )}
+      </div>
+    );
+  }
+
   const labelClass = "block text-xs font-medium text-muted-foreground mb-1";
   const fieldClass =
     "w-full min-w-0 h-11 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40";
@@ -240,7 +283,16 @@ export const BookingDatePicker = ({ city, allergy: initialAllergy, placement, cl
     >
       <h2 id={`${id}-title`} className="flex items-center gap-2 text-base sm:text-lg font-semibold mb-1">
         <CalendarDays className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
-        When are you traveling?
+        <span className="flex-1">When are you traveling?</span>
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-expanded={true}
+          aria-label="Hide date box"
+          className="p-1 rounded-md text-muted-foreground hover:bg-primary/10"
+        >
+          <ChevronUp className="h-5 w-5" aria-hidden="true" />
+        </button>
       </h2>
       <p className="text-sm text-muted-foreground mb-3">
         Add your dates and every "Check Availability" link opens Booking.com with live prices for your stay. Search shows only hotels with real guest reviews about allergies.

@@ -4,7 +4,6 @@ import { ExternalLink, MapPin } from "lucide-react";
 import { Hotel } from "@/types/definitions";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, bookingUrlForHotel } from "@/utils/bookingAffiliate";
-import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 
 interface BookingButtonSectionProps {
   hotel?: Hotel;
@@ -21,7 +20,6 @@ export const BookingButtonSection = ({ hotel }: BookingButtonSectionProps) => {
       <div className="bg-blue-50 p-6 rounded-xl">
         <h3 className="text-xl font-semibold mb-3">Book Your Stay</h3>
         <p className="mb-4">Ready to experience a worry-free vacation with expert allergy care at {hotel.name}?</p>
-        <BookingDatePicker placement="book-section" className="mb-4 bg-white" />
         
         <div className="flex flex-col sm:flex-row gap-3">
           <Button 
