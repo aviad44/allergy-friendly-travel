@@ -25,7 +25,6 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHot
         <Star className="mr-2 h-6 w-6 text-amber-500" aria-hidden="true" />
         Top Allergy-Friendly Hotels in {destinationName}
       </h2>
-      {showDatePicker && <BookingDatePicker city={searchCity} placement="guide" />}
       {/*
         min-w-0 on the grid and on every grid item below: CSS Grid items get
         the same "automatic minimum size = content size" default as flex
@@ -58,6 +57,9 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHot
           </div>
         )}
       </div>
+      {/* Pilot: after the last hotel (owner's call after seeing Rome), so
+          the hotel list reads first and the box is the next step. */}
+      {showDatePicker && <BookingDatePicker city={searchCity} placement="guide" />}
     </section>
   );
 };
