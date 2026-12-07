@@ -2,13 +2,16 @@
 import { Hotel } from "@/types/definitions";
 import { TripadvisorEnrichedHotelCard as HotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
 import { Star } from "lucide-react";
+import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 
 interface TopHotelsSectionProps {
   hotels: Hotel[];
   destinationName: string;
+  /** Place name for the date picker's "Search hotels in …" button; omit for multi-place guides. */
+  searchCity?: string | null;
 }
 
-export const TopHotelsSection = ({ hotels, destinationName }: TopHotelsSectionProps) => {
+export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHotelsSectionProps) => {
   const hasHotels = Array.isArray(hotels) && hotels.length > 0;
 
   return (
@@ -17,6 +20,7 @@ export const TopHotelsSection = ({ hotels, destinationName }: TopHotelsSectionPr
         <Star className="mr-2 h-6 w-6 text-amber-500" aria-hidden="true" />
         Top Allergy-Friendly Hotels in {destinationName}
       </h2>
+      {hasHotels && <BookingDatePicker city={searchCity} placement="guide" />}
       {/*
         min-w-0 on the grid and on every grid item below: CSS Grid items get
         the same "automatic minimum size = content size" default as flex

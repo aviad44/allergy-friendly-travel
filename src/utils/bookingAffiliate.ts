@@ -15,6 +15,8 @@
 //
 // Non-Booking URLs (a hotel's own website, etc.) are never touched.
 
+import { applyBookingDates, getBookingDates } from './bookingDates';
+
 // Built from a real deep link generated in CJ (Booking.com MEA program,
 // advertiser 4347392; our website property PID 101893797; text link
 // 11891539 "Booking.com").
@@ -38,15 +40,22 @@ export function isAffiliateActive(): boolean {
 // `placement` becomes the network's sub-ID (CJ's `sid`), which shows up as a
 // breakdown in its reports — i.e. which part of our site a booking came from
 // (article page, live search, hotel chains page, ...).
+//
+// The visitor's stay dates (BookingDatePicker, src/utils/bookingDates.ts) are
+// added to the Booking.com URL first, then the whole thing is wrapped, so CJ
+// redirects straight to a dated search. Components rendering these links
+// call useBookingDates() so they re-render when the dates change.
 export function withBookingAffiliate(url: string, placement: string): string {
-  if (!isAffiliateActive() || !isBookingUrl(url)) return url;
+  if (!isBookingUrl(url)) return url;
+  const dated = applyBookingDates(url, getBookingDates());
+  if (!isAffiliateActive()) return dated;
   try {
-    const destination = new URL(url.trim()).toString();
+    const destination = new URL(dated.trim()).toString();
     return BOOKING_DEEPLINK_TEMPLATE
       .replace('{url}', encodeURIComponent(destination))
       .replace('{sid}', encodeURIComponent(`aft-${placement}`));
   } catch {
-    return url;
+    return dated;
   }
 }
 

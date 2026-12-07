@@ -5,6 +5,7 @@ import { MapPin, Star, ExternalLink, Check, Bed, Home } from "lucide-react";
 import { useState } from "react";
 import { trackHotelBookingClick, trackRestaurantClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
+import { useBookingDates } from "@/utils/bookingDates";
 
 export interface HotelCardProps {
   name: string;
@@ -48,6 +49,8 @@ export const HotelCard = ({
   tripadvisorQuote,
   category = 'hotel',
 }: HotelCardProps) => {
+  // Re-render the Booking.com link when the visitor picks stay dates.
+  useBookingDates();
   // Debug log for individual hotel data rendering
   console.log("Rendering HotelCard:", { name, address });
   

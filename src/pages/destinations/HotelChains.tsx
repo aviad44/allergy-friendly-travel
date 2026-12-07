@@ -9,12 +9,16 @@ import { DESTINATION_IMAGES } from "@/constants/destinations";
 import { DESTINATION_OG_IMAGES } from "@/utils/socialSharing";
 import { MetaManager } from "@/components/MetaManager";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
+import { useBookingDates } from "@/utils/bookingDates";
+import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 
 export default function HotelChains() {
   const imageUrl = DESTINATION_OG_IMAGES['hotel-chains'];
   
   const [heroImageLoaded, setHeroImageLoaded] = useState(false);
+  // Re-render the Booking.com links when the visitor picks stay dates.
+  useBookingDates();
   
   // Preload hero image
   useEffect(() => {
@@ -56,6 +60,10 @@ export default function HotelChains() {
             <p className="text-lg text-gray-700 mb-8">
               Traveling with food allergies can be stressful. Luckily, these hotel chains around the world go above and beyond to ensure your safety and comfort when it comes to food allergies and celiac disease.
             </p>
+
+            <div className="not-prose">
+              <BookingDatePicker placement="hotel-chains" />
+            </div>
 
             <Separator className="my-8" />
 

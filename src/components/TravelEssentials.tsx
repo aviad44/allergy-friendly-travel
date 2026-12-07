@@ -9,6 +9,7 @@ import {
   isSafetyWingActive,
 } from "@/constants/affiliates";
 import { trackGAEvent } from "@/utils/googleAnalytics";
+import { useBookingDates } from "@/utils/bookingDates";
 
 // "Plan your trip" box at the end of every auto-generated guide (hotel guides
 // via ArticleDetail, restaurant guides via RestaurantDetail). It renders at
@@ -31,6 +32,8 @@ function track(partner: string, kind: string) {
 }
 
 export const TravelEssentials = ({ city, kind }: TravelEssentialsProps) => {
+  // Stay dates picked anywhere on the site this visit carry into the Booking.com link.
+  useBookingDates();
   const showBooking = kind === "restaurant" && !!city && isAffiliateActive();
   const showInsurance = isSafetyWingActive();
   const showAmazon = isAmazonActive();

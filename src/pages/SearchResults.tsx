@@ -11,6 +11,8 @@ import { LoadingState } from "@/components/search/LoadingState";
 import { RestaurantResults } from "@/components/search/RestaurantResults";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
+import { useBookingDates } from "@/utils/bookingDates";
+import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RestaurantInfo } from "@/types/restaurant";
@@ -25,6 +27,7 @@ interface HotelResultsProps {
 }
 
 const HotelResults = ({ hotels, destination, allergies }: HotelResultsProps) => {
+  useBookingDates();
   if (!hotels || hotels.length === 0) {
     return (
       <div className="text-center py-8 space-y-4">
@@ -45,6 +48,7 @@ const HotelResults = ({ hotels, destination, allergies }: HotelResultsProps) => 
 
   return (
     <div className="space-y-6 mt-6">
+      <BookingDatePicker city={destination} placement="search" />
       <h2 className="text-xl font-semibold text-gray-800">
         Found {hotels.length} hotels in {destination} with real guest reviews mentioning allergies
       </h2>

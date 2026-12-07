@@ -227,6 +227,7 @@ const ArticleDetail = () => {
               <TopHotelsSection
                 hotels={hotels}
                 destinationName={destinationCity || article.title}
+                searchCity={destinationCity}
               />
               {destinationCity && <MoreOptionsOnGoogleMaps city={destinationCity} kind="hotels" />}
             </div>
