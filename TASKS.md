@@ -363,6 +363,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: No new Edge Function/infra — a scheduled task (self-bound to this session, same lightweight pattern as the existing daily Google-billing-check routine), Sundays 08:33 UTC. Each run: top destinations by search volume (trailing 30 days, normalized for case/whitespace), destinations searched 2+ times with zero results every time (the actionable "real demand, no coverage" signal), and a volume sanity check. Reports in Hebrew, brief; never takes action on its own (no content-pipeline dispatches).
   - DoD: Scheduled task created (`trig_019XGuoZEjJxc3fydoxnEN2c`), first run 2026-11-08. This is about the homepage's live search only — the separate `/destinations/`/`/restaurants/` content search (part 2, `ArticlesSearch`) has no logging of its own and isn't covered by this report.
 
+- [ ] Translation card -> destination guides link (owner request, 2026-12-08)
+  - RATIONALE: Owner wants to learn whether visitors who come to download an allergy translation card continue to the existing destination guides.
+  - HOW-TO: On `/allergy-translation-card/`, Download step only, a secondary text link "Find a guide for your destination" under the share/download buttons, to `/destinations/`. No picker, no guess from the card language, downloads/card generation/SEO title/URL/affiliate links untouched. GA4, once per session each (`trackGAEventOncePerSession`): `translation_card_download_step_view`, `translation_card_pdf_exported` / `translation_card_png_exported` (only after the export succeeded), `translation_card_destinations_click`. No allergens, free text, card content or language in these events. Report with GA4 Sessions metric filtered by event name.
+  - DoD: Owner approves the Deploy Preview on mobile; after merge, the four events appear in GA4 Realtime/DebugView; after ~4 weeks compare sessions: download step -> export -> destinations click.
+
 - [ ] Keyboard navigability and focus visibility
   - RATIONALE: Accessibility and usability.
   - HOW-TO: Tab through primary flows; ensure visible focus; fix traps.

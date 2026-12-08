@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SharingOptions } from '../components/SharingOptions';
 import { PostCardSearchCTA } from '../components/PostCardSearchCTA';
+import { Link } from 'react-router-dom';
+import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
 
 interface Step4Props {
   generatedCard: string | null;
@@ -178,6 +180,19 @@ export const Step4Download: React.FC<Step4Props> = ({
         onCopyToClipboard={onCopyToClipboard}
         onShareToWhatsApp={onShareToWhatsApp}
       />
+
+      {/* Secondary link to the existing destination guides index. Plain
+          link, no destination picker and no guess from the card's language
+          — the visitor chooses there. Trailing slash per site URL policy. */}
+      <p className="text-center">
+        <Link
+          to="/destinations/"
+          onClick={() => trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.destinationsClick)}
+          className="text-teal-700 underline underline-offset-4 hover:text-teal-900 font-medium"
+        >
+          Find a guide for your destination
+        </Link>
+      </p>
       
       <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
         <h3 className="font-semibold text-blue-800 mb-3">Your card is ready!</h3>

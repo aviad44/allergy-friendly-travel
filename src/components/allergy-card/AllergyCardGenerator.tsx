@@ -12,6 +12,7 @@ import { useAllergyCardForm } from './hooks/useAllergyCardForm';
 import { useAllergyCardSteps } from './hooks/useAllergyCardSteps';
 import { useAllergyCardSharing } from './hooks/useAllergyCardSharing';
 import { Toaster } from "sonner";
+import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
 
 export const AllergyCardGenerator = () => {
   const {
@@ -62,6 +63,14 @@ export const AllergyCardGenerator = () => {
           block: 'start'
         });
       }, 100);
+    }
+  }, [step]);
+
+  // Funnel: reached the Download step. Once per session, so re-renders,
+  // Back/Next round-trips and re-mounts don't inflate it.
+  useEffect(() => {
+    if (step === Step.Download) {
+      trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.downloadStepView);
     }
   }, [step]);
 
