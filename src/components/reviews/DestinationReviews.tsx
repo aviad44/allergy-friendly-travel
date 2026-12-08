@@ -153,6 +153,7 @@ export const DestinationReviews = ({ destinationId }: DestinationPageProps) => {
               <TopHotelsSection
                 hotels={content?.hotels || []}
                 destinationName={destination.name}
+                searchCity={destinationId === 'gluten-free-europe' ? null : destination.name}
               />
             )}
 

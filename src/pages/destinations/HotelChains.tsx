@@ -9,12 +9,15 @@ import { DESTINATION_IMAGES } from "@/constants/destinations";
 import { DESTINATION_OG_IMAGES } from "@/utils/socialSharing";
 import { MetaManager } from "@/components/MetaManager";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
+import { useBookingDates } from "@/utils/bookingDates";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 
 export default function HotelChains() {
   const imageUrl = DESTINATION_OG_IMAGES['hotel-chains'];
   
   const [heroImageLoaded, setHeroImageLoaded] = useState(false);
+  // Re-render the Booking.com links when the visitor picks stay dates.
+  useBookingDates();
   
   // Preload hero image
   useEffect(() => {

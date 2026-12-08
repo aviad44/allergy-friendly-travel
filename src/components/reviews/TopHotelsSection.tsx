@@ -2,14 +2,22 @@
 import { Hotel } from "@/types/definitions";
 import { TripadvisorEnrichedHotelCard as HotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
 import { Star } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
+import { isBookingPickerPilotPage } from "@/constants/bookingPicker";
 
 interface TopHotelsSectionProps {
   hotels: Hotel[];
   destinationName: string;
+  /** Place name for the date picker's "Search hotels in …" button; omit for multi-place guides. */
+  searchCity?: string | null;
 }
 
-export const TopHotelsSection = ({ hotels, destinationName }: TopHotelsSectionProps) => {
+export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHotelsSectionProps) => {
   const hasHotels = Array.isArray(hotels) && hotels.length > 0;
+  const { pathname } = useLocation();
+  // Date-picker pilot: only on the pages listed in constants/bookingPicker.ts.
+  const showDatePicker = hasHotels && isBookingPickerPilotPage(pathname);
 
   return (
     <section className="space-y-4 sm:space-y-6 md:space-y-8">
@@ -49,6 +57,9 @@ export const TopHotelsSection = ({ hotels, destinationName }: TopHotelsSectionPr
           </div>
         )}
       </div>
+      {/* Pilot: after the last hotel (owner's call after seeing Rome), so
+          the hotel list reads first and the box is the next step. */}
+      {showDatePicker && <BookingDatePicker city={searchCity} placement="guide" />}
     </section>
   );
 };

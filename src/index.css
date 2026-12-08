@@ -217,3 +217,26 @@
     transform: rotate(360deg);
   }
 }
+
+/* BookingDatePicker: iOS Safari gives <input type="date"> an intrinsic
+   minimum width that ignores width:100%, so in a two-column grid on a phone
+   the check-out field overflowed the card. Dropping the native appearance
+   and the min-width lets it shrink to its grid cell. */
+.aft-date-input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+}
+.aft-date-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+/* With the native appearance removed, iOS top-aligns the date text; centre
+   it vertically in the h-11 field. */
+.aft-date-input {
+  line-height: calc(2.75rem - 2px);
+  padding-top: 0;
+  padding-bottom: 0;
+}

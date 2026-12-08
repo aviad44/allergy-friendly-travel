@@ -5,6 +5,7 @@ import { ExternalLink, MapPin } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
+import { useBookingDates } from "@/utils/bookingDates";
 
 interface RegionConfig {
   key: string;
@@ -27,6 +28,7 @@ export const MultiRegionHotelsSection = ({
   regionDescriptions,
   destinationName 
 }: MultiRegionHotelsSectionProps) => {
+  useBookingDates();
   const regions: RegionConfig[] = [
     {
       key: 'madeira',
