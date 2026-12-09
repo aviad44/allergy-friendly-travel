@@ -423,6 +423,49 @@ serve(async (req) => {
     articles = Array.from(articlesById.values());
   }
 
+  // Weekly feedback loop (2026-12-09): on the plan's boost days (default
+  // Wed + Sat), add ONE re-promotion of a proven article picked by
+  // weekly-content-plan from GA4/Search Console (content_plan_weekly.promote).
+  // On top of the normal backlog post, never instead of it. Each article is
+  // re-promoted at most once per plan, and the plan skips anything boosted in
+  // the last 28 days. Off switch: Supabase secret SOCIAL_BOOSTS_ENABLED=false,
+  // or set the plan's boost_days to '{}'. Manual `slugs` runs never boost.
+  let boostPlan: { id: string; boosts: any[] } | null = null;
+  if (!targetSlugs && Deno.env.get('SOCIAL_BOOSTS_ENABLED') !== 'false') {
+    try {
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const { data: plan } = await supabase
+        .from('content_plan_weekly')
+        .select('id, promote, boost_days, boosts')
+        .gte('week_start', since)
+        .order('week_start', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const isoDow = new Date().getUTCDay() || 7;
+      const today = new Date().toISOString().slice(0, 10);
+      const boosts: any[] = Array.isArray(plan?.boosts) ? plan!.boosts : [];
+      const alreadyToday = boosts.some((b) => String(b?.at || '').slice(0, 10) === today);
+      if (plan && (plan.boost_days || []).includes(isoDow) && !alreadyToday) {
+        const done = new Set(boosts.map((b) => b?.slug));
+        const next = ((plan.promote || []) as any[]).find((p) => p?.slug && !done.has(p.slug));
+        if (next) {
+          const { data: boostArticle } = await supabase
+            .from('seo_articles')
+            .select(ARTICLE_COLUMNS)
+            .eq('status', 'published')
+            .eq('slug', next.slug)
+            .maybeSingle();
+          if (boostArticle && !articles.some((a) => a.id === boostArticle.id)) {
+            articles.push({ ...boostArticle, __boost: true });
+            boostPlan = { id: plan.id, boosts };
+          }
+        }
+      }
+    } catch (e) {
+      console.log('Weekly plan boost skipped:', e instanceof Error ? e.message : String(e));
+    }
+  }
+
   if (!articles || articles.length === 0) {
     await supabase.from('pipeline_log').insert({
       run_type: 'social_post', status: 'success', error_message: 'No unposted published articles found', finished_at: new Date().toISOString(),
@@ -437,9 +480,13 @@ serve(async (req) => {
   const summaries: unknown[] = [];
 
   for (const article of articles) {
+    // A boost re-posts an article that the daily flow already posted, so it
+    // ignores the "already posted" checks and leaves posted_to_*_at (the
+    // first-post dates) untouched; it's recorded in content_plan_weekly.boosts.
+    const isBoost = article.__boost === true;
     const { data: logRow } = await supabase
       .from('pipeline_log')
-      .insert({ run_type: 'social_post', status: 'running' })
+      .insert({ run_type: isBoost ? 'social_boost' : 'social_post', status: 'running' })
       .select('id')
       .single();
 
@@ -533,12 +580,12 @@ serve(async (req) => {
     const results: Record<string, string> = {};
     const errors: string[] = [];
 
-    if (article.posted_to_facebook_at) {
+    if (article.posted_to_facebook_at && !isBoost) {
       results.facebook = 'already posted';
     } else if (fbPageId && fbPageToken) {
       const fbResult = await postToFacebook(fbPageId, fbPageToken, imageUrl, caption, place?.id);
       if (fbResult.ok) {
-        await supabase.from('seo_articles').update({ posted_to_facebook_at: new Date().toISOString() }).eq('id', article.id);
+        if (!isBoost) await supabase.from('seo_articles').update({ posted_to_facebook_at: new Date().toISOString() }).eq('id', article.id);
         results.facebook = place ? `posted (tagged: ${place.name})` : 'posted (no location match)';
       } else {
         errors.push(`Facebook: ${fbResult.detail}`);
@@ -547,12 +594,12 @@ serve(async (req) => {
       errors.push('Facebook: FACEBOOK_PAGE_ID / FACEBOOK_PAGE_ACCESS_TOKEN not configured');
     }
 
-    if (article.posted_to_instagram_at) {
+    if (article.posted_to_instagram_at && !isBoost) {
       results.instagram = 'already posted';
     } else if (igUserId && fbPageToken) {
       const igResult = await postToInstagram(igUserId, fbPageToken, imageUrl, caption, place?.id);
       if (igResult.ok) {
-        await supabase.from('seo_articles').update({ posted_to_instagram_at: new Date().toISOString() }).eq('id', article.id);
+        if (!isBoost) await supabase.from('seo_articles').update({ posted_to_instagram_at: new Date().toISOString() }).eq('id', article.id);
         results.instagram = place ? `posted (tagged: ${place.name})` : 'posted (no location match)';
       } else {
         errors.push(`Instagram: ${igResult.detail}`);
@@ -569,9 +616,16 @@ serve(async (req) => {
     // ⚠️ prefix makes it grep-able in the job summary without new schema.
     const ageMs = Date.now() - new Date(article.published_at as string).getTime();
     const stuckForDays = Math.floor(ageMs / (24 * 60 * 60 * 1000));
-    const stuckPrefix = errors.length > 0 && stuckForDays >= 2 ? `⚠️ STUCK ${stuckForDays}d — ` : '';
+    const stuckPrefix = errors.length > 0 && stuckForDays >= 2 && !isBoost ? `⚠️ STUCK ${stuckForDays}d — ` : '';
 
     const anySuccess = Object.keys(results).length > 0;
+    if (isBoost && anySuccess && boostPlan) {
+      boostPlan.boosts = [...boostPlan.boosts, {
+        slug: article.slug, at: new Date().toISOString(),
+        facebook: results.facebook || null, instagram: results.instagram || null,
+      }];
+      await supabase.from('content_plan_weekly').update({ boosts: boostPlan.boosts }).eq('id', boostPlan.id);
+    }
     await supabase.from('pipeline_log').update({
       status: anySuccess ? 'success' : 'error',
       error_message: errors.length > 0 ? `${stuckPrefix}${errors.join(' | ')}` : null,
@@ -580,6 +634,7 @@ serve(async (req) => {
 
     summaries.push({
       article: { slug: article.slug, title: article.title },
+      boost: isBoost || undefined,
       imageCredit,
       results,
       errors,

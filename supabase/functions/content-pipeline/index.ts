@@ -1616,9 +1616,52 @@ serve(async (req) => {
     const attemptedDestinations: string[] = [];
     const results: any[] = [];
 
+    // Weekly feedback loop (2026-12-09): weekly-content-plan picks cities
+    // from GA4 + Search Console every Monday (content_plan_weekly). Those
+    // are tried FIRST, each once per week, then the normal rotation. Same
+    // MAX_ATTEMPTS and budget guard as before, so spend doesn't change; only
+    // the order does. No plan from the last 14 days = rotation only, as
+    // before. Manual overrides ignore the plan.
+    let planId: string | null = null;
+    let planTried: any[] = [];
+    let planCities: { city: string; country: string; reasons?: string[] }[] = [];
+    const planCitiesUsed: string[] = [];
+    if (!manualOverride) {
+      try {
+        const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const { data: plan } = await supabase
+          .from('content_plan_weekly')
+          .select('id, hotel_cities, restaurant_cities, tried_cities')
+          .gte('week_start', since)
+          .order('week_start', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (plan) {
+          planId = plan.id;
+          planTried = Array.isArray(plan.tried_cities) ? plan.tried_cities : [];
+          const tried = new Set(planTried.map((t: any) => `${t?.type}|${String(t?.city || '').toLowerCase()}`));
+          const list = (contentType === 'hotel' ? plan.hotel_cities : plan.restaurant_cities) || [];
+          planCities = (list as any[]).filter((c) => c?.city && c?.country && !tried.has(`${contentType}|${String(c.city).toLowerCase()}`));
+        }
+      } catch (e) {
+        console.log(`Weekly plan unavailable, using rotation only: ${describeError(e)}`);
+      }
+    }
+    let rotationIdx = 0;
+
     for (let attempt = 0; attempt < MAX_ATTEMPTS && results.length < TARGET_SUCCESSFUL_CITIES; attempt++) {
       if (!manualOverride) {
-        destination = DESTINATIONS[(baseCount + attempt) % DESTINATIONS.length];
+        const fromPlan = planCities.shift();
+        if (fromPlan && planId) {
+          destination = { city: fromPlan.city, country: fromPlan.country };
+          planCitiesUsed.push(fromPlan.city);
+          planTried = [...planTried, { type: contentType, city: fromPlan.city, at: new Date().toISOString() }];
+          await supabase.from('content_plan_weekly').update({ tried_cities: planTried }).eq('id', planId);
+          console.log(`Weekly plan pick: ${fromPlan.city} (${(fromPlan.reasons || []).join('; ')})`);
+        } else {
+          destination = DESTINATIONS[(baseCount + rotationIdx) % DESTINATIONS.length];
+          rotationIdx++;
+        }
       }
       console.log(`Pipeline run — ${contentType} — destination: ${destination!.city}, ${destination!.country} (attempt ${attempt + 1}/${MAX_ATTEMPTS}, ${results.length}/${TARGET_SUCCESSFUL_CITIES} cities so far)`);
       attemptedDestinations.push(`${destination!.city}, ${destination!.country}`);
@@ -1994,6 +2037,7 @@ serve(async (req) => {
     return new Response(JSON.stringify({
       contentType,
       attemptedDestinations,
+      planCitiesUsed,
       citiesProcessed: results.length,
       processed: results,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
