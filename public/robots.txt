@@ -1,6 +1,7 @@
+# No Crawl-delay: Bing honors it and it only slowed indexing of new guides
+# (Google ignores it). Removed 2026-12-09.
 User-agent: *
 Allow: /
-Crawl-delay: 1
 
 User-agent: facebookexternalhit
 Allow: /
@@ -75,6 +76,12 @@ User-agent: Amazonbot
 Allow: /
 
 User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: MistralAI-User
 Allow: /
 
 Sitemap: https://www.allergy-free-travel.com/sitemap.xml

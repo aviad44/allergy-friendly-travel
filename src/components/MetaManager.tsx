@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
 import { DEFAULT_SOCIAL_IMAGE, DESTINATION_OG_IMAGES, getAbsoluteImageUrl } from "@/utils/socialSharing";
 import { buildCanonical } from "@/utils/seo";
-import { organizationJsonLd, breadcrumbJsonLd, hotelJsonLd } from "@/utils/jsonld";
+import { organizationJsonLd, breadcrumbJsonLd, touristDestinationJsonLd } from "@/utils/jsonld";
 import { destinations } from "@/data/destinations-list";
 
 export type MetaType = "website" | "article" | "profile";
@@ -265,7 +265,14 @@ const computed: RouteMeta = useMemo(() => {
     logo: `${BASE_URL}/og-image.png`,
   });
   const breadcrumbsJson = breadcrumbJsonLd({ baseUrl: BASE_URL, pathname: path });
-  const hotelJson = isDestination && destId && !dynamicData?.title ? hotelJsonLd({ baseUrl: BASE_URL, destId, image: absoluteImage }) : null;
+  // Only for real places in destinations-list (topic pages like
+  // /destinations/airlines/ are not a destination and get no place entity).
+  const destEntry = isDestination && destId && !dynamicData?.title
+    ? destinations.find((d) => d.id === destId)
+    : undefined;
+  const destinationJson = destEntry
+    ? touristDestinationJsonLd({ baseUrl: BASE_URL, destId: destEntry.id, name: destEntry.name, country: destEntry.country, image: absoluteImage })
+    : null;
 
   return (
     <Helmet>
@@ -316,8 +323,8 @@ const computed: RouteMeta = useMemo(() => {
       {breadcrumbsJson && (
         <script type="application/ld+json">{JSON.stringify(breadcrumbsJson)}</script>
       )}
-      {hotelJson && (
-        <script type="application/ld+json">{JSON.stringify(hotelJson)}</script>
+      {destinationJson && (
+        <script type="application/ld+json">{JSON.stringify(destinationJson)}</script>
       )}
 
       {/* Additional JSON-LD from pages if provided */}
