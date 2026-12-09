@@ -17,6 +17,15 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ---
 
+## Cost
+
+- [x] Cut LLM running costs (2026-12-09)
+  - RATIONALE: Owner asked to cut the running cost of the site automations without being involved. Public OpenAI endpoints allowed `gpt-4o` with large outputs for any caller; two scheduled Claude reports re-did mechanical SQL + formatting on every run.
+  - HOW-TO: `openai-proxy`/`gpt-proxy` pinned to `gpt-4o-mini` with output caps. Report text built by `reports.site_daily()` / `reports.search_insights_weekly()` (migration `20261209210000`); the scheduled tasks run `select reports.<fn>();` and post the result. Allergen fact-check model (`QUALITY_JUDGE_MODEL`) intentionally unchanged.
+  - DoD: both functions deployed; migration applied; advisors clean; both scheduled tasks call the functions.
+
+---
+
 ## SEO
 
 - [ ] AI-search readiness + codex-seo checks in the daily SEO/GEO run (2026-12-09)
@@ -94,6 +103,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: content-pipeline already pinned each article the moment it was first published, but fire-and-forget with zero success/failure visibility and no retry — and every article published before Pinterest was wired up was never pinned at all. Pinterest content has long-tail search value (unlike Facebook/Instagram's feed, which is why social-poster deliberately never touches backlog), so it's worth working through it.
   - HOW-TO: `posted_to_pinterest_at` column on `seo_articles`; `publishToPinterest` (content-pipeline) now marks it + logs success explicitly; new `pinterest-poster` Edge Function + daily GitHub Action sweeps the backlog oldest-first in small batches.
   - DoD: New articles get pinned and tracked on publish; the daily sweep gradually clears already-published articles that predate the integration. Blocked on Pinterest's own Trial-vs-Standard app access — pin creation in production requires Standard access, applied for separately.
+
+- [x] Pinterest via RSS auto-publish (works around the Trial-access block)
+  - RATIONALE: The API path has pinned 0 of 154 guides: Trial access refuses production pins (code 29) and Standard access needs a slow review. Pinterest's own RSS auto-publish needs no API tier.
+  - HOW-TO: `scripts/pinterest-feed.mjs` writes `dist/pinterest-feed.xml` at build time (from `prerender.mjs`), one item per published guide with a social-safe https hero image. Owner connects it once in Pinterest Settings → Create Pins in bulk → Connect RSS feed. Keep `PINTEREST_ENABLED` off while it's connected.
+  - DoD: The feed is live at `/pinterest-feed.xml` after deploy; once connected, pins appear within 24h (backlog oldest first, 200/day max) and each new guide is pinned the day after it publishes.
 
 - [x] Real Tripadvisor reviews on hotel/restaurant pages
   - RATIONALE: Guide pages had no independent third-party review content — a real credibility gap for allergy-safety claims specifically. Tripadvisor's Terra API (their Content API replacement as of Aug 2026) legitimately licenses real ratings + review excerpts with a link back, unlike scraping Tripadvisor/Booking directly (against both platforms' ToS, and Booking has no review-syndication API at all — only an affiliate booking widget). Also fixed `HotelCard`'s fallback copy, which unconditionally claimed reviews were "sourced from TripAdvisor, Booking.com, and Google Reviews" regardless of whether any were — true now only when Tripadvisor data is actually shown.

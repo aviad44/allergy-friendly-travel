@@ -230,7 +230,7 @@ serve(async (req) => {
     }
 
     const basePath = article.content_type === 'restaurant' ? 'restaurants' : 'destinations';
-    const link = `https://www.allergy-free-travel.com/${basePath}/${article.slug}`;
+    const link = `https://www.allergy-free-travel.com/${basePath}/${article.slug}/`;
 
     const pinResult = await createPin(accessToken, boardId, {
       title: article.title,

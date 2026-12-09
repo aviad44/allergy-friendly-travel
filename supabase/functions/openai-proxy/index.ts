@@ -23,7 +23,14 @@ serve(async (req) => {
     console.log('⏱️ Function invocation started at:', new Date().toISOString());
 
     // Parse request body
-    const { userInput, systemPrompt, model = "gpt-4o", temperature = 0.7, max_tokens = 2000 } = await req.json();
+    const body = await req.json();
+    const { userInput, systemPrompt, temperature = 0.7 } = body;
+    // Cost cut 2026-12-09: this endpoint is public (verify_jwt=false), so the
+    // caller must not pick the model or the output length. Any requested
+    // model is served by gpt-4o-mini (~16x cheaper than gpt-4o), and output is
+    // capped at 1000 tokens.
+    const model = "gpt-4o-mini";
+    const max_tokens = Math.min(Math.max(Number(body.max_tokens) || 1000, 1), 1000);
     
     console.log('✅ Processing request with input:', { 
       inputPreview: userInput.substring(0, 100) + (userInput.length > 100 ? '...' : ''),
