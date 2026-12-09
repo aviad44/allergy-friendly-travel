@@ -172,4 +172,11 @@ console.log('article quality gate: all tests passed');
   const p = buildRevisionPrompt(good, entities, 'Vienna', r);
   assert.ok(p.includes('MUST FIX') && p.includes('nut-safe') && p.includes('Hotel Alpha; Beta Inn; Gamma Suites'));
 }
-console.log('link unwrapping + revision prompt: passed');
+{
+  const { checkCjRedirect } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const f = (loc) => async () => ({ status: 302, headers: { get: () => loc } });
+  assert.equal((await checkCjRedirect('https://www.booking.com/x', f('https://cj.dotomi.com/4d81gv32L/v16/abc'))).ok, true, 'live 2026-12-09 CJ hop');
+  assert.equal((await checkCjRedirect('https://www.booking.com/x', f('https://www.booking.com/searchresults.html'))).ok, true);
+  assert.equal((await checkCjRedirect('https://www.booking.com/x', f('https://example.com/parked'))).ok, false);
+}
+console.log('link unwrapping + revision prompt + CJ redirect: passed');

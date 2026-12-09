@@ -286,9 +286,10 @@ export async function checkCjRedirect(bookingUrl: string, fetchImpl: FetchLike, 
     const res = await fetchImpl(url, { method: 'GET', redirect: 'manual', signal: ctrl.signal });
     const loc = res.headers.get('location') || '';
     if (res.status >= 300 && res.status < 400) {
-      // CJ may bounce through its own hosts first; any redirect that still
-      // carries the booking.com destination counts.
-      const ok = /booking\.com/i.test(decodeURIComponent(loc)) || /jdoqocy|anrdoezrs|tkqlhce|dpbolvw|kqzyfj|emjcd|qksrv/i.test(loc);
+      // CJ may bounce through its own hosts first (seen live 2026-12-09:
+      // cj.dotomi.com, with the destination encoded); a redirect to booking.com
+      // or to a CJ-owned host counts.
+      const ok = /booking\.com/i.test(decodeURIComponent(loc)) || /jdoqocy|anrdoezrs|tkqlhce|dpbolvw|kqzyfj|emjcd|qksrv|dotomi\.com|(^|\.)cj\.com/i.test(loc);
       return { url, status: res.status, ok, detail: ok ? undefined : `redirects to ${loc.slice(0, 100)}` };
     }
     return { url, status: res.status, ok: res.status >= 500 ? null : false };
