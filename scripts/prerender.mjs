@@ -15,6 +15,7 @@ import puppeteer from 'puppeteer';
 import { createClient } from '@supabase/supabase-js';
 import { STATIC_PATHS } from '../netlify/functions/sitemap.cjs';
 import { buildLlmsTxt } from './llms-txt.mjs';
+import { buildPinterestFeed, pinnableArticles } from './pinterest-feed.mjs';
 
 const DIST = path.resolve('dist');
 const PORT = process.env.PRERENDER_PORT || 4173;
@@ -74,7 +75,7 @@ async function getRoutes() {
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
     const { data, error } = await supabase
       .from('seo_articles')
-      .select('slug, content_type, title, meta_description, published_at')
+      .select('slug, content_type, title, meta_description, published_at, hero_image_url')
       .eq('status', 'published');
     if (error) throw error;
     articles = data || [];
@@ -100,6 +101,18 @@ async function writeLlmsTxt(articles) {
     console.log(`[prerender] llms.txt: listed ${articles.length} published guides`);
   } catch (err) {
     console.warn('[prerender] Could not update llms.txt, keeping the static copy:', err.message);
+  }
+}
+
+// Writes dist/pinterest-feed.xml (scripts/pinterest-feed.mjs) for Pinterest's
+// RSS auto-publish. Best effort: a failure here never fails the build.
+async function writePinterestFeed(articles) {
+  if (articles.length === 0) return;
+  try {
+    await writeFile(path.join(DIST, 'pinterest-feed.xml'), buildPinterestFeed(articles));
+    console.log(`[prerender] pinterest-feed.xml: ${pinnableArticles(articles).length} guides`);
+  } catch (err) {
+    console.warn('[prerender] Could not write pinterest-feed.xml:', err.message);
   }
 }
 
@@ -201,6 +214,7 @@ async function main() {
 
   const { routes, articles } = await getRoutes();
   await writeLlmsTxt(articles);
+  await writePinterestFeed(articles);
   console.log(`[prerender] Rendering ${routes.length} routes`);
 
   const server = await startServer();
