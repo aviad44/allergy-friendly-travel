@@ -28,6 +28,9 @@ name: Site Agent (daily)
 #   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe, then the
 #                  weekly SEO + GEO full crawl (after Search Console, so it ranks
 #                  findings by this week's impressions)
+#                  weekly content plan (after Search Console + GA4): picks the
+#                  cities content-pipeline tries first this week and the proven
+#                  articles social-poster re-promotes on Wed + Sat
 #                  linkedin-poster, only if repo variable LINKEDIN_ENABLED=true
 #   5. maintain    1st of the month: re-run discovery for thin articles
 #   6. summary     one table for the whole run
@@ -193,6 +196,15 @@ jobs:
       mode: weekly
     secrets: inherit
 
+  # Weekly feedback loop: turns this week's GA4 + Search Console data into
+  # the plan that steps 1 and 2 read for the rest of the week.
+  content_plan:
+    name: Weekly content plan
+    needs: [plan, gsc, ga4]
+    if: ${{ !cancelled() && needs.plan.outputs.weekly == 'true' }}
+    uses: ./.github/workflows/weekly-content-plan.yml
+    secrets: inherit
+
   linkedin:
     name: LinkedIn weekly digest
     needs: plan
@@ -211,7 +223,7 @@ jobs:
   # 6. one summary for the whole run
   summary:
     name: Daily summary
-    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, linkedin, reexpand]
+    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -235,6 +247,7 @@ jobs:
               ("ga4", "GA4 report (Mondays)"),
               ("lighthouse", "Lighthouse + axe (Mondays)"),
               ("seo_weekly", "SEO + GEO weekly audit (Mondays)"),
+              ("content_plan", "Weekly content plan (Mondays)"),
               ("linkedin", "LinkedIn (Mondays)"),
               ("reexpand", "Re-expand thin articles (1st of month)"),
           ]
