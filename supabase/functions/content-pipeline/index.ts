@@ -756,7 +756,7 @@ async function publishToPinterest(
       if (updateErr) console.error('Pinterest: failed to persist rotated refresh token (non-fatal):', updateErr.message);
     }
 
-    const link = `https://www.allergy-free-travel.com/${params.basePath}/${params.slug}`;
+    const link = `https://www.allergy-free-travel.com/${params.basePath}/${params.slug}/`;
     const res = await fetch('https://api.pinterest.com/v5/pins', {
       method: 'POST',
       headers: {
