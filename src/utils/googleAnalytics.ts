@@ -45,3 +45,40 @@ export function trackRestaurantClick(restaurantName: string, url?: string) {
     link_url: url,
   });
 }
+
+// Fires `eventName` at most once per browser session (tab-scoped
+// sessionStorage, with an in-memory fallback when storage is blocked). Used
+// where the question is "how many sessions did X", not "how many times was X
+// clicked": re-renders, re-mounts, going Back and forward through a wizard,
+// or clicking a button five times all count once. Report these with GA4's
+// Sessions metric filtered by event name (Explore > Free form) — the event
+// count will track sessions closely but GA4's own session boundary (30 min
+// idle) is not identical to a tab's sessionStorage lifetime.
+const firedThisSession = new Set<string>();
+
+export function trackGAEventOncePerSession(eventName: string, params?: Record<string, unknown>) {
+  const key = `ga_once_${eventName}`;
+  if (firedThisSession.has(key)) return;
+  firedThisSession.add(key);
+  try {
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, '1');
+  } catch {
+    // sessionStorage unavailable (private mode, blocked storage) — the
+    // in-memory Set above still prevents duplicates for this page load.
+  }
+  trackGAEvent(eventName, params);
+}
+
+// Allergy translation card funnel (/allergy-translation-card/). Deliberately
+// separate event names instead of one event with a `format` param, so each
+// is countable in GA4 immediately without registering a custom dimension
+// (a new custom dimension does not apply to events collected before it
+// existed — see CLAUDE.md). Never pass selected allergies, free text, the
+// card's content or its language in these events.
+export const TRANSLATION_CARD_EVENTS = {
+  downloadStepView: 'translation_card_download_step_view',
+  pdfExported: 'translation_card_pdf_exported',
+  pngExported: 'translation_card_png_exported',
+  destinationsClick: 'translation_card_destinations_click',
+} as const;

@@ -218,12 +218,12 @@ const createDownloadCard = (allergies: string[], translatedText: string | null):
 /**
  * Downloads the allergy card as a PDF file
  */
-export const downloadAsPDF = async (allergies: string[], translatedText: string | null) => {
+export const downloadAsPDF = async (allergies: string[], translatedText: string | null): Promise<boolean> => {
   console.log('downloadAsPDF called with:', { allergies, translatedText });
   
   if (!allergies || allergies.length === 0) {
     toast.error("No allergies selected");
-    return;
+    return false;
   }
 
   const loadingToastId = toast.loading("Generating PDF...");
@@ -256,21 +256,23 @@ export const downloadAsPDF = async (allergies: string[], translatedText: string 
     pdf.save('allergy-card.pdf');
 
     toast.success("PDF downloaded successfully!", { id: loadingToastId });
+    return true;
   } catch (err) {
     console.error("Error generating PDF: ", err);
     toast.error("Failed to generate PDF. Please try again.", { id: loadingToastId });
+    return false;
   }
 };
 
 /**
  * Downloads the allergy card as a PNG image
  */
-export const downloadAsPNG = async (allergies: string[], translatedText: string | null) => {
+export const downloadAsPNG = async (allergies: string[], translatedText: string | null): Promise<boolean> => {
   console.log('downloadAsPNG called with:', { allergies, translatedText });
   
   if (!allergies || allergies.length === 0) {
     toast.error("No allergies selected");
-    return;
+    return false;
   }
 
   const loadingToastId = toast.loading("Generating PNG image...");
@@ -296,9 +298,11 @@ export const downloadAsPNG = async (allergies: string[], translatedText: string 
     link.click();
 
     toast.success("PNG image downloaded successfully!", { id: loadingToastId });
+    return true;
   } catch (err) {
     console.error("Error generating PNG: ", err);
     toast.error("Failed to generate PNG. Please try again.", { id: loadingToastId });
+    return false;
   }
 };
 
