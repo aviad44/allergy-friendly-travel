@@ -459,7 +459,47 @@ export async function scoreArticle(opts: {
   );
 }
 
-// Plain-text summary for the GitHub issue / logs.
+// The generator is told never to write links (the site renders booking links
+// itself); any it writes anyway are almost always invented. Unwrap them to
+// plain text before scoring: a deterministic fix, nothing to judge.
+export function stripInlineLinks(markdown: string): string {
+  return (markdown || '')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1')
+    .replace(/<(https?:\/\/[^>\s]+)>/g, '')
+    .replace(/(^|\s)https?:\/\/[^\s)]*[^\s).,;:!?'"]/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ');
+}
+
+// Prompt for the one automatic revision a failed article gets.
+export function buildRevisionPrompt(article: ArticleInput, entities: Entity[], city: string, report: QualityReport): string {
+  const evidence = entities.map((e, i) => `Place ${i + 1}: ${e.name}\nReal review excerpt(s): "${e.evidence}"`).join('\n\n');
+  const problems = [
+    ...report.blockers.map((b) => `- MUST FIX: ${b.message}`),
+    ...(['allergen', 'links', 'structure'] as const).flatMap((p) => report.parts[p].findings.map((f) => `- ${f.message}`)),
+  ].join('\n');
+  return `You are revising a travel article for a FOOD-ALLERGY website (anaphylaxis risk) about ${city}. A fact-check found the problems below. Rewrite the article to fix every one of them.
+
+Rules:
+- Every claim about allergies, allergens, gluten/celiac, kitchen practices, staff or safety must be supported by that place's own review excerpt below. If it isn't, remove or soften it to exactly what the excerpt says. Never add a new claim.
+- Name only these places: ${entities.map((e) => e.name).join('; ')}. Do not quote reviewer names.
+- No links or URLs anywhere. No safety promises ("100% safe", "guaranteed", "risk-free").
+- Start with a 2-3 sentence opening paragraph (under 80 words) that names ${city}. One "## " heading per place containing its exact name. Include a tip to confirm allergy needs directly with the place before booking or visiting. 500-800 words.
+
+PROBLEMS:
+${problems || '- (score under threshold)'}
+
+EVIDENCE:
+${evidence}
+
+CURRENT TITLE: ${article.title}
+CURRENT META DESCRIPTION: ${article.meta_description || ''}
+CURRENT ARTICLE:
+${article.content_markdown}
+
+Return ONLY JSON: {"title":"55-65 chars, names ${city}","meta_description":"120-160 chars","content_markdown":"the full revised article","places_mentioned":["every place name used"]}`;
+}
+
+// Plain-text summary for logs.
 export function summarize(r: QualityReport): string {
   const lines = [`Score ${r.score}/100 (threshold ${r.threshold}) — ${r.passed ? 'PASSED' : 'HELD'}`];
   lines.push(`Allergen facts ${r.parts.allergen.score}/${r.parts.allergen.max} · Links ${r.parts.links.score}/${r.parts.links.max} · AI-search structure ${r.parts.structure.score}/${r.parts.structure.max}`);

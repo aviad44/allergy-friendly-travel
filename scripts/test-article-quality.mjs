@@ -161,3 +161,15 @@ assert.equal(parseJudgeResponse('{"foo":1}', 'm').ok, false);
 }
 
 console.log('article quality gate: all tests passed');
+
+// --- deterministic link unwrapping + revision prompt ---
+{
+  const { stripInlineLinks, buildRevisionPrompt } = await import('../supabase/functions/content-pipeline/quality.ts');
+  assert.equal(stripInlineLinks('Visit [Corinne](https://goo.gl/maps/x) today, see <https://a.com> or https://b.com/x.'), 'Visit Corinne today, see or .');
+  assert.deepEqual(extractLinks(stripInlineLinks(goodMd + '\n[Beta Inn](https://goo.gl/maps/y)')), []);
+  const r = await scoreArticle({ article: good, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k',
+    fetchImpl: fakeFetch({ judge: { claims: [{ claim: 'nut-safe', entity: 'Beta Inn', supported: false, severity: 'high' }], has_confirm_reminder: true } }) });
+  const p = buildRevisionPrompt(good, entities, 'Vienna', r);
+  assert.ok(p.includes('MUST FIX') && p.includes('nut-safe') && p.includes('Hotel Alpha; Beta Inn; Gamma Suites'));
+}
+console.log('link unwrapping + revision prompt: passed');

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { scoreArticle, summarize, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
+import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -1504,11 +1504,13 @@ Write a JSON object with this exact shape, no markdown fences:
 // A new article is scored before it goes live. Passed → published exactly as
 // before. Failed (score under threshold, or any blocker such as an allergen
 // claim the review doesn't support, a broken/invented link, or the
-// fact-check being unable to run) → saved as status 'pending_review': hidden
-// by the public RLS policy ("status = 'published'"), never picked up by
+// fact-check being unable to run) → one automatic revision and a fresh score
+// (gateWithAutoFix). Still failing → saved as status 'rejected': hidden by
+// the public RLS policy ("status = 'published'"), never picked up by
 // social-poster/pinterest-poster/newsletter/prerender (all filter on
-// published), and reported in the run's response as heldForReview so the
-// workflow opens a GitHub issue asking the owner to approve or reject.
+// published), and counted in the Site Agent's daily summary. No person is
+// asked (owner directive 2026-12-09). A rejected article can still be
+// published by hand: Actions → "Article review" → approve (handleReview).
 //
 // Threshold: Supabase secret QUALITY_SCORE_THRESHOLD (default 80).
 // Judge model: secret QUALITY_JUDGE_MODEL (default gpt-4o-mini, the model
@@ -1566,6 +1568,69 @@ async function runQualityGate(
   return report;
 }
 
+// Owner directive 2026-12-09: "don't involve me in the process". So a failed
+// article doesn't wait for a person: it gets ONE automatic revision (the
+// model rewrites it against the fact-check's own list of problems), then is
+// scored again from scratch. Passes → published. Still fails → saved as
+// 'rejected' (never public, never posted), and the city gets a fresh attempt
+// on a later rotation. Links written inside the text are unwrapped before
+// the first score (deterministic: the generator is told never to write any,
+// and the ones it writes are invented, see quality.ts).
+async function gateWithAutoFix(
+  supabase: any,
+  article: any,
+  contentType: 'hotel' | 'restaurant',
+  ids: string[],
+  city: string,
+  openaiKey: string | undefined,
+): Promise<{ article: any; report: QualityReport; revised: boolean; firstReport?: QualityReport }> {
+  article = { ...article, content_markdown: stripInlineLinks(article.content_markdown) };
+  const first = await runQualityGate(supabase, article, contentType, ids, city, openaiKey);
+  // Nothing to revise against if the fact-check itself couldn't run: fail closed.
+  if (first.passed || !openaiKey || first.blockers.some((b) => b.code === 'judge-unavailable')) {
+    return { article, report: first, revised: false };
+  }
+
+  const { entities } = await loadEntities(supabase, contentType, ids);
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'user', content: buildRevisionPrompt(article, entities, city, first) }],
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenAI ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const data = await res.json();
+    const rev = JSON.parse(String(data?.choices?.[0]?.message?.content || '').replace(/```json\s*/g, '').replace(/```\s*/g, ''));
+    if (!rev?.content_markdown) throw new Error('revision returned no content_markdown');
+
+    // Same fabricated-place guard as generateArticle: reject the revision
+    // outright if it names a place we never gave it.
+    const normalizeName = (x: string) => x.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const allowed = entities.map((e) => normalizeName(e.name));
+    const named: string[] = Array.isArray(rev.places_mentioned) ? rev.places_mentioned : [];
+    const unknown = named.filter((m) => { const n = normalizeName(String(m)); return !allowed.some((a) => n.includes(a) || a.includes(n)); });
+    if (unknown.length) throw new Error(`revision named places not in the evidence: ${unknown.join(', ')}`);
+
+    const revised = {
+      ...article,
+      title: typeof rev.title === 'string' && rev.title.trim().length >= 20 && !looksMalformedTitle(rev.title) ? rev.title.trim() : article.title,
+      meta_description: typeof rev.meta_description === 'string' && rev.meta_description.trim() ? rev.meta_description.trim() : article.meta_description,
+      content_markdown: stripInlineLinks(String(rev.content_markdown)),
+    };
+    const second = await runQualityGate(supabase, revised, contentType, ids, city, openaiKey);
+    console.log(`Auto-revision for "${article.slug}": ${first.score} → ${second.score}, ${second.passed ? 'passed' : 'still failing'}`);
+    return { article: revised, report: second, revised: true, firstReport: first };
+  } catch (err) {
+    console.error(`Auto-revision failed for "${article.slug}":`, describeError(err));
+    return { article, report: first, revised: false };
+  }
+}
+
 async function recordQualityCheck(supabase: any, slug: string, report: QualityReport, decision: string) {
   const { data: row } = await supabase.from('seo_articles').select('id').eq('slug', slug).maybeSingle();
   const { error } = await supabase.from('article_quality_checks').insert({
@@ -1590,8 +1655,7 @@ async function slugIsLive(supabase: any, slug: string): Promise<boolean> {
 function heldSummary(slug: string, title: string, contentType: string, city: string, report: QualityReport, contentMarkdown: string) {
   return {
     slug, title, contentType, city,
-    // So the owner can read the draft inside the GitHub issue (the site
-    // won't show it until it's approved).
+    // Kept in the run's job summary so a rejected draft can still be read.
     contentMarkdown: (contentMarkdown || '').slice(0, 20000),
     score: report.score,
     threshold: report.threshold,
@@ -1605,9 +1669,9 @@ function heldSummary(slug: string, title: string, contentType: string, city: str
   };
 }
 
-// { action: 'review', slug, decision: 'approve' | 'reject' } — called by
-// .github/workflows/article-review.yml when the owner approves/rejects a
-// held article. Only acts on articles that are actually pending_review.
+// { action: 'review', slug, decision: 'approve' | 'reject' } — manual
+// override from .github/workflows/article-review.yml. Only acts on articles
+// the gate kept off the site ('rejected', or legacy 'pending_review').
 async function handleReview(supabase: any, body: any): Promise<Response> {
   const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   const slug = typeof body?.slug === 'string' ? body.slug.trim() : '';
@@ -1616,13 +1680,13 @@ async function handleReview(supabase: any, body: any): Promise<Response> {
 
   const { data: art } = await supabase.from('seo_articles').select('id, slug, title, status, content_type').eq('slug', slug).maybeSingle();
   if (!art) return json({ error: `No article with slug ${slug}` }, 404);
-  if (art.status !== 'pending_review') return json({ error: `Article ${slug} is ${art.status}, not pending_review` }, 409);
+  if (art.status !== 'pending_review' && art.status !== 'rejected') return json({ error: `Article ${slug} is ${art.status}, not rejected/pending_review` }, 409);
 
   const now = new Date().toISOString();
   const update = decision === 'approve'
     ? { status: 'published', published_at: now, updated_at: now }
     : { status: 'rejected', updated_at: now };
-  const { error } = await supabase.from('seo_articles').update(update).eq('id', art.id).eq('status', 'pending_review');
+  const { error } = await supabase.from('seo_articles').update(update).eq('id', art.id).in('status', ['pending_review', 'rejected']);
   if (error) return json({ error: error.message }, 500);
 
   await supabase.from('article_quality_checks').insert({
@@ -1873,10 +1937,9 @@ serve(async (req) => {
       // to the threshold.
       const cityValidHotelIds = (cityHotels || []).filter((h: any) => h.allergy_score !== null).map((h: any) => h.id);
 
-      // A held (pending_review) article counts as existing: new hotels merge
-      // into it instead of generating a second draft for the same city every
-      // day while the first one waits for the owner. A rejected article does
-      // not count, so the city gets a fresh attempt.
+      // A pending_review article (only created by hand now) counts as
+      // existing: new hotels merge into it. A 'rejected' one (failed the
+      // quality gate) does not, so the city gets a fresh attempt.
       let existingArticle: { id: string; slug: string; title: string; hotel_ids: string[] } | null = null;
       if (cityHotelIds.length > 0) {
         const { data: existing } = await supabase
@@ -1943,7 +2006,6 @@ serve(async (req) => {
         const { article, errorDetail } = await generateArticle(openaiKey, destination, hotelIds, supabase);
 
         if (article?.slug && article?.content_markdown) {
-          const wordCount = article.content_markdown.split(/\s+/).length;
 
           let heroImageUrl: string | null = null;
           let heroImageCredit: string | null = null;
@@ -1960,10 +2022,12 @@ serve(async (req) => {
             }
           }
 
-          const quality = await runQualityGate(supabase, article, 'hotel', hotelIds, destination!.city, openaiKey);
+          const gate = await gateWithAutoFix(supabase, article, 'hotel', hotelIds, destination!.city, openaiKey);
+          const quality = gate.report;
+          Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
           const held = !quality.passed;
           if (held && await slugIsLive(supabase, article.slug)) {
-            throw new Error(`Held article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
+            throw new Error(`Rejected article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
           }
 
           const { error: insertErr } = await supabase.from('seo_articles').upsert({
@@ -1975,8 +2039,8 @@ serve(async (req) => {
             content_markdown: article.content_markdown,
             content_type: 'hotel',
             hotel_ids: hotelIds,
-            word_count: wordCount,
-            status: held ? 'pending_review' : 'published',
+            word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
+            status: held ? 'rejected' : 'published',
             ai_generated: true,
             hero_image_url: heroImageUrl,
             hero_image_credit: heroImageCredit,
@@ -1985,15 +2049,16 @@ serve(async (req) => {
           }, { onConflict: 'slug' });
 
           if (insertErr) throw insertErr;
-          await recordQualityCheck(supabase, article.slug, quality, held ? 'held' : 'published');
+          if (gate.firstReport) await recordQualityCheck(supabase, article.slug, gate.firstReport, 'revised');
+          await recordQualityCheck(supabase, article.slug, quality, held ? 'auto_rejected' : 'published');
           thisArticleResult = held
-            ? { slug: article.slug, title: article.title, heldForReview: heldSummary(article.slug, article.title, 'hotel', destination!.city, quality, article.content_markdown) }
+            ? { slug: article.slug, title: article.title, rejectedByQualityCheck: heldSummary(article.slug, article.title, 'hotel', destination!.city, quality, article.content_markdown) }
             : { slug: article.slug, title: article.title, qualityScore: quality.score };
 
           if (held) {
             await supabase.from('pipeline_log').update({
               status: 'success', articles_created: 0,
-              error_message: `Held for review: quality score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
+              error_message: `Not published (failed quality check${gate.revised ? ' after one automatic revision' : ''}): score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
               finished_at: new Date().toISOString(),
             }).eq('id', contentLog.id);
           } else {
@@ -2085,7 +2150,6 @@ serve(async (req) => {
           const { article, errorDetail } = await generateRestaurantArticle(openaiKey, destination, restaurantIds, supabase);
 
           if (article?.slug && article?.content_markdown) {
-            const wordCount = article.content_markdown.split(/\s+/).length;
 
             let heroImageUrl: string | null = null;
             let heroImageCredit: string | null = null;
@@ -2109,10 +2173,12 @@ serve(async (req) => {
               }
             }
 
-            const quality = await runQualityGate(supabase, article, 'restaurant', restaurantIds, destination!.city, openaiKey);
+            const gate = await gateWithAutoFix(supabase, article, 'restaurant', restaurantIds, destination!.city, openaiKey);
+          const quality = gate.report;
+          Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
             const held = !quality.passed;
             if (held && await slugIsLive(supabase, article.slug)) {
-              throw new Error(`Held article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
+              throw new Error(`Rejected article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
             }
 
             const { error: insertErr } = await supabase.from('seo_articles').upsert({
@@ -2124,8 +2190,8 @@ serve(async (req) => {
               content_markdown: article.content_markdown,
               content_type: 'restaurant',
               restaurant_ids: restaurantIds,
-              word_count: wordCount,
-              status: held ? 'pending_review' : 'published',
+              word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
+              status: held ? 'rejected' : 'published',
               ai_generated: true,
               hero_image_url: heroImageUrl,
               hero_image_credit: heroImageCredit,
@@ -2134,15 +2200,16 @@ serve(async (req) => {
             }, { onConflict: 'slug' });
 
             if (insertErr) throw insertErr;
-            await recordQualityCheck(supabase, article.slug, quality, held ? 'held' : 'published');
+            if (gate.firstReport) await recordQualityCheck(supabase, article.slug, gate.firstReport, 'revised');
+          await recordQualityCheck(supabase, article.slug, quality, held ? 'auto_rejected' : 'published');
             thisArticleResult = held
-              ? { slug: article.slug, title: article.title, heldForReview: heldSummary(article.slug, article.title, 'restaurant', destination!.city, quality, article.content_markdown) }
+              ? { slug: article.slug, title: article.title, rejectedByQualityCheck: heldSummary(article.slug, article.title, 'restaurant', destination!.city, quality, article.content_markdown) }
               : { slug: article.slug, title: article.title, qualityScore: quality.score };
 
             if (held) {
               await supabase.from('pipeline_log').update({
                 status: 'success', articles_created: 0,
-                error_message: `Held for review: quality score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
+                error_message: `Not published (failed quality check${gate.revised ? ' after one automatic revision' : ''}): score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
                 finished_at: new Date().toISOString(),
               }).eq('id', contentLog.id);
             } else {
@@ -2198,8 +2265,8 @@ serve(async (req) => {
       attemptedDestinations,
       citiesProcessed: results.length,
       processed: results,
-      // Read by content-pipeline.yml: one GitHub issue per held article.
-      heldForReview: results.map((r: any) => r.article?.heldForReview).filter(Boolean),
+      // Read by content-pipeline.yml for the Site Agent's daily summary.
+      rejectedByQualityCheck: results.map((r: any) => r.article?.rejectedByQualityCheck).filter(Boolean),
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

@@ -1,37 +1,28 @@
-name: Article review (approve / reject a held article)
+name: Article review (manual override for the quality gate)
 
-# The pre-publish quality gate in content-pipeline holds any article that
-# scores under the threshold or has a blocker (see
-# supabase/functions/content-pipeline/quality.ts) and opens an issue labelled
-# `article-review`. The repo owner decides here:
-#   - comment /approve or /reject on that issue (works from the GitHub app), or
-#   - run this workflow by hand with the article's slug.
-# Approve → status 'published' + Netlify rebuild; social-poster picks it up
-# on its next daily run like any other new article. Reject → status
-# 'rejected' (stays hidden; the city gets a fresh attempt later).
-#
-# Only the repository owner's comments count: anyone else's /approve is
-# ignored by the job's `if`. The comment text never reaches a shell
-# command line (it's read from env), so it can't inject commands.
+# The pre-publish quality gate in content-pipeline (see
+# supabase/functions/content-pipeline/quality.ts) publishes articles that
+# pass, gives failing ones one automatic revision, and saves any that still
+# fail as 'rejected'. Nobody is asked to approve anything. This workflow is
+# only a manual override: run it with a rejected article's slug to publish it
+# anyway (or to reject a pending_review one). Approve → status 'published' +
+# Netlify rebuild; social-poster picks it up on its next daily run.
 
 on:
-  issue_comment:
-    types: [created]
   workflow_dispatch:
     inputs:
       slug:
-        description: "Slug of the held article (from the review issue)"
+        description: "Slug of the article (from the publish job summary)"
         type: string
         required: true
       decision:
-        description: "approve = publish it, reject = discard it"
+        description: "approve = publish it, reject = keep it off the site"
         type: choice
         options: [approve, reject]
         required: true
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: article-review
@@ -41,37 +32,18 @@ jobs:
   review:
     name: Apply decision
     runs-on: ubuntu-latest
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.issue.pull_request == null &&
-       contains(github.event.issue.labels.*.name, 'article-review') &&
-       github.event.issue.state == 'open' &&
-       github.event.comment.user.login == github.repository_owner &&
-       (startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/reject')))
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Work out slug and decision
+      - name: Validate input
         id: input
         env:
-          EVENT: ${{ github.event_name }}
-          IN_SLUG: ${{ inputs.slug }}
-          IN_DECISION: ${{ inputs.decision }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          COMMENT: ${{ github.event.comment.body }}
+          SLUG: ${{ inputs.slug }}
+          DECISION: ${{ inputs.decision }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            SLUG="$IN_SLUG"; DECISION="$IN_DECISION"
-          else
-            SLUG=$(printf '%s' "$ISSUE_BODY" | grep -oE 'article-review-slug: [a-z0-9-]+' | head -1 | cut -d' ' -f2)
-            case "$COMMENT" in
-              /approve*) DECISION=approve ;;
-              /reject*) DECISION=reject ;;
-            esac
-          fi
           if ! printf '%s' "$SLUG" | grep -qE '^[a-z0-9-]+$'; then
-            echo "::error::No valid slug found"; exit 1
+            echo "::error::Invalid slug"; exit 1
           fi
           echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
           echo "decision=$DECISION" >> "$GITHUB_OUTPUT"
@@ -109,26 +81,3 @@ jobs:
             exit 0
           fi
           curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
-
-      - name: Report back on the issue
-        if: always() && github.event_name == 'issue_comment'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          ISSUE: ${{ github.event.issue.number }}
-          DECISION: ${{ steps.input.outputs.decision }}
-          OUTCOME: ${{ steps.call.outcome }}
-        run: |
-          FILE="$RUNNER_TEMP/review.json"
-          if [ "$OUTCOME" = "success" ]; then
-            if [ "$DECISION" = "approve" ]; then
-              MSG="Published. It will be at $(jq -r .url "$FILE") once Netlify finishes rebuilding (a few minutes), and it's now in the Facebook/Instagram queue."
-            else
-              MSG="Rejected. The article stays hidden; the city will get a fresh attempt on a later run."
-            fi
-            gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$MSG" >/dev/null
-            gh api -X PATCH "repos/$REPO/issues/$ISSUE" -f state=closed -f state_reason=completed >/dev/null
-          else
-            ERR=$(jq -r '.error // "unknown error"' "$FILE" 2>/dev/null || echo "no response")
-            gh api "repos/$REPO/issues/$ISSUE/comments" -f body="Couldn't apply \`$DECISION\`: $ERR. Nothing changed. Check the Article review run in Actions." >/dev/null
-          fi

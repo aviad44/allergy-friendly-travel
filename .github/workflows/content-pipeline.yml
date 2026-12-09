@@ -18,9 +18,9 @@ on:
   # weekly in a fixed order. Manual runs from the Actions tab still work.
   workflow_call:
     outputs:
-      held_count:
-        description: "How many new articles the quality gate held for the owner's review"
-        value: ${{ jobs.run-pipeline.outputs.held_count }}
+      rejected_count:
+        description: "How many new articles failed the quality gate (after one automatic revision) and were not published"
+        value: ${{ jobs.run-pipeline.outputs.rejected_count }}
   workflow_dispatch:
     inputs:
       content_type:
@@ -41,12 +41,8 @@ jobs:
   run-pipeline:
     name: Run content pipeline
     runs-on: ubuntu-latest
-    # issues: write → open a review issue when the quality gate holds an article
-    permissions:
-      contents: read
-      issues: write
     outputs:
-      held_count: ${{ steps.review.outputs.held_count }}
+      rejected_count: ${{ steps.quality.outputs.rejected_count }}
 
     steps:
       - name: Checkout repository
@@ -93,76 +89,28 @@ jobs:
             exit 1
           fi
 
-      # Quality gate (content-pipeline/quality.ts): an article that scored
-      # under the threshold, or had a blocker (unsupported allergen claim,
-      # broken/invented link, fact-check unavailable), was saved as
-      # pending_review instead of published. Open one issue per held article,
-      # assigned to the repo owner, so GitHub notifies them. They approve or
-      # reject by commenting /approve or /reject (article-review.yml).
-      - name: Open review issues for held articles
-        id: review
+      # Quality gate (content-pipeline/quality.ts): an article that failed
+      # even after its one automatic revision was saved as 'rejected' (never
+      # public, never posted). Nobody is asked to approve anything: this only
+      # counts them for the Site Agent summary and lists why in this job's
+      # summary. A rejected article can still be published by hand from
+      # Actions -> "Article review".
+      - name: Quality check result
+        id: quality
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
         run: |
           FILE="$RUNNER_TEMP/pipeline-response.json"
           if [ ! -s "$FILE" ] || ! jq -e . "$FILE" >/dev/null 2>&1; then
-            echo "held_count=0" >> "$GITHUB_OUTPUT"; exit 0
+            echo "rejected_count=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          COUNT=$(jq '(.heldForReview // []) | length' "$FILE")
-          echo "held_count=$COUNT" >> "$GITHUB_OUTPUT"
-          [ "$COUNT" = "0" ] && { echo "No articles held."; exit 0; }
-
-          gh api "repos/$REPO/labels" -f name=article-review -f color=d93f0b \
-            -f description="Article held by the pre-publish quality gate" >/dev/null 2>&1 || true
-
-          for i in $(seq 0 $((COUNT - 1))); do
-            jq ".heldForReview[$i]" "$FILE" > held.json
-            SLUG=$(jq -r .slug held.json)
-            BASE=$(jq -r 'if .contentType == "restaurant" then "restaurants" else "destinations" end' held.json)
-            {
-              echo "The pre-publish quality check held this article. It is saved but **not live** and won't be posted to Facebook/Instagram until you approve it."
-              echo
-              echo "**$(jq -r .title held.json)** ($(jq -r .city held.json), $(jq -r .contentType held.json))"
-              echo
-              echo "**Score: $(jq -r .score held.json)/100** (needs $(jq -r .threshold held.json), and no blockers)"
-              echo "- Allergen facts: $(jq -r .parts.allergen held.json)"
-              echo "- Links / affiliate: $(jq -r .parts.links held.json)"
-              echo "- AI-search structure: $(jq -r .parts.structure held.json)"
-              echo
-              if [ "$(jq '.blockers | length' held.json)" != "0" ]; then
-                echo "### Blockers (any one holds the article)"
-                jq -r '.blockers[] | "- " + .' held.json
-                echo
-              fi
-              if [ "$(jq '.findings | length' held.json)" != "0" ]; then
-                echo "### Points lost"
-                jq -r '.findings[] | "- " + .' held.json
-                echo
-              fi
-              echo "### What to do"
-              echo "- Comment \`/approve\` to publish it as is (goes live at https://www.allergy-free-travel.com/$BASE/$SLUG/ after the rebuild, and enters the Facebook/Instagram queue)."
-              echo "- Comment \`/reject\` to discard it. The city gets a fresh attempt on a later run."
-              echo "- To fix it first, edit the article in Supabase (\`seo_articles\`, slug \`$SLUG\`), then comment \`/approve\`."
-              echo
-              echo "<details><summary>Full article text</summary>"
-              echo
-              echo '````markdown'
-              jq -r .contentMarkdown held.json
-              echo '````'
-              echo
-              echo "</details>"
-              echo
-              echo "<!-- article-review-slug: $SLUG -->"
-            } > issue.md
-            jq -n --arg title "Review held article: $SLUG" --rawfile body issue.md --arg owner "$OWNER" \
-              '{title: $title, body: $body, labels: ["article-review"], assignees: [$owner]}' > issue.json
-            URL=$(gh api "repos/$REPO/issues" --input issue.json --jq .html_url) \
-              && echo "::warning::Article $SLUG held for review (score $(jq -r .score held.json)): $URL" \
-              || echo "::error::Article $SLUG was held but the review issue could not be opened"
-          done
+          COUNT=$(jq '(.rejectedByQualityCheck // []) | length' "$FILE")
+          echo "rejected_count=$COUNT" >> "$GITHUB_OUTPUT"
+          [ "$COUNT" = "0" ] && exit 0
+          {
+            echo "## Not published: failed the quality check"
+            jq -r '.rejectedByQualityCheck[] | "### \(.title) (\(.city), score \(.score)/\(.threshold))\n" + ((.blockers + .findings) | map("- " + .) | join("\n")) + "\n"' "$FILE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.rejectedByQualityCheck[] | "::notice::Not published (quality check): \(.slug), score \(.score)"' "$FILE"
 
       - name: Write job summary
         if: always()

@@ -1,12 +1,14 @@
 -- Pre-publish quality gate (2026-12-09).
 --
 -- content-pipeline scores every new article before it goes live (see
--- supabase/functions/content-pipeline/quality.ts). One row per check, plus
--- one row per owner decision (approve/reject) on a held article, so the
--- history of every article's gate is kept here instead of only in job logs.
+-- supabase/functions/content-pipeline/quality.ts). One row per check
+-- ('revised' = the first score of an article that then got its one automatic
+-- revision; 'published' / 'auto_rejected' = the final verdict), plus one row
+-- per manual approve/reject, so each article's gate history is kept here
+-- instead of only in job logs.
 --
--- A held article itself lives in seo_articles with status = 'pending_review'
--- (rejected ones: 'rejected'). seo_articles.status has no CHECK constraint
+-- An article that fails lives in seo_articles with status = 'rejected'
+-- ('pending_review' is reserved for manual holds). seo_articles.status has no CHECK constraint
 -- and the only public policy is "status = 'published'", so neither value is
 -- visible to the anon key; every poster/prerender/newsletter query already
 -- filters on status = 'published'.
@@ -22,7 +24,7 @@ create table if not exists public.article_quality_checks (
   score       integer,        -- null on decision rows
   threshold   integer,
   passed      boolean,
-  decision    text not null check (decision in ('published', 'held', 'approved', 'rejected')),
+  decision    text not null check (decision in ('published', 'revised', 'auto_rejected', 'held', 'approved', 'rejected')),
   report      jsonb,          -- full QualityReport (judge claims, link statuses, findings)
   created_at  timestamptz not null default now()
 );
