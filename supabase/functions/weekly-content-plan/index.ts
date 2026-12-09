@@ -42,6 +42,8 @@ type ContentType = 'hotel' | 'restaurant';
 
 interface PageStats {
   views: number;
+  socialSessions: number;
+  socialBookingClicks: number;
   bookingClicks: number;
   affiliateClicks: number;
   gscClicks: number;
@@ -120,6 +122,46 @@ async function ga4ByPage(token: string, propertyId: string, startDate: string, e
   }));
 }
 
+// Facebook/Instagram posts, per post (2026-12-09). social-poster tags its
+// links utm_source=facebook|instagram, utm_medium=social,
+// utm_campaign=social_post|social_boost, utm_content=<post date>; this reads
+// back sessions and hotel_booking_click (CJ Booking.com) per post. Same query
+// as ga4-report's fetchSocialPosts.
+interface SocialPost { source: string; campaign: string; date: string; page: string; sessions: number; bookingClicks: number }
+async function ga4SocialPosts(token: string, propertyId: string, startDate: string, endDate: string): Promise<SocialPost[]> {
+  const dims = ['sessionSource', 'sessionCampaignName', 'sessionManualAdContent', 'landingPage'];
+  const social = { filter: { fieldName: 'sessionMedium', stringFilter: { value: 'social' } } };
+  const call = async (metric: string, clicksOnly: boolean) => {
+    const res = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate, endDate }],
+        dimensions: dims.map((name) => ({ name })),
+        metrics: [{ name: metric }],
+        dimensionFilter: clicksOnly
+          ? { andGroup: { expressions: [social, { filter: { fieldName: 'eventName', stringFilter: { value: 'hotel_booking_click' } } }] } }
+          : social,
+        limit: '500',
+      }),
+    });
+    if (!res.ok) throw new Error(`Analytics Data API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return ((await res.json()).rows || []) as any[];
+  };
+  const [sessionRows, clickRows] = await Promise.all([call('sessions', false), call('eventCount', true)]);
+  const byKey = new Map<string, SocialPost>();
+  const rowFor = (r: any) => {
+    const vals = r.dimensionValues.map((d: any) => d.value as string);
+    const k = vals.join('|');
+    let row = byKey.get(k);
+    if (!row) { row = { source: vals[0], campaign: vals[1], date: vals[2], page: vals[3], sessions: 0, bookingClicks: 0 }; byKey.set(k, row); }
+    return row;
+  };
+  for (const r of sessionRows) rowFor(r).sessions += parseInt(r.metricValues[0].value, 10) || 0;
+  for (const r of clickRows) rowFor(r).bookingClicks += parseInt(r.metricValues[0].value, 10) || 0;
+  return [...byKey.values()].sort((a, b) => b.bookingClicks - a.bookingClicks || b.sessions - a.sessions);
+}
+
 // CJ Commission Detail API (GraphQL). Optional and best-effort: any error is
 // reported in the plan's inputs and never fails the plan.
 async function cjCommissions(token: string, cid: string, since: string, before: string) {
@@ -181,7 +223,7 @@ serve(async (req) => {
     const statFor = (path: string) => {
       const p = normPath(path);
       let s = stats.get(p);
-      if (!s) { s = { views: 0, bookingClicks: 0, affiliateClicks: 0, gscClicks: 0, gscImpressions: 0, gscPosition: null }; stats.set(p, s); }
+      if (!s) { s = { views: 0, socialSessions: 0, socialBookingClicks: 0, bookingClicks: 0, affiliateClicks: 0, gscClicks: 0, gscImpressions: 0, gscPosition: null }; stats.set(p, s); }
       return s;
     };
 
@@ -209,6 +251,7 @@ serve(async (req) => {
     // --- GA4 ---
     const gaEnd = fmt(daysAgo(1));
     const gaStart = fmt(daysAgo(WINDOW_DAYS));
+    let socialPosts: SocialPost[] = [];
     const gaCreds = Deno.env.get('GOOGLE_ANALYTICS_CREDENTIALS');
     const propertyId = Deno.env.get('GA4_PROPERTY_ID');
     if (gaCreds && propertyId) {
@@ -221,6 +264,14 @@ serve(async (req) => {
           else if (r.event === 'hotel_booking_click') s.bookingClicks += r.count;
           else if (r.event === 'affiliate_click') s.affiliateClicks += r.count;
         }
+        try {
+          socialPosts = await ga4SocialPosts(token, propertyId, gaStart, gaEnd);
+          for (const p of socialPosts) {
+            const st = statFor(p.page);
+            st.socialSessions += p.sessions; st.socialBookingClicks += p.bookingClicks;
+          }
+          sources.social_utm = `ok: ${socialPosts.length} post/landing-page rows`;
+        } catch (e) { sources.social_utm = `error: ${e instanceof Error ? e.message : String(e)}`; }
         sources.ga4 = `ok: ${rows.length} page/event rows (${gaStart}..${gaEnd})`;
       } catch (e) { sources.ga4 = `error: ${e instanceof Error ? e.message : String(e)}`; }
     } else sources.ga4 = 'not configured (GOOGLE_ANALYTICS_CREDENTIALS / GA4_PROPERTY_ID)';
@@ -274,7 +325,7 @@ serve(async (req) => {
       arts.push({
         slug: a.slug, title: a.title, type,
         city: place?.city || '', country: place?.country || '',
-        s: stats.get(articlePath(type, a.slug)) || { views: 0, bookingClicks: 0, affiliateClicks: 0, gscClicks: 0, gscImpressions: 0, gscPosition: null },
+        s: stats.get(articlePath(type, a.slug)) || { views: 0, socialSessions: 0, socialBookingClicks: 0, bookingClicks: 0, affiliateClicks: 0, gscClicks: 0, gscImpressions: 0, gscPosition: null },
         published_at: a.published_at, fb: a.posted_to_facebook_at, ig: a.posted_to_instagram_at,
       });
     }
@@ -366,7 +417,10 @@ serve(async (req) => {
         if (b?.slug && b?.at && new Date(b.at).getTime() >= daysAgo(BOOST_COOLDOWN_DAYS).getTime()) recentlyBoosted.add(b.slug);
       }
     }
-    const value = (s: PageStats) => s.bookingClicks * 10 + s.affiliateClicks * 5 + s.gscClicks * 3 + s.views / 20 + s.gscImpressions / 100;
+    // socialSessions: visits that earlier tagged Facebook/Instagram posts of
+    // this article brought in. Booking clicks from them are already inside
+    // bookingClicks, so only the social visits themselves add a small bonus.
+    const value = (s: PageStats) => s.bookingClicks * 10 + s.affiliateClicks * 5 + s.gscClicks * 3 + s.views / 20 + s.gscImpressions / 100 + s.socialSessions / 5;
     const promote = arts
       // only articles the daily flow already posted on both platforms and
       // that are at least 14 days old: newer ones are still in its queue
@@ -378,7 +432,8 @@ serve(async (req) => {
       .slice(0, MAX_PROMOTE)
       .map(({ a, score }) => ({
         slug: a.slug, content_type: a.type, title: a.title, score: Math.round(score * 10) / 10,
-        reason: `${a.s.bookingClicks} booking clicks, ${a.s.affiliateClicks} other affiliate clicks, ${a.s.views} views, ${a.s.gscClicks} Google clicks in ${WINDOW_DAYS}d`,
+        reason: `${a.s.bookingClicks} booking clicks, ${a.s.affiliateClicks} other affiliate clicks, ${a.s.views} views, ${a.s.gscClicks} Google clicks in ${WINDOW_DAYS}d`
+          + (a.s.socialSessions ? `; ${a.s.socialSessions} visits and ${a.s.socialBookingClicks} booking clicks from its Facebook/Instagram posts` : ''),
       }));
 
     // --- Suggestions (never applied automatically) ---
@@ -407,7 +462,18 @@ serve(async (req) => {
       restaurant_cities: restaurantCities,
       promote,
       suggestions,
-      inputs: { sources, window_days: WINDOW_DAYS, top_pages: topPages, cj },
+      inputs: {
+        sources, window_days: WINDOW_DAYS, top_pages: topPages, cj,
+        social: {
+          sessions: socialPosts.reduce((n, p) => n + p.sessions, 0),
+          booking_clicks: socialPosts.reduce((n, p) => n + p.bookingClicks, 0),
+          by_campaign: Object.fromEntries(['social_post', 'social_boost'].map((c) => {
+            const rows = socialPosts.filter((p) => p.campaign === c);
+            return [c, { posts: rows.length, sessions: rows.reduce((n, p) => n + p.sessions, 0), booking_clicks: rows.reduce((n, p) => n + p.bookingClicks, 0) }];
+          })),
+          top_posts: socialPosts.slice(0, 15),
+        },
+      },
       ...(existing ? {} : { tried_cities: [], boosts: [] }),
     };
 
@@ -419,6 +485,7 @@ serve(async (req) => {
     const summary = `Plan for week of ${weekStart}. Hotel cities: ${hotelCities.map((c) => c.city).join(', ') || 'none'}. `
       + `Restaurant cities: ${restaurantCities.map((c) => c.city).join(', ') || 'none'}. `
       + `Re-promote: ${promote.map((p) => p.slug).join(', ') || 'none'}. `
+      + `Facebook/Instagram (UTM): ${socialPosts.reduce((n, p) => n + p.sessions, 0)} visits, ${socialPosts.reduce((n, p) => n + p.bookingClicks, 0)} booking clicks. `
       + `Sources: ${Object.entries(sources).map(([k, v]) => `${k} ${v.split(':')[0]}`).join(', ')}.`;
 
     if (logRow) {

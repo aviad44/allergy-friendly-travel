@@ -100,6 +100,56 @@ async function fetchAiReferrals(accessToken: string, propertyId: string, startDa
   return (data.rows || []).map((r: GA4Row) => ({ source: r.dimensionValues[0].value, sessions: parseInt(r.metricValues[0].value, 10) }));
 }
 
+// Social attribution (2026-12-09): social-poster tags every Facebook/
+// Instagram link with utm_source=facebook|instagram, utm_medium=social,
+// utm_campaign=social_post|social_boost, utm_content=<post date>. Source +
+// campaign + content + landing page = one post. Reports sessions per post and
+// how many hotel_booking_click events (our CJ Booking.com link) those
+// sessions produced. Visits from before the tagging started show up under
+// GA4's own facebook/instagram referral rows instead, not here.
+interface SocialPostRow {
+  source: string; campaign: string; date: string; page: string;
+  sessions: number; bookingClicks: number;
+}
+
+async function fetchSocialPosts(accessToken: string, propertyId: string, startDate: string, endDate: string): Promise<SocialPostRow[]> {
+  const dims = ['sessionSource', 'sessionCampaignName', 'sessionManualAdContent', 'landingPage'];
+  const socialFilter = { filter: { fieldName: 'sessionMedium', stringFilter: { value: 'social' } } };
+  const call = async (metric: string, eventFilter: boolean) => {
+    const res = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate, endDate }],
+        dimensions: dims.map((name) => ({ name })),
+        metrics: [{ name: metric }],
+        dimensionFilter: eventFilter
+          ? { andGroup: { expressions: [socialFilter, { filter: { fieldName: 'eventName', stringFilter: { value: HOTEL_BOOKING_CLICK_EVENT } } }] } }
+          : socialFilter,
+        limit: '500',
+      }),
+    });
+    if (!res.ok) throw new Error(`Analytics Data API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return ((await res.json()).rows || []) as GA4Row[];
+  };
+  const [sessionRows, clickRows] = await Promise.all([call('sessions', false), call('eventCount', true)]);
+  const byKey = new Map<string, SocialPostRow>();
+  const keyOf = (r: GA4Row) => r.dimensionValues.map((d) => d.value).join('|');
+  const rowFor = (r: GA4Row) => {
+    const k = keyOf(r);
+    let row = byKey.get(k);
+    if (!row) {
+      const [source, campaign, date, page] = r.dimensionValues.map((d) => d.value);
+      row = { source, campaign, date, page, sessions: 0, bookingClicks: 0 };
+      byKey.set(k, row);
+    }
+    return row;
+  };
+  for (const r of sessionRows) rowFor(r).sessions += parseInt(r.metricValues[0].value, 10) || 0;
+  for (const r of clickRows) rowFor(r).bookingClicks += parseInt(r.metricValues[0].value, 10) || 0;
+  return [...byKey.values()].sort((a, b) => b.bookingClicks - a.bookingClicks || b.sessions - a.sessions);
+}
+
 async function runReport(
   accessToken: string,
   propertyId: string,
@@ -247,12 +297,13 @@ serve(async (req) => {
     // count too, even though both of those queries were succeeding fine on
     // their own — so every single run logged a total failure with zero
     // data captured, despite 2/3 of the report being fully available.
-    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult, aiReferralsResult] = await Promise.allSettled([
+    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult, aiReferralsResult, socialResult] = await Promise.allSettled([
       runReport(accessToken, propertyId, 'customEvent:hotel_name', startDate, endDate),
       runReport(accessToken, propertyId, 'pagePath', startDate, endDate),
       fetchTotalEventCount(accessToken, propertyId, startDate, endDate),
       fetchSearchResultsClickCount(accessToken, propertyId, startDate, endDate),
       fetchAiReferrals(accessToken, propertyId, startDate, endDate),
+      fetchSocialPosts(accessToken, propertyId, startDate, endDate),
     ]);
 
     const partialFailures: string[] = [];
@@ -288,6 +339,14 @@ serve(async (req) => {
     }
     const aiSessions = aiReferrals.reduce((n, r) => n + r.sessions, 0);
 
+    const socialPosts = socialResult.status === 'fulfilled' ? socialResult.value : [];
+    if (socialResult.status === 'rejected') {
+      const reason = socialResult.reason instanceof Error ? socialResult.reason.message : String(socialResult.reason);
+      partialFailures.push(`social-post (UTM) breakdown unavailable (${reason})`);
+    }
+    const socialSessions = socialPosts.reduce((n, r) => n + r.sessions, 0);
+    const socialBookingClicks = socialPosts.reduce((n, r) => n + r.bookingClicks, 0);
+
     const topHotels = byHotel.map((r) => ({ hotel: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
     const topPages = byPage.map((r) => ({ page: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
 
@@ -296,6 +355,7 @@ serve(async (req) => {
       + `Top pages: ${topPages.slice(0, 5).map((p) => `${p.page} (${p.clicks})`).join(', ') || 'none'}. `
       + `/search-results clicks: ${searchResultsClicks}. `
       + `AI-engine referral sessions: ${aiSessions}${aiReferrals.length ? ` (${aiReferrals.slice(0, 5).map((r) => `${r.source} ${r.sessions}`).join(', ')})` : ''}.`
+      + ` Facebook/Instagram posts (UTM): ${socialSessions} sessions, ${socialBookingClicks} booking clicks${socialPosts.length ? ` (top: ${socialPosts.slice(0, 3).map((r) => `${r.source} ${r.campaign} ${r.date} ${r.page} ${r.sessions}s/${r.bookingClicks}c`).join(', ')})` : ''}.`
       + (partialFailures.length > 0 ? ` PARTIAL: ${partialFailures.join(' | ')}` : '');
 
     // Real data was captured for at least page breakdown or total count —
@@ -316,6 +376,7 @@ serve(async (req) => {
       topPages,
       searchResultsClicks,
       aiReferrals,
+      social: { sessions: socialSessions, bookingClicks: socialBookingClicks, posts: socialPosts.slice(0, 25) },
       partialFailures: partialFailures.length > 0 ? partialFailures : undefined,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
