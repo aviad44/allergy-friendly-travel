@@ -66,7 +66,11 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   below). **Currently blocked**:
   Pinterest real pin creation needs Standard API access (Trial tier blocks
   production pins) — pending the user submitting Pinterest's app-review
-  form with a demo video.
+  form with a demo video. Workaround in place since 2026-12-09:
+  `scripts/pinterest-feed.mjs` builds `/pinterest-feed.xml` at deploy time
+  for Pinterest's own RSS auto-publish (no API tier needed); the owner
+  connects it once in Pinterest settings. Don't enable `PINTEREST_ENABLED`
+  while the feed is connected (double pins).
 - **Pre-publish quality gate** (`content-pipeline/quality.ts`, 2026-12-09):
   every new article is scored (allergen claims vs. the real review excerpts
   via an LLM fact-check, links/affiliate, AI-search structure). Under
