@@ -7,6 +7,8 @@ name: Article review (manual override for the quality gate)
 # only a manual override: run it with a rejected article's slug to publish it
 # anyway (or to reject a pending_review one). Approve → status 'published' +
 # Netlify rebuild; social-poster picks it up on its next daily run.
+# score → dry-runs the quality check on any article and writes the result to
+# the job summary (no writes; for calibrating the threshold).
 
 on:
   workflow_dispatch:
@@ -16,9 +18,9 @@ on:
         type: string
         required: true
       decision:
-        description: "approve = publish it, reject = keep it off the site"
+        description: "approve = publish it, reject = keep it off the site, score = dry-run the quality check on any article (changes nothing)"
         type: choice
-        options: [approve, reject]
+        options: [approve, reject, score]
         required: true
 
 permissions:
@@ -57,7 +59,11 @@ jobs:
         run: |
           SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
           SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
-          REQUEST_BODY=$(jq -n --arg slug "$SLUG" --arg decision "$DECISION" '{action: "review", slug: $slug, decision: $decision}')
+          if [ "$DECISION" = "score" ]; then
+            REQUEST_BODY=$(jq -n --arg slug "$SLUG" '{action: "score", slug: $slug}')
+          else
+            REQUEST_BODY=$(jq -n --arg slug "$SLUG" --arg decision "$DECISION" '{action: "review", slug: $slug, decision: $decision}')
+          fi
           RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
             -H "Content-Type: application/json" \
             -H "apikey: $SUPABASE_ANON_KEY" \
@@ -69,6 +75,9 @@ jobs:
           echo "HTTP $HTTP_CODE: $BODY"
           printf '%s' "$BODY" > "$RUNNER_TEMP/review.json"
           echo "http=$HTTP_CODE" >> "$GITHUB_OUTPUT"
+          if [ "$DECISION" = "score" ]; then
+            { echo "## Quality check dry run: $SLUG"; echo '```'; jq -r '.summary // .error' "$RUNNER_TEMP/review.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           [ "$HTTP_CODE" -lt 400 ]
 
       - name: Trigger Netlify rebuild
