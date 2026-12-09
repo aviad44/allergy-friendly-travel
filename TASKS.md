@@ -17,6 +17,15 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ---
 
+## Cost
+
+- [x] Cut LLM running costs (2026-12-09)
+  - RATIONALE: Owner asked to cut the running cost of the site automations without being involved. Public OpenAI endpoints allowed `gpt-4o` with large outputs for any caller; two scheduled Claude reports re-did mechanical SQL + formatting on every run.
+  - HOW-TO: `openai-proxy`/`gpt-proxy` pinned to `gpt-4o-mini` with output caps. Report text built by `reports.site_daily()` / `reports.search_insights_weekly()` (migration `20261209210000`); the scheduled tasks run `select reports.<fn>();` and post the result. Allergen fact-check model (`QUALITY_JUDGE_MODEL`) intentionally unchanged.
+  - DoD: both functions deployed; migration applied; advisors clean; both scheduled tasks call the functions.
+
+---
+
 ## SEO
 
 - [ ] Daily SEO + GEO step in the Site Agent (2026-12-04, replaces PR #64)
