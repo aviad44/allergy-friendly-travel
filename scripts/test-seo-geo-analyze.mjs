@@ -108,3 +108,64 @@ console.log('seo-geo-analyze: all assertions passed');
   if (r.issues.some((i) => i.code === 'canonical-missing' || i.code === 'canonical-mismatch')) throw new Error('comment was read as a canonical tag');
   console.log('comments: all assertions passed');
 }
+
+// ---- codex-seo-derived checks (2026-12-09): markup must match visible facts ----
+{
+  const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+  const page = (head, body) => `<html lang="en"><head><title>Allergy-friendly restaurants in Lisbon guide</title>
+<link rel="canonical" href="${B}/restaurants/lisbon/">${head}</head><body><h1>Lisbon restaurants for food allergies</h1>
+<p>Written by the team</p>${body}</body></html>`;
+  const longP = `<p>${words(120)}</p>`;
+  const r = auditPageHtml(`${B}/restaurants/lisbon/`, page(
+    `<link rel="canonical" href="${B}/restaurants/other/">` +
+    ld({ '@type': 'Article', headline: 'Something else entirely', datePublished: '2026-05-01', dateModified: '2026-04-01' }) +
+    ld({ '@type': 'LodgingBusiness', name: 'Cafe A', review: [{ '@type': 'Review', reviewRating: { ratingValue: 5 } }] }) +
+    ld({ '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Is this hidden?', acceptedAnswer: { text: 'yes' } }] }),
+    longP));
+  for (const c of ['canonical-multiple', 'jsonld-third-party-reviews', 'jsonld-faq-not-visible', 'jsonld-headline-mismatch', 'jsonld-date-order', 'jsonld-wrong-entity-type', 'long-answer-first-intro']) {
+    assert.ok(codes(r).includes(c), `expected ${c}, got ${codes(r)}`);
+  }
+  // clean version: visible FAQ, matching headline, short intro -> none of those
+  const ok = auditPageHtml(`${B}/restaurants/lisbon/`, page(
+    ld({ '@type': 'Article', headline: 'Lisbon restaurants for food allergies', datePublished: '2026-05-01', dateModified: '2026-06-01' }) +
+    ld({ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, item: { '@type': 'Restaurant', name: 'Cafe A' } }] }) +
+    ld({ '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Which Lisbon cafes do gluten-free?', acceptedAnswer: { text: 'Cafe A' } }] }),
+    `<p>${words(40)}</p><h3>Which Lisbon cafes do gluten-free?</h3><p>Cafe A</p>`));
+  for (const c of ['canonical-multiple', 'jsonld-third-party-reviews', 'jsonld-faq-not-visible', 'jsonld-headline-mismatch', 'jsonld-date-order', 'jsonld-wrong-entity-type', 'long-answer-first-intro', 'no-answer-first-intro']) {
+    assert.ok(!codes(ok).includes(c), `unexpected ${c}`);
+  }
+  assert.equal(ok.stats.answerFirstWords, 40);
+  // robots meta "none" == noindex
+  assert.ok(codes(auditPageHtml(`${B}/about/`, '<html><head><meta name="robots" content="none"></head><body></body></html>')).includes('noindex'));
+  // sitemap host / lastmod validity
+  const sm = auditSitemap([
+    { loc: 'http://allergy-free-travel.com/a/', lastmod: '2026-01-01' },
+    { loc: `${B}/b/`, lastmod: 'yesterday' },
+    { loc: `${B}/c/`, lastmod: '2999-01-01' },
+  ]).map((i) => i.code);
+  for (const c of ['sitemap-off-host', 'sitemap-lastmod-invalid', 'sitemap-lastmod-future']) assert.ok(sm.includes(c), `expected ${c}, got ${sm}`);
+  // llms.txt format
+  const lt = auditLlmsTxt('no title here\n- [a](https://www.allergy-free-travel.com/a/)', new Set()).map((i) => i.code);
+  assert.ok(lt.includes('llms-txt-no-title') && lt.includes('llms-txt-no-summary'));
+  console.log('codex-seo checks: all assertions passed');
+}
+
+// ---- site JSON-LD builders (src/utils/jsonld.ts) ----
+{
+  const { placesItemListJsonLd, faqJsonLdFromMarkdown, touristDestinationJsonLd } = await import('../src/utils/jsonld.ts');
+  const list = placesItemListJsonLd([{ name: 'Hotel A', address: '1 Rd' }, { name: ' ' }, { name: 'Hotel B' }], { type: 'LodgingBusiness', name: 'x' });
+  assert.equal(list.numberOfItems, 2);
+  assert.equal(list.itemListElement[0].item['@type'], 'LodgingBusiness');
+  assert.ok(!JSON.stringify(list).includes('ratingValue'), 'no invented ratings');
+  assert.equal(placesItemListJsonLd([], { type: 'Restaurant', name: 'x' }), null);
+  const md = `Intro\n\n## Hotel A\ntext\n\n## Frequently Asked Questions\n\n### Which hotel handles **nut** allergies?\nHotel A, per a [guest](https://x) review.\n\n### Not a question\nskip\n\n## Tips\nconfirm`;
+  const faq = faqJsonLdFromMarkdown(md);
+  assert.equal(faq.mainEntity.length, 1);
+  assert.equal(faq.mainEntity[0].name, 'Which hotel handles nut allergies?');
+  assert.equal(faq.mainEntity[0].acceptedAnswer.text, 'Hotel A, per a guest review.');
+  assert.equal(faqJsonLdFromMarkdown('## Hotel A\ntext'), null);
+  const td = touristDestinationJsonLd({ baseUrl: B, destId: 'rome', name: 'Rome', country: 'Italy' });
+  assert.equal(td['@type'], 'TouristDestination');
+  assert.equal(td.url, `${B}/destinations/rome/`);
+  console.log('jsonld builders: all assertions passed');
+}

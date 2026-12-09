@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { MetaManager } from "@/components/MetaManager";
-import { destinationHotelsJsonLd } from "@/utils/jsonld";
+import { placesItemListJsonLd } from "@/utils/jsonld";
 import { DestinationHero } from "./DestinationHero";
 import { LanguageCode, Destination, DestinationId } from "@/types/definitions";
 import { Separator } from "@/components/ui/separator";
@@ -104,9 +104,10 @@ export const DestinationReviews = ({ destinationId }: DestinationPageProps) => {
     console.error(`Missing content data for: ${destinationId}`);
   }
 
-  const hotelsJsonLd = content?.hotels?.length
-    ? destinationHotelsJsonLd(content.hotels)
-    : undefined;
+  const hotelsList = content?.hotels?.length
+    ? placesItemListJsonLd(content.hotels, { type: 'LodgingBusiness', name: `Allergy-friendly hotels in ${destination.name}` })
+    : null;
+  const hotelsJsonLd = hotelsList ? [hotelsList] : undefined;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">

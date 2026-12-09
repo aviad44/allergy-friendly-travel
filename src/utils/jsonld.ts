@@ -53,74 +53,107 @@ export function breadcrumbJsonLd({ baseUrl, pathname }: BreadcrumbInput) {
   };
 }
 
-type HotelInput = {
+type DestinationInput = {
   baseUrl: string;
   destId: string;
+  name: string;
+  country?: string;
   image?: string;
 };
 
-export function hotelJsonLd({ baseUrl, destId, image }: HotelInput) {
-  const name = destId
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, (m) => m.toUpperCase());
-  const url = `${baseUrl}/destinations/${destId}/`;
+// A destination page is *about a place*, not a hotel. This used to emit a
+// LodgingBusiness named "Allergy-Friendly Hotels in X", which told search
+// and AI engines the page itself was a hotel. TouristDestination (+ the
+// place's real name/country from destinations-list) is the truthful entity.
+export function touristDestinationJsonLd({ baseUrl, destId, name, country, image }: DestinationInput) {
   return {
     '@context': 'https://schema.org',
-    '@type': 'LodgingBusiness',
-    name: `Allergy-Friendly Hotels in ${name}`,
-    url,
+    '@type': 'TouristDestination',
+    name,
+    url: `${baseUrl}/destinations/${destId}/`,
+    ...(country && country !== name ? { containedInPlace: { '@type': 'Country', name: country } } : {}),
     ...(image ? { image } : {}),
-    amenityFeature: [
-      {
-        '@type': 'LocationFeatureSpecification',
-        name: 'Allergy-friendly options',
-        value: true,
-      },
-    ],
+    touristType: 'Travelers with food allergies, celiac disease or other dietary restrictions',
   };
 }
 
-type HotelWithReviews = {
+type PlaceInput = {
   name: string;
-  rating?: number;
-  quote?: string;
-  reviews?: { author?: string; author_name?: string; rating?: number; text?: string; comment?: string }[];
+  address?: string;
 };
 
-// Per-hotel LodgingBusiness + Review/AggregateRating schema, built only from
-// review data this site already shows on the page — no invented ratings or
-// reviews. Lets search engines and AI answer engines surface the real guest
-// feedback directly rather than only the surrounding page text.
-export function destinationHotelsJsonLd(hotels: HotelWithReviews[]) {
-  return hotels
-    .map((hotel) => {
-      const reviews = (hotel.reviews && hotel.reviews.length > 0)
-        ? hotel.reviews
-        : hotel.quote
-          ? [{ text: hotel.quote, rating: hotel.rating }]
-          : [];
-      if (reviews.length === 0 && !hotel.rating) return null;
+// The hotels/restaurants listed on a guide page, as an ItemList of real
+// entities (name + address only, both shown on the page).
+//
+// Deliberately NO Review / AggregateRating markup. The previous builder
+// (destinationHotelsJsonLd) copied the Google-review excerpt into a Review
+// node and, when no rating was known, filled in `ratingValue: 5` — an
+// invented star rating (no-fabrication policy, CLAUDE.md). Separately,
+// Google's review-snippet guidelines say "Don't aggregate reviews or ratings
+// from other websites", which is exactly what re-marking-up Google reviews
+// is. The review excerpts stay visible on the page, which is what AI answer
+// engines read and quote anyway.
+export function placesItemListJsonLd(
+  places: PlaceInput[],
+  opts: { type: 'LodgingBusiness' | 'Restaurant'; name: string; pageUrl?: string },
+) {
+  const items = places.filter((p) => p.name?.trim());
+  if (items.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: opts.name,
+    ...(opts.pageUrl ? { url: opts.pageUrl } : {}),
+    numberOfItems: items.length,
+    itemListElement: items.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': opts.type,
+        name: p.name.trim(),
+        ...(p.address?.trim() ? { address: p.address.trim() } : {}),
+      },
+    })),
+  };
+}
 
-      return {
-        '@context': 'https://schema.org',
-        '@type': 'LodgingBusiness',
-        name: hotel.name,
-        ...(hotel.rating ? {
-          aggregateRating: {
-            '@type': 'AggregateRating',
-            ratingValue: hotel.rating,
-            reviewCount: Math.max(reviews.length, 1),
-          },
-        } : {}),
-        ...(reviews.length > 0 ? {
-          review: reviews.map((r) => ({
-            '@type': 'Review',
-            author: { '@type': 'Person', name: r.author || r.author_name || 'Verified guest' },
-            reviewRating: { '@type': 'Rating', ratingValue: r.rating || hotel.rating || 5 },
-            reviewBody: r.text || r.comment || '',
-          })),
-        } : {}),
-      };
-    })
-    .filter((node): node is NonNullable<typeof node> => node !== null);
+// FAQPage built only from a FAQ section that is *visible* in the article's
+// Markdown: a "## Frequently Asked Questions" (or "## FAQ") H2 followed by
+// "### <question>?" H3s, each answered by the paragraph(s) under it. Returns
+// null when there is no such section, so nothing is ever marked up that a
+// reader can't see. (Google stopped showing FAQ rich results in May 2026; the
+// markup is kept because it is valid, harmless, and gives AI answer engines an
+// explicit question -> answer map of on-page text.)
+export function faqJsonLdFromMarkdown(markdown: string | null | undefined) {
+  if (!markdown) return null;
+  const lines = markdown.split('\n');
+  const start = lines.findIndex((l) => /^##\s+.*\b(faq|faqs|frequently asked questions)\b/i.test(l.trim()));
+  if (start < 0) return null;
+  const qa: { q: string; a: string[] }[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (/^##\s/.test(t)) break; // next H2 ends the FAQ section
+    const h3 = t.match(/^###\s+(.+)$/);
+    if (h3) { qa.push({ q: h3[1].replace(/[*_`]/g, '').trim(), a: [] }); continue; }
+    if (t && qa.length) qa[qa.length - 1].a.push(t);
+  }
+  const clean = (s: string) => s
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const entities = qa
+    .map(({ q, a }) => ({ q: clean(q), a: clean(a.join(' ')) }))
+    .filter(({ q, a }) => q.endsWith('?') && a.length > 0);
+  if (entities.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entities.map(({ q, a }) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a },
+    })),
+  };
 }

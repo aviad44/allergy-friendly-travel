@@ -38,6 +38,7 @@ export interface PageStats {
   externalLinks: number;
   internalLinks: number;
   questionHeadings: number;
+  answerFirstWords: number;
 }
 
 export interface PageAudit {
@@ -83,6 +84,10 @@ function visibleText(html: string): string {
       .replace(/<!--[\s\S]*?-->/g, ' ')
       .replace(/<[^>]+>/g, ' ')
   ).replace(/\s+/g, ' ').trim();
+}
+
+function norm(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
 function parseJsonLd(html: string): { nodes: Record<string, unknown>[]; invalid: number } {
@@ -157,7 +162,7 @@ export function auditPageHtml(url: string, rawHtml: string, status = 200): PageA
 
   // --- indexability ---
   const robotsMeta = (metaContent(metas, 'name', 'robots') || '').toLowerCase();
-  if (/\bnoindex\b/.test(robotsMeta)) add('critical', 'noindex', 'all', 'Page has a robots noindex directive — it will not be indexed by Google, Bing, or AI search.');
+  if (/\b(noindex|none)\b/.test(robotsMeta)) add('critical', 'noindex', 'all', 'Page has a robots noindex directive — it will not be indexed by Google, Bing, or AI search.');
 
   // --- title ---
   const titleRaw = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1];
@@ -177,7 +182,13 @@ export function auditPageHtml(url: string, rawHtml: string, status = 200): PageA
   }
 
   // --- canonical (project policy: absolute, trailing slash, self-referencing) ---
-  const canonicalTag = (html.match(/<link\b[^>]*>/gi) || []).map(parseAttrs).find((a) => a.rel?.toLowerCase() === 'canonical');
+  const canonicalTags = (html.match(/<link\b[^>]*>/gi) || []).map(parseAttrs).filter((a) => a.rel?.toLowerCase() === 'canonical');
+  const canonicalTag = canonicalTags[0];
+  // codex-seo technical check: exactly one canonical. Two (e.g. index.html's
+  // static tag + Helmet's) and engines may ignore both.
+  if (new Set(canonicalTags.map((c) => normalizeUrl(c.href || ''))).size > 1) {
+    add('critical', 'canonical-multiple', 'all', `${canonicalTags.length} canonical tags with different targets — engines may ignore all of them: ${canonicalTags.map((c) => c.href).slice(0, 3).join(', ')}`);
+  }
   if (!canonicalTag?.href) add('critical', 'canonical-missing', 'all', 'Missing canonical link.');
   else if (normalizeUrl(canonicalTag.href) !== normalizeUrl(url)) {
     add('critical', 'canonical-mismatch', 'all', `Canonical is ${canonicalTag.href}, expected self-reference ${url} (trailing slash policy).`);
@@ -257,6 +268,55 @@ export function auditPageHtml(url: string, rawHtml: string, status = 200): PageA
     }
   }
 
+  // --- structured data must match what a reader can see (codex-seo
+  // schema-decisions: "compare every consequential value with visible facts").
+  // Matters doubly here: the no-fabrication policy (CLAUDE.md) covers
+  // markup too, and invented review/rating markup has shipped once already.
+  const h1Text = decodeEntities((html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+  const reviewNodes = nodes.filter((n) => typesOf(n).some((t) => t === 'Review' || t === 'AggregateRating') || n.review || n.aggregateRating);
+  if (kind !== 'home' && reviewNodes.length > 0) {
+    add('warning', 'jsonld-third-party-reviews', 'google', 'Review/AggregateRating markup on a guide page. These are third-party businesses and the reviews come from Google/Tripadvisor — Google\'s guidelines say "don\'t aggregate reviews or ratings from other websites", and any rating not shown on the page is invented. Remove it; keep the excerpts as visible text.');
+  }
+  const faqNode = nodes.find((n) => typesOf(n).includes('FAQPage'));
+  if (faqNode && Array.isArray(faqNode.mainEntity)) {
+    const textNorm = norm(text);
+    const hidden = (faqNode.mainEntity as Record<string, unknown>[])
+      .map((q) => String(q?.name || ''))
+      .filter((q) => q && !textNorm.includes(norm(q)));
+    if (hidden.length) add('warning', 'jsonld-faq-not-visible', 'all', `${hidden.length} FAQPage question(s) are not visible on the page (markup must describe visible content): ${hidden.slice(0, 2).join(' | ')}`);
+  }
+  if (kind === 'article' || kind === 'news') {
+    const art = nodes.find((n) => typesOf(n).some((t) => ARTICLE_TYPES.has(t)));
+    const headline = String(art?.headline || '').trim();
+    if (headline && h1Text && !norm(h1Text).includes(norm(headline)) && !norm(headline).includes(norm(h1Text))) {
+      add('info', 'jsonld-headline-mismatch', 'all', `Article JSON-LD headline ("${headline.slice(0, 60)}") differs from the visible H1 ("${h1Text.slice(0, 60)}").`);
+    }
+    const pub = Date.parse(String(art?.datePublished || ''));
+    const mod = Date.parse(String(art?.dateModified || ''));
+    const now = Date.now() + 36e5 * 24; // 1 day of clock/timezone slack
+    if ((pub && pub > now) || (mod && mod > now)) add('warning', 'jsonld-date-future', 'all', 'Article datePublished/dateModified is in the future.');
+    if (pub && mod && mod < pub) add('warning', 'jsonld-date-order', 'all', 'Article dateModified is earlier than datePublished.');
+    const fresh = mod || pub;
+    if (fresh && Date.now() - fresh > 365 * 864e5) add('info', 'stale-content', 'ai', `Last updated ${new Date(fresh).toISOString().slice(0, 10)} (over a year ago) — check the listed places and policies are still current; don't bump the date without a real update.`);
+  }
+  if (url.startsWith(`${SITE_URL}/restaurants/`) && nodes.some((n) => typesOf(n).includes('LodgingBusiness'))) {
+    add('warning', 'jsonld-wrong-entity-type', 'all', 'Restaurant guide marks its venues up as LodgingBusiness (hotels) — use Restaurant.');
+  }
+
+  // --- GEO: answer-first intro. The first substantial paragraph after the
+  // H1 is what answer engines quote; it should exist near the top and be
+  // short enough to lift whole. (Skips the byline: needs 15+ words.)
+  let answerFirstWords = 0;
+  if (kind === 'article' || kind === 'news') {
+    const afterH1 = html.split(/<\/h1>/i)[1] || '';
+    const paras = (afterH1.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || [])
+      .map((p) => decodeEntities(p.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim());
+    const first = paras.find((p) => p.split(/\s+/).length >= 15);
+    answerFirstWords = first ? first.split(/\s+/).length : 0;
+    if (!first) add('info', 'no-answer-first-intro', 'ai', 'No opening paragraph after the H1 — answer engines quote the first direct answer on the page.');
+    else if (answerFirstWords > 90) add('info', 'long-answer-first-intro', 'ai', `First paragraph after the H1 is ${answerFirstWords} words — under ~80 is easier for AI engines to quote whole.`);
+  }
+
   // --- GEO: answer-shaped, citable content ---
   if (kind === 'article' || kind === 'news') {
     if (!/<time\b/i.test(html)) add('warning', 'no-visible-date', 'ai', 'No visible <time> element — AI engines weight dated, recently-updated sources.');
@@ -275,7 +335,7 @@ export function auditPageHtml(url: string, rawHtml: string, status = 200): PageA
     url, status, issues, score, title, description,
     stats: {
       titleLength: title.length, descriptionLength: description.length, h1Count, wordCount,
-      jsonLdTypes, externalLinks, internalLinks, questionHeadings,
+      jsonLdTypes, externalLinks, internalLinks, questionHeadings, answerFirstWords,
     },
   };
 }
@@ -294,6 +354,9 @@ export const KEY_BOTS: { ua: string; engine: Engine; note: string }[] = [
   { ua: 'ClaudeBot', engine: 'ai', note: 'Anthropic crawl' },
   { ua: 'Claude-SearchBot', engine: 'ai', note: 'Claude search' },
   { ua: 'PerplexityBot', engine: 'ai', note: 'Perplexity index' },
+  { ua: 'Perplexity-User', engine: 'ai', note: 'Perplexity live fetch' },
+  { ua: 'Claude-User', engine: 'ai', note: 'Claude live fetch' },
+  { ua: 'DuckAssistBot', engine: 'ai', note: 'DuckDuckGo AI answers' },
   { ua: 'Applebot-Extended', engine: 'ai', note: 'Apple Intelligence' },
 ];
 
@@ -362,6 +425,15 @@ export function auditSitemap(entries: SitemapEntry[]): Issue[] {
     try { const p = new URL(e.loc).pathname; return p !== '/' && !p.endsWith('/'); } catch { return true; }
   });
   if (noSlash.length) issues.push({ severity: 'critical', code: 'sitemap-no-trailing-slash', engine: 'all', message: `${noSlash.length} sitemap URL(s) lack a trailing slash and would 301: ${noSlash.slice(0, 3).map((e) => e.loc).join(', ')}` });
+  // codex-seo validate_sitemap checks: host/protocol, lastmod validity, size.
+  const offHost = entries.filter((e) => { try { return new URL(e.loc).origin !== SITE_URL; } catch { return true; } });
+  if (offHost.length) issues.push({ severity: 'critical', code: 'sitemap-off-host', engine: 'all', message: `${offHost.length} sitemap URL(s) are not on ${SITE_URL} (wrong host/protocol — ignored or a redirect hop): ${offHost.slice(0, 3).map((e) => e.loc).join(', ')}` });
+  const badLastmod = entries.filter((e) => e.lastmod && !/^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(e.lastmod.trim()));
+  if (badLastmod.length) issues.push({ severity: 'warning', code: 'sitemap-lastmod-invalid', engine: 'all', message: `${badLastmod.length} sitemap <lastmod> value(s) are not W3C dates: ${badLastmod.slice(0, 3).map((e) => e.lastmod).join(', ')}` });
+  const tomorrow = Date.now() + 864e5;
+  const future = entries.filter((e) => e.lastmod && Date.parse(e.lastmod) > tomorrow);
+  if (future.length) issues.push({ severity: 'warning', code: 'sitemap-lastmod-future', engine: 'google', message: `${future.length} sitemap <lastmod> date(s) are in the future — engines learn to distrust lastmod.` });
+  if (entries.length > 50000) issues.push({ severity: 'critical', code: 'sitemap-too-large', engine: 'all', message: `${entries.length} URLs in one sitemap (limit 50,000) — split into a sitemap index.` });
   const noLastmod = entries.filter((e) => !e.lastmod).length;
   if (noLastmod) issues.push({ severity: 'warning', code: 'sitemap-no-lastmod', engine: 'bing', message: `${noLastmod} sitemap URL(s) have no <lastmod> — Bing relies on accurate lastmod to prioritize recrawls.` });
   const dupes = entries.length - new Set(entries.map((e) => e.loc)).size;
@@ -375,6 +447,9 @@ export function auditSitemap(entries: SitemapEntry[]): Issue[] {
 export function auditLlmsTxt(text: string | null, sitemapLocs: Set<string>): Issue[] {
   if (text === null) return [{ severity: 'warning', code: 'llms-txt-missing', engine: 'ai', message: '/llms.txt not found.' }];
   const issues: Issue[] = [];
+  // llmstxt.org format: an H1 with the site name, then a "> " summary line.
+  if (!/^#\s+\S/m.test(text)) issues.push({ severity: 'info', code: 'llms-txt-no-title', engine: 'ai', message: 'llms.txt has no "# Site name" H1 (llmstxt.org format).' });
+  if (!/^>\s+\S/m.test(text)) issues.push({ severity: 'info', code: 'llms-txt-no-summary', engine: 'ai', message: 'llms.txt has no "> summary" line (llmstxt.org format).' });
   const links = [...text.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].map((m) => m[1]);
   const noSlash = links.filter((l) => { try { const p = new URL(l).pathname; return p !== '/' && !p.endsWith('/'); } catch { return false; } });
   if (noSlash.length) issues.push({ severity: 'warning', code: 'llms-txt-no-trailing-slash', engine: 'ai', message: `${noSlash.length} llms.txt link(s) lack a trailing slash (301 hop for every AI fetch): ${noSlash.slice(0, 3).join(', ')}` });
