@@ -108,6 +108,15 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   fix is build-time: `scripts/llms-txt.mjs` lists every published guide in
   `/llms.txt`. IndexNow is inert until the `INDEXNOW_KEY` secret equals the
   key in `public/<key>.txt`. Interactive playbook: `.claude/agents/seo-geo-agent.md`.
+- **Weekly feedback loop** (`weekly-content-plan`, Site Agent job
+  `content_plan` on the Monday 06:00 UTC run after `gsc` + `ga4`): turns 28
+  days of GA4 + Search Console into one `content_plan_weekly` row: cities
+  `content-pipeline` tries first that week (then its rotation; spend
+  unchanged), up to 3 proven articles `social-poster` re-posts on the plan's
+  `boost_days` (default Wed + Sat, logged `social_boost`, off switch
+  `SOCIAL_BOOSTS_ENABLED=false`), and low-CTR title suggestions (never
+  auto-applied). CJ commissions are optional context once
+  `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` secrets exist.
 - **Social posts never redistribute Google Places Photos.** They're
   licensed for on-site display in the context of Places API results (with
   the contributor attribution shown on-page), not for export to
@@ -212,7 +221,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 **All GitHub Actions automation runs from one workflow: `site-agent.yml`
 (Site Agent, daily 14:47 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
 workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
-newsletter on Tuesdays -> daily SEO + GEO check -> GSC/GA4/Lighthouse, then the weekly SEO + GEO crawl, and LinkedIn-if-
+newsletter on Tuesdays -> daily SEO + GEO check -> GSC/GA4/Lighthouse, then the weekly SEO + GEO crawl and the weekly content plan, and LinkedIn-if-
 `LINKEDIN_ENABLED` on the Monday 06:00 run -> thin-article re-expand on the 1st) and ends
 with one summary table; a failed step fails the run. No other workflow has a
 `schedule` any more: don't add a new cron to an individual workflow, add a

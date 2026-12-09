@@ -1,0 +1,94 @@
+name: Weekly content plan
+
+# Weekly feedback loop (added 2026-12-09). Calls the weekly-content-plan
+# Supabase Edge Function, which reads 28 days of GA4 (page views,
+# hotel_booking_click = clicks on our CJ Booking.com links, affiliate_click)
+# and Search Console (pages + search queries), and writes this week's plan to
+# content_plan_weekly:
+#   - which cities content-pipeline tries first (before its normal rotation)
+#   - up to 3 proven articles social-poster re-promotes on Wed + Sat
+#   - title/description suggestions (never applied automatically)
+# It spends no API budget and posts nothing itself.
+#
+# No schedule of its own: the Site Agent (site-agent.yml) calls it on the
+# Monday 06:00 UTC reports run, after the Search Console and GA4 reports.
+# Run by hand from the Actions tab with dry_run=true to see a plan without
+# saving it.
+
+on:
+  workflow_call: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Show the plan without saving it"
+        type: boolean
+        default: true
+
+jobs:
+  run-weekly-content-plan:
+    name: Build this week's content plan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call weekly-content-plan Edge Function
+        id: call
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          # workflow_call runs (the Site Agent) have no inputs: save the plan.
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/weekly-content-plan" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "{\"dry_run\": $DRY_RUN}")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP status: $HTTP_CODE"
+          echo "$BODY" > plan.json
+          echo "$BODY"
+
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::weekly-content-plan returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+      - name: Write job summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          try:
+              plan = json.load(open("plan.json"))
+          except Exception:
+              plan = {}
+          out = ["## Weekly content plan", ""]
+          if "error" in plan:
+              out.append(f"**Failed:** {plan.get('message', plan['error'])}")
+          else:
+              out.append(plan.get("summary", ""))
+              for key, label in (("hotel_cities", "Hotel guides: cities to try first"), ("restaurant_cities", "Restaurant guides: cities to try first")):
+                  out += ["", f"### {label}"]
+                  for c in plan.get(key, []):
+                      out.append(f"- **{c['city']}, {c['country']}** ({c['score']}): " + "; ".join(c.get("reasons", [])))
+              out += ["", "### Re-promote on Facebook + Instagram (Wed, Sat)"]
+              for p in plan.get("promote", []):
+                  out.append(f"- {p['title']} (`{p['slug']}`): {p['reason']}")
+              out += ["", "### Suggestions (not applied automatically)"]
+              for s in plan.get("suggestions", []):
+                  out.append(f"- `{s['path']}`: {s['detail']}")
+              out += ["", "### Data sources"]
+              for k, v in plan.get("inputs", {}).get("sources", {}).items():
+                  out.append(f"- {k}: {v}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(out) + "\n")
+          PY
