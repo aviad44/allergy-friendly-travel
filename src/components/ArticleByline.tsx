@@ -18,7 +18,9 @@ function formatDate(iso: string): string {
 // name were previously only present in the page's hidden JSON-LD — real for
 // search engines, invisible to an actual reader. For content about
 // life-threatening food allergies, a reader (and a Google quality rater)
-// should be able to see the same trust signal the schema claims.
+// should be able to see the same trust signal the schema claims. The date
+// is a real <time datetime> element so crawlers/AI engines can read it as a
+// date, not just text (the seo-geo-agent's top daily finding until 2026-12-09).
 export function ArticleByline({ publishedAt, updatedAt }: ArticleBylineProps) {
   const dateIso = updatedAt || publishedAt;
 
@@ -28,7 +30,7 @@ export function ArticleByline({ publishedAt, updatedAt }: ArticleBylineProps) {
       <Link to="/about/" className="font-medium text-blue-700 hover:text-blue-800 underline">
         {SITE_AUTHOR.name}
       </Link>
-      {dateIso && <> &middot; Updated {formatDate(dateIso)}</>}
+      {dateIso && <> &middot; Updated <time dateTime={dateIso}>{formatDate(dateIso)}</time></>}
     </p>
   );
 }

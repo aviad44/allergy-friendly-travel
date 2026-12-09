@@ -6,7 +6,8 @@ import { MetaManager } from "@/components/MetaManager";
 import { TripadvisorEnrichedHotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
-import { destinationHotelsJsonLd } from "@/utils/jsonld";
+import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
+import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -158,14 +159,26 @@ const RestaurantDetail = () => {
     dateModified: article.updated_at || article.published_at || undefined,
     mainEntityOfPage: articleUrl,
     author: { "@type": "Organization", name: SITE_AUTHOR.name, url: SITE_AUTHOR.url },
-    publisher: { "@type": "Organization", name: "Allergy-Free Travel" },
+    publisher: {
+      "@type": "Organization",
+      name: "Allergy-Free Travel",
+      url: "https://www.allergy-free-travel.com/",
+      logo: { "@type": "ImageObject", url: "https://www.allergy-free-travel.com/og-image.png" },
+    },
+    inLanguage: "en",
+    // The place the guide is about, so search/AI engines can tie the page to
+    // the city entity (only when the listed venues give us a real city).
+    ...(destinationCity ? { about: { "@type": ["City", "TouristDestination"], name: destinationCity } } : {}),
   };
-  // Reuses the same real-evidence-only Review/AggregateRating builder as
-  // destination hotel pages — restaurants have the same shape (name,
-  // optional numeric rating, optional quote/reviews).
-  const restaurantsJsonLd = destinationHotelsJsonLd(
-    restaurants.map((r) => ({ name: r.name, quote: r.quote }))
+  // Real entities listed on the page (name + address only — no Review /
+  // AggregateRating markup; see placesItemListJsonLd for why).
+  const restaurantsList = placesItemListJsonLd(
+    restaurants.map((p) => ({ name: p.name, address: p.address || undefined })),
+    { type: "Restaurant", name: `Allergy-friendly restaurants in ${destinationCity || article.title}`, pageUrl: articleUrl },
   );
+  // Only when the article itself has a visible FAQ section.
+  const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
+  const extraJsonLd = [articleJsonLd, restaurantsList, faqJsonLd].filter(Boolean);
 
   return (
     <div className="min-h-screen bg-white">
@@ -177,7 +190,7 @@ const RestaurantDetail = () => {
           image: article.hero_image_url || undefined,
           type: "article",
           canonical: articleUrl,
-          jsonLdExtra: [articleJsonLd, ...restaurantsJsonLd],
+          jsonLdExtra: extraJsonLd,
         }}
       />
 
@@ -190,6 +203,13 @@ const RestaurantDetail = () => {
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-3 text-blue-800">{article.title}</h1>
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
+
+          <QuickAnswer
+            kind="restaurant"
+            city={destinationCity}
+            names={restaurants.map((p) => p.name)}
+            markdown={article.content_markdown}
+          />
 
           {article.hero_image_url && (
             <figure className="mb-8">

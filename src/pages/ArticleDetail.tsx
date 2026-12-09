@@ -7,7 +7,8 @@ import { TopHotelsSection } from "@/components/reviews/TopHotelsSection";
 import { Hotel } from "@/types/definitions";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
-import { destinationHotelsJsonLd } from "@/utils/jsonld";
+import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
+import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
@@ -173,13 +174,26 @@ const ArticleDetail = () => {
     dateModified: article.updated_at || article.published_at || undefined,
     mainEntityOfPage: articleUrl,
     author: { "@type": "Organization", name: SITE_AUTHOR.name, url: SITE_AUTHOR.url },
-    publisher: { "@type": "Organization", name: "Allergy-Free Travel" },
+    publisher: {
+      "@type": "Organization",
+      name: "Allergy-Free Travel",
+      url: "https://www.allergy-free-travel.com/",
+      logo: { "@type": "ImageObject", url: "https://www.allergy-free-travel.com/og-image.png" },
+    },
+    inLanguage: "en",
+    // The place the guide is about, so search/AI engines can tie the page to
+    // the city entity (only when the listed venues give us a real city).
+    ...(destinationCity ? { about: { "@type": ["City", "TouristDestination"], name: destinationCity } } : {}),
   };
-  // Same real-evidence-only Review/AggregateRating builder used on restaurant
-  // guide pages, so hotel guides carry the same structured-data richness.
-  const hotelsJsonLd = destinationHotelsJsonLd(
-    hotels.map((h) => ({ name: h.name, quote: h.quote }))
+  // Real entities listed on the page (name + address only — no Review /
+  // AggregateRating markup; see placesItemListJsonLd for why).
+  const hotelsList = placesItemListJsonLd(
+    hotels.map((p) => ({ name: p.name, address: p.address || undefined })),
+    { type: "LodgingBusiness", name: `Allergy-friendly hotels in ${destinationCity || article.title}`, pageUrl: articleUrl },
   );
+  // Only when the article itself has a visible FAQ section.
+  const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
+  const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
 
   return (
     <div className="min-h-screen bg-white">
@@ -190,7 +204,7 @@ const ArticleDetail = () => {
           image: article.hero_image_url || undefined,
           type: "article",
           canonical: articleUrl,
-          jsonLdExtra: [articleJsonLd, ...hotelsJsonLd],
+          jsonLdExtra: extraJsonLd,
         }}
       />
 
@@ -203,6 +217,13 @@ const ArticleDetail = () => {
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-3 text-blue-800">{article.title}</h1>
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
+
+          <QuickAnswer
+            kind="hotel"
+            city={destinationCity}
+            names={hotels.map((p) => p.name)}
+            markdown={article.content_markdown}
+          />
 
           {article.hero_image_url && (
             <figure className="mb-8">

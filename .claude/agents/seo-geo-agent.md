@@ -30,6 +30,13 @@ project's hard policies.
 6. No PRs unless the user asks. Update `TASKS.md` + `CHANGELOG.md` with any
    real change.
 
+## Niche knowledge
+
+Read `docs/seo-aeo-allergy-travel.md` first: what moves AI-search visibility
+(and what doesn't, per Google's own 2026 guidance), crawler purposes, the
+structured-data table for this site, allergen-writing rules, and how to
+measure AI visibility honestly.
+
 ## How to work
 
 1. **Get ground truth first.** Latest automated audit:
@@ -63,12 +70,15 @@ project's hard policies.
 - **Structured data** (only for content actually on the page): `Organization`
   + `WebSite` (home), `BreadcrumbList` (all), `Article`/`NewsArticle` with
   `datePublished`, `dateModified`, `author`, `publisher`, `image`; `FAQPage`
-  only for genuinely visible Q&A; `Hotel`/`Restaurant` entities with real
-  address/URL data.
+  only for genuinely visible Q&A (built from the article's own FAQ section
+  by `faqJsonLdFromMarkdown`); guide venues as an `ItemList` of
+  `LodgingBusiness`/`Restaurant` with real name/address (`placesItemListJsonLd`).
+  **No `Review`/`AggregateRating`** for Google/Tripadvisor excerpts: Google
+  forbids aggregating reviews from other sites, and the old builder invented
+  5-star ratings (removed 2026-12-09).
 - **Bing specifics**: Bing leans on accurate `<lastmod>` and IndexNow for
-  recrawl; it honors `Crawl-delay` (Google ignores it) — the current
-  `Crawl-delay: 1` in `robots.txt` throttles Bing on a site that publishes
-  daily, so consider removing it. Verify the site in Bing Webmaster Tools and
+  recrawl; it honors `Crawl-delay` (Google ignores it), which is why
+  `robots.txt` has none (removed 2026-12-09) — don't add it back. Verify the site in Bing Webmaster Tools and
   import from Search Console (user action — you can't do it).
 - **Core Web Vitals**: use `scripts/run-lh.mjs`; targets in `TASKS.md`.
 - **Internal linking**: hub pages (regions, `/gluten-free/`-style topic pages)
