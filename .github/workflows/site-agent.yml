@@ -17,8 +17,9 @@ name: Site Agent (daily)
 #     gsc_report at 07:47 UTC.
 #
 # Order of a run:
-#   1. publish     content-pipeline: discover real evidence, publish one article,
-#                  trigger a Netlify rebuild
+#   1. publish     content-pipeline: discover real evidence, write an article,
+#                  score it (quality gate: publish if it passes, else one
+#                  automatic revision, else don't publish), trigger a Netlify rebuild
 #   2. promote     social-poster (Facebook + Instagram), after publishing
 #                  pinterest-poster, only if repo variable PINTEREST_ENABLED=true
 #   3. newsletter  Tuesdays only, after publishing (still fails closed in Supabase
@@ -119,6 +120,10 @@ jobs:
           echo "publish=$PUBLISH promote=$PROMOTE weekly=$WEEKLY newsletter=$NEWSLETTER monthly=$MONTHLY"
 
   # 1. publish
+  # Every new article passes the pre-publish quality gate first (allergen
+  # facts vs. the real reviews, links/affiliate, AI-search structure). A
+  # failing article gets one automatic revision; if it still fails it is not
+  # published. Nobody is asked to approve anything.
   publish:
     name: Publish article
     needs: plan
@@ -266,6 +271,11 @@ jobs:
               if result in ("failure", "cancelled"):
                   failed.append(label)
               lines.append(f"| {label} | {text} |")
+          rejected = (needs.get("publish", {}).get("outputs") or {}).get("rejected_count") or "0"
+          if rejected not in ("", "0"):
+              lines.append(f"| Quality check | 🛑 {rejected} article(s) failed even after an automatic fix and were not published (reasons in the publish job's summary) |")
+          elif needs.get("publish", {}).get("result") == "success":
+              lines.append("| Quality check | ✅ every new article passed |")
           lines += ["", "Details for each step are in its own job summary on this run."]
           if failed:
               lines += ["", "**Needs attention:** " + ", ".join(failed)]

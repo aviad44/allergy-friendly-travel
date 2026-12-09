@@ -1,0 +1,83 @@
+name: Article review (manual override for the quality gate)
+
+# The pre-publish quality gate in content-pipeline (see
+# supabase/functions/content-pipeline/quality.ts) publishes articles that
+# pass, gives failing ones one automatic revision, and saves any that still
+# fail as 'rejected'. Nobody is asked to approve anything. This workflow is
+# only a manual override: run it with a rejected article's slug to publish it
+# anyway (or to reject a pending_review one). Approve → status 'published' +
+# Netlify rebuild; social-poster picks it up on its next daily run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "Slug of the article (from the publish job summary)"
+        type: string
+        required: true
+      decision:
+        description: "approve = publish it, reject = keep it off the site"
+        type: choice
+        options: [approve, reject]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: article-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: Apply decision
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate input
+        id: input
+        env:
+          SLUG: ${{ inputs.slug }}
+          DECISION: ${{ inputs.decision }}
+        run: |
+          if ! printf '%s' "$SLUG" | grep -qE '^[a-z0-9-]+$'; then
+            echo "::error::Invalid slug"; exit 1
+          fi
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+          echo "decision=$DECISION" >> "$GITHUB_OUTPUT"
+
+      - name: Call content-pipeline review action
+        id: call
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          SLUG: ${{ steps.input.outputs.slug }}
+          DECISION: ${{ steps.input.outputs.decision }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          REQUEST_BODY=$(jq -n --arg slug "$SLUG" --arg decision "$DECISION" '{action: "review", slug: $slug, decision: $decision}')
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "$REQUEST_BODY")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP $HTTP_CODE: $BODY"
+          printf '%s' "$BODY" > "$RUNNER_TEMP/review.json"
+          echo "http=$HTTP_CODE" >> "$GITHUB_OUTPUT"
+          [ "$HTTP_CODE" -lt 400 ]
+
+      - name: Trigger Netlify rebuild
+        if: steps.input.outputs.decision == 'approve' && success()
+        env:
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          if [ -z "$NETLIFY_BUILD_HOOK_URL" ]; then
+            echo "::warning::NETLIFY_BUILD_HOOK_URL not set — article is live client-side, prerender refreshes on the next build"
+            exit 0
+          fi
+          curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"

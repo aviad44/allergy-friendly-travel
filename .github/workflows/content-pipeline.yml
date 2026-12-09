@@ -16,7 +16,11 @@ name: Content Pipeline (Real Hotel Discovery + Article Generation)
 on:
   # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
   # weekly in a fixed order. Manual runs from the Actions tab still work.
-  workflow_call: {}
+  workflow_call:
+    outputs:
+      rejected_count:
+        description: "How many new articles failed the quality gate (after one automatic revision) and were not published"
+        value: ${{ jobs.run-pipeline.outputs.rejected_count }}
   workflow_dispatch:
     inputs:
       content_type:
@@ -37,6 +41,8 @@ jobs:
   run-pipeline:
     name: Run content pipeline
     runs-on: ubuntu-latest
+    outputs:
+      rejected_count: ${{ steps.quality.outputs.rejected_count }}
 
     steps:
       - name: Checkout repository
@@ -76,11 +82,35 @@ jobs:
           echo "HTTP status: $HTTP_CODE"
           echo "Response: $BODY"
           echo "body=$BODY" >> "$GITHUB_OUTPUT"
+          printf '%s' "$BODY" > "$RUNNER_TEMP/pipeline-response.json"
 
           if [ "$HTTP_CODE" -ge 400 ]; then
             echo "::error::content-pipeline returned HTTP $HTTP_CODE"
             exit 1
           fi
+
+      # Quality gate (content-pipeline/quality.ts): an article that failed
+      # even after its one automatic revision was saved as 'rejected' (never
+      # public, never posted). Nobody is asked to approve anything: this only
+      # counts them for the Site Agent summary and lists why in this job's
+      # summary. A rejected article can still be published by hand from
+      # Actions -> "Article review".
+      - name: Quality check result
+        id: quality
+        if: always()
+        run: |
+          FILE="$RUNNER_TEMP/pipeline-response.json"
+          if [ ! -s "$FILE" ] || ! jq -e . "$FILE" >/dev/null 2>&1; then
+            echo "rejected_count=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          COUNT=$(jq '(.rejectedByQualityCheck // []) | length' "$FILE")
+          echo "rejected_count=$COUNT" >> "$GITHUB_OUTPUT"
+          [ "$COUNT" = "0" ] && exit 0
+          {
+            echo "## Not published: failed the quality check"
+            jq -r '.rejectedByQualityCheck[] | "### \(.title) (\(.city), score \(.score)/\(.threshold))\n" + ((.blockers + .findings) | map("- " + .) | join("\n")) + "\n"' "$FILE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.rejectedByQualityCheck[] | "::notice::Not published (quality check): \(.slug), score \(.score)"' "$FILE"
 
       - name: Write job summary
         if: always()
