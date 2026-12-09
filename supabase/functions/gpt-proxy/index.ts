@@ -81,13 +81,15 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: "gpt-4o", // Using the powerful model for best results
+        // Cost cut 2026-12-09: gpt-4o-mini is ~16x cheaper than gpt-4o. This
+        // endpoint is public (verify_jwt=false) and not called by the site.
+        model: "gpt-4o-mini",
         messages: [
           { role: 'system', content: systemMessage },
           { role: 'user', content: prompt }
         ],
         temperature: 0.2, // Lower temperature for more consistent results
-        max_tokens: 2500 // Increased token count for more detailed responses
+        max_tokens: 1500
       }),
     });
 

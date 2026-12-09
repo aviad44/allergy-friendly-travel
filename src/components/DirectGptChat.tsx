@@ -99,9 +99,9 @@ export const DirectGptChat = () => {
       console.log("Request parameters:", {
         userInput,
         systemPrompt: systemPrompt.substring(0, 50) + "...",
-        model: "gpt-4o",
+        model: "gpt-4o-mini",
         temperature: 0.7,
-        max_tokens: 2000
+        max_tokens: 1000
       });
       
       const startTime = Date.now();
@@ -110,9 +110,9 @@ export const DirectGptChat = () => {
         body: {
           userInput: userInput,
           systemPrompt: systemPrompt,
-          model: "gpt-4o",
+          model: "gpt-4o-mini",
           temperature: 0.7,
-          max_tokens: 2000
+          max_tokens: 1000
         }
       });
 
