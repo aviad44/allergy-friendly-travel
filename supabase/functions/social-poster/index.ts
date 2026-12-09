@@ -171,6 +171,29 @@ async function fetchDestinationPhoto(city: string, unsplashKey?: string, pixabay
   return null;
 }
 
+// UTM tagging (2026-12-09): every site link in a Facebook/Instagram post
+// carries utm_* params so GA4 can tell which post drove a visit and which
+// visits went on to click a Booking (CJ) link (hotel_booking_click).
+//   utm_source   facebook | instagram
+//   utm_medium   social
+//   utm_campaign social_post (first post of an article) | social_boost
+//                (weekly-plan re-promotion on Wed/Sat)
+//   utm_content  the post's UTC date, YYYY-MM-DD
+// Article = GA4 landingPage, so source + campaign + content + landing page
+// identify one post. ga4-report and weekly-content-plan read these back.
+// The URL keeps its trailing slash (the host 301s slashless paths, see
+// CLAUDE.md) so the tagged landing page is the canonical one.
+const SOCIAL_UTM_MEDIUM = 'social';
+function trackedArticleUrl(articleUrl: string, platform: 'facebook' | 'instagram', campaign: 'social_post' | 'social_boost', date = new Date()): string {
+  const params = new URLSearchParams({
+    utm_source: platform,
+    utm_medium: SOCIAL_UTM_MEDIUM,
+    utm_campaign: campaign,
+    utm_content: date.toISOString().slice(0, 10),
+  });
+  return `${articleUrl}${articleUrl.includes('?') ? '&' : '?'}${params.toString()}`;
+}
+
 function buildCaption(title: string, metaDescription: string, articleUrl: string): string {
   return `${title}\n\n${metaDescription}\n\nFull guide (link in profile / below): ${articleUrl}\n\n#AllergyFriendlyTravel #FoodAllergy #GlutenFreeTravel #CeliacTravel #TravelSafe`;
 }
@@ -495,7 +518,10 @@ serve(async (req) => {
     // /destinations/, restaurant guides under /restaurants/ (the old shared
     // /articles/ path was removed when those categories were split/merged).
     const basePath = article.content_type === 'restaurant' ? 'restaurants' : 'destinations';
-    const articleUrl = `${SITE_URL}/${basePath}/${article.slug}`;
+    const articleUrl = `${SITE_URL}/${basePath}/${article.slug}/`;
+    const utmCampaign = isBoost ? 'social_boost' : 'social_post';
+    const fbUrl = trackedArticleUrl(articleUrl, 'facebook', utmCampaign);
+    const igUrl = trackedArticleUrl(articleUrl, 'instagram', utmCampaign);
 
     // Resolve the article's destination once — used both for the Unsplash
     // fallback search below and for the Facebook/Instagram location tag.
@@ -558,7 +584,8 @@ serve(async (req) => {
       continue;
     }
 
-    const caption = buildCaption(article.title, article.meta_description || '', articleUrl);
+    const fbCaption = buildCaption(article.title, article.meta_description || '', fbUrl);
+    const igCaption = buildCaption(article.title, article.meta_description || '', igUrl);
 
     // Best-effort location tag — same Facebook Place ID system backs both
     // platforms' tagging, so one lookup covers both posts below. Tried live
@@ -583,7 +610,7 @@ serve(async (req) => {
     if (article.posted_to_facebook_at && !isBoost) {
       results.facebook = 'already posted';
     } else if (fbPageId && fbPageToken) {
-      const fbResult = await postToFacebook(fbPageId, fbPageToken, imageUrl, caption, place?.id);
+      const fbResult = await postToFacebook(fbPageId, fbPageToken, imageUrl, fbCaption, place?.id);
       if (fbResult.ok) {
         if (!isBoost) await supabase.from('seo_articles').update({ posted_to_facebook_at: new Date().toISOString() }).eq('id', article.id);
         results.facebook = place ? `posted (tagged: ${place.name})` : 'posted (no location match)';
@@ -597,7 +624,7 @@ serve(async (req) => {
     if (article.posted_to_instagram_at && !isBoost) {
       results.instagram = 'already posted';
     } else if (igUserId && fbPageToken) {
-      const igResult = await postToInstagram(igUserId, fbPageToken, imageUrl, caption, place?.id);
+      const igResult = await postToInstagram(igUserId, fbPageToken, imageUrl, igCaption, place?.id);
       if (igResult.ok) {
         if (!isBoost) await supabase.from('seo_articles').update({ posted_to_instagram_at: new Date().toISOString() }).eq('id', article.id);
         results.instagram = place ? `posted (tagged: ${place.name})` : 'posted (no location match)';
@@ -623,6 +650,7 @@ serve(async (req) => {
       boostPlan.boosts = [...boostPlan.boosts, {
         slug: article.slug, at: new Date().toISOString(),
         facebook: results.facebook || null, instagram: results.instagram || null,
+        utm_campaign: utmCampaign, utm_content: new Date().toISOString().slice(0, 10),
       }];
       await supabase.from('content_plan_weekly').update({ boosts: boostPlan.boosts }).eq('id', boostPlan.id);
     }
@@ -636,6 +664,7 @@ serve(async (req) => {
       article: { slug: article.slug, title: article.title },
       boost: isBoost || undefined,
       imageCredit,
+      links: { facebook: fbUrl, instagram: igUrl },
       results,
       errors,
       stuckForDays: errors.length > 0 ? stuckForDays : undefined,
