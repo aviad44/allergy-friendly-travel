@@ -1,0 +1,66 @@
+name: Netlify bandwidth watch
+
+# Added 2026-12-09 after a report of a site owner paying inflated Netlify
+# bills for months because a scraper bot kept copying their site. Calls the
+# netlify-usage Supabase Edge Function, which reads this team's Netlify
+# bandwidth (read-only API), stores one snapshot in netlify_usage_snapshots
+# and flags an abnormal day (3x the normal day and 1 GB+) or a month heading
+# over the allowance. The daily report quotes the newest row's report_line.
+#
+# Never fails the Site Agent run for a monitoring problem: a missing
+# NETLIFY_AUTH_TOKEN or a Netlify API error is recorded in the table and
+# shown in the report instead.
+#
+# No schedule of its own: the Site Agent (site-agent.yml) calls it daily.
+
+on:
+  workflow_call: {}
+  workflow_dispatch: {}
+
+jobs:
+  run-netlify-usage:
+    name: Check Netlify bandwidth
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call netlify-usage Edge Function
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/netlify-usage" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d '{}')
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP status: $HTTP_CODE"
+          echo "$BODY" > usage.json
+          echo "$BODY"
+
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::netlify-usage returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+      - name: Write job summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          try:
+              row = json.load(open("usage.json"))
+          except Exception:
+              row = {}
+          line = row.get("report_line") or row.get("error") or "no response"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## Netlify bandwidth\n\n" + line + "\n")
+          PY
