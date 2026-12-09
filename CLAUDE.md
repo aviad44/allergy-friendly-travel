@@ -67,6 +67,16 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   Pinterest real pin creation needs Standard API access (Trial tier blocks
   production pins) — pending the user submitting Pinterest's app-review
   form with a demo video.
+- **Pre-publish quality gate** (`content-pipeline/quality.ts`, 2026-12-09):
+  every new article is scored (allergen claims vs. the real review excerpts
+  via an LLM fact-check, links/affiliate, AI-search structure). Under
+  `QUALITY_SCORE_THRESHOLD` (default 80) or any blocker → saved as
+  `seo_articles.status = 'pending_review'` (hidden, never posted) and a GitHub
+  issue labelled `article-review` goes to the owner, who comments `/approve`
+  or `/reject` (`article-review.yml`). Fails closed: if the fact-check can't
+  run, the article is held. History: `article_quality_checks`. Don't add a
+  code path that publishes a new AI-written article without going through
+  `runQualityGate()`.
 - **Newsletter** (`newsletter` + `newsletter-send`): visitors sign up via the
   footer/article forms (`NEWSLETTER_ENABLED` in `src/constants/newsletter.ts`)
   with double opt-in; `newsletter-send` emails confirmed subscribers every

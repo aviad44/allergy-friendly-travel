@@ -1,0 +1,469 @@
+// Pre-publish quality gate for content-pipeline articles (owner-approved
+// 2026-12-09). Every brand-new AI-written article is scored 0-100 before it
+// goes live. Below the threshold, or with any blocker, it is saved as
+// `pending_review` (hidden by the public RLS policy, skipped by every poster)
+// and the owner is asked to approve it. A mistake about allergens on this
+// site is a safety problem, not a style problem, so the gate fails CLOSED:
+// if the allergen-claim judge can't run, the article is held.
+//
+// Three parts, weights in QUALITY_WEIGHTS:
+//   allergen (50)  every allergy/safety claim must be supported by the real
+//                  review excerpt it came from (LLM judge, temperature 0)
+//                  plus a deterministic scan for absolute safety promises
+//   links    (20)  every hotel has a real Booking.com URL (that's what the
+//                  site wraps in the CJ affiliate link), the CJ wrapper
+//                  still redirects, and no link inside the article is broken
+//   structure(30)  AEO/GEO shape: a short direct answer up top, one H2 per
+//                  hotel/restaurant, enough depth, title/meta lengths
+//
+// No imports, so it runs under Deno (the Edge Function) and under
+// `node --experimental-strip-types` (scripts/test-article-quality.mjs).
+
+export const QUALITY_WEIGHTS = { allergen: 50, links: 20, structure: 30 } as const;
+export const DEFAULT_QUALITY_THRESHOLD = 80;
+
+// Copy of BOOKING_DEEPLINK_TEMPLATE in src/utils/bookingAffiliate.ts (the
+// frontend owns the real one; Edge Functions can't import from src/). If you
+// change the CJ link there, change it here too, or the CJ check below tests
+// a stale link.
+export const CJ_BOOKING_TEMPLATE = 'https://www.jdoqocy.com/click-101893797-11891539?sid={sid}&url={url}';
+
+export type Entity = {
+  name: string;
+  booking_url?: string | null;
+  website_url?: string | null;
+  evidence: string; // the real review excerpt(s) the article was written from
+};
+
+export type ArticleInput = {
+  title: string;
+  meta_description?: string | null;
+  content_markdown: string;
+};
+
+export type Finding = { code: string; message: string; points?: number };
+
+export type JudgedClaim = {
+  claim: string;
+  entity?: string;
+  supported: boolean;
+  severity: 'high' | 'low';
+  reason?: string;
+};
+
+export type JudgeResult =
+  | { ok: true; claims: JudgedClaim[]; has_confirm_reminder: boolean; model: string }
+  | { ok: false; error: string };
+
+export type LinkStatus = { url: string; status: number | null; ok: boolean | null; detail?: string };
+
+export type QualityReport = {
+  score: number;
+  threshold: number;
+  passed: boolean;
+  blockers: Finding[];
+  parts: {
+    allergen: { score: number; max: number; findings: Finding[] };
+    links: { score: number; max: number; findings: Finding[] };
+    structure: { score: number; max: number; findings: Finding[] };
+  };
+  judge?: JudgeResult;
+  links_checked?: LinkStatus[];
+  checked_at: string;
+};
+
+// ---------- helpers ----------
+
+export function extractLinks(markdown: string): string[] {
+  const out = new Set<string>();
+  for (const m of markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) out.add(m[1]);
+  for (const m of markdown.matchAll(/<(https?:\/\/[^>\s]+)>/g)) out.add(m[1]);
+  return [...out];
+}
+
+export function isBookingUrl(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url.trim()).hostname.toLowerCase();
+    return host === 'booking.com' || host.endsWith('.booking.com');
+  } catch {
+    return false;
+  }
+}
+
+function isHttpUrl(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+// Absolute promises nobody can make about a kitchen they haven't audited.
+// Deliberately narrow: "a safe dining experience" (common, hedged by the
+// review itself) is left to the judge; these are the phrasings that turn a
+// guest's anecdote into a guarantee.
+const ABSOLUTE_SAFETY_PATTERNS: RegExp[] = [
+  // "100% gluten-free" is NOT here: dedicated gluten-free kitchens exist and
+  // reviews say so (Tokyo, Glasgow, Las Vegas guides, 2026-12). Whether the
+  // review backs it up is the judge's job.
+  /\b100\s?%\s*safe\b/i,
+  /\b(completely|totally|entirely|perfectly|guaranteed)\s+(safe|allergen[- ]free|risk[- ]free)/i,
+  /\bguarantee[sd]?\b[^.]{0,40}\b(safe|safety|no (cross[- ]?)?contamination)/i,
+  /\b(zero|no)\s+risk\b/i,
+  /\brisk[- ]free\b/i,
+  /\ballergy[- ]proof\b/i,
+  /\bsafe for (all|any|every)\b[^.]{0,30}\ballerg/i,
+  /\bno need to (tell|inform|mention|carry|bring)\b/i,
+  /\b(don't|do not|never) need (to carry |)(an? )?(epi-?pen|epinephrine|auto-?injector)/i,
+];
+
+export function findAbsoluteSafetyClaims(markdown: string): string[] {
+  const hits: string[] = [];
+  for (const sentence of markdown.split(/(?<=[.!?])\s+|\n+/)) {
+    if (ABSOLUTE_SAFETY_PATTERNS.some((re) => re.test(sentence))) hits.push(sentence.trim().slice(0, 200));
+  }
+  return hits;
+}
+
+// Deterministic backup for the judge's has_confirm_reminder: does the article
+// tell readers to confirm their allergy with the hotel/restaurant themselves?
+export function hasConfirmReminder(markdown: string): boolean {
+  return /\b(confirm|verify|double[- ]check|check|inform|tell|notify|communicate|contact|call|email|discuss|let)\b[^.]{0,80}\b(staff|hotel|restaurant|kitchen|chef|property|server|waiter|venue|directly|in advance|ahead|before)/i
+    .test(markdown);
+}
+
+// ---------- structure (AEO / GEO) ----------
+
+export function scoreStructure(article: ArticleInput, entities: Entity[], city: string) {
+  const max = QUALITY_WEIGHTS.structure;
+  const md = article.content_markdown || '';
+  const findings: Finding[] = [];
+  let lost = 0;
+  const lose = (points: number, code: string, message: string) => { lost += points; findings.push({ code, message, points: -points }); };
+
+  const words = md.split(/\s+/).filter(Boolean).length;
+  if (words < 400) lose(6, 'too-short', `Only ${words} words (want 500+)`);
+  else if (words < 500) lose(3, 'short', `${words} words (want 500+)`);
+
+  const headings = [...md.matchAll(/^#{2,3}\s+(.+)$/gm)].map((m) => m[1]);
+  const h2Count = (md.match(/^##\s+/gm) || []).length;
+  if (h2Count < 3) lose(6, 'few-sections', `${h2Count} H2 sections (want 3+ so AI engines can lift one section per place)`);
+
+  if (entities.length > 0) {
+    const missing = entities.filter((e) => {
+      const n = norm(e.name);
+      return !headings.some((h) => { const hn = norm(h); return hn.includes(n) || (n.length > 0 && n.includes(hn) && hn.length >= 4); });
+    });
+    if (missing.length > 0) {
+      const pts = Math.round((6 * missing.length) / entities.length);
+      if (pts > 0) lose(pts, 'entity-without-section', `No heading for: ${missing.map((e) => e.name).join(', ')}`);
+    }
+  }
+
+  // The first real paragraph is what AI answers quote: it should answer
+  // "where can I stay/eat in <city> with a food allergy" directly and briefly.
+  const lines = md.split('\n');
+  const firstPara: string[] = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) { if (firstPara.length) break; continue; }
+    if (/^#/.test(t)) { if (firstPara.length) break; continue; }
+    firstPara.push(t);
+  }
+  const intro = firstPara.join(' ');
+  const introWords = intro.split(/\s+/).filter(Boolean).length;
+  if (!intro) lose(6, 'no-intro', 'No opening paragraph before the first section');
+  else {
+    if (introWords > 90) lose(3, 'long-intro', `Opening paragraph is ${introWords} words (want under 90 for a quotable answer)`);
+    if (city && !norm(intro).includes(norm(city))) lose(3, 'intro-missing-city', `Opening paragraph doesn't name ${city}`);
+  }
+
+  const title = article.title || '';
+  if (title.length < 30 || title.length > 70) lose(2, 'title-length', `Title is ${title.length} chars (want 30-70)`);
+  if (city && !norm(title).includes(norm(city))) lose(1, 'title-missing-city', `Title doesn't name ${city}`);
+
+  const meta = article.meta_description || '';
+  if (meta.length < 110 || meta.length > 165) lose(3, 'meta-length', `Meta description is ${meta.length} chars (want 110-165)`);
+
+  return { score: Math.max(0, max - lost), max, findings };
+}
+
+// ---------- links / affiliate ----------
+
+export function scoreLinks(
+  contentType: 'hotel' | 'restaurant',
+  entities: Entity[],
+  linkStatuses: LinkStatus[],
+  cjStatus: LinkStatus | null,
+) {
+  const max = QUALITY_WEIGHTS.links;
+  const findings: Finding[] = [];
+  const blockers: Finding[] = [];
+  let score = 0;
+
+  // 10: every entity has the exit link the site will render. Hotels: a real
+  // booking.com URL (wrapped in the CJ affiliate link at render time).
+  // Restaurants: their booking or website URL (no affiliate program there).
+  const good = entities.filter((e) =>
+    contentType === 'hotel' ? isBookingUrl(e.booking_url) : (isHttpUrl(e.booking_url) || isHttpUrl(e.website_url)));
+  const entityPts = entities.length ? Math.round((10 * good.length) / entities.length) : 0;
+  score += entityPts;
+  if (good.length < entities.length) {
+    const bad = entities.filter((e) => !good.includes(e)).map((e) => e.name);
+    findings.push({ code: 'entity-link-missing', message: `${contentType === 'hotel' ? 'No valid Booking.com URL' : 'No booking/website URL'} for: ${bad.join(', ')}`, points: entityPts - 10 });
+  }
+
+  // 5: the CJ affiliate wrapper still redirects to Booking.com. Only for
+  // hotel articles (restaurant exits aren't affiliate links). A site-wide CJ
+  // problem isn't this article's fault, so it costs points but never blocks.
+  if (contentType === 'hotel') {
+    if (cjStatus?.ok) score += 5;
+    else if (cjStatus && cjStatus.ok === null) { score += 3; findings.push({ code: 'cj-unverified', message: `Couldn't verify the CJ affiliate redirect: ${cjStatus.detail || 'no response'}`, points: -2 }); }
+    else findings.push({ code: 'cj-broken', message: `CJ affiliate link didn't redirect to Booking.com (HTTP ${cjStatus?.status ?? '?'}${cjStatus?.detail ? `, ${cjStatus.detail}` : ''})`, points: -5 });
+  } else {
+    score += 5;
+  }
+
+  // 5: links inside the article text. The generator is told not to write
+  // any; the ones it does write are usually invented (2026-12-08's Austin
+  // guide shipped six made-up goo.gl/maps links, all 404). A definitely
+  // broken link is a blocker: it's fabricated content.
+  const broken = linkStatuses.filter((l) => l.ok === false);
+  const unknown = linkStatuses.filter((l) => l.ok === null);
+  let inline = 5;
+  for (const l of broken) blockers.push({ code: 'broken-link', message: `Broken link in article (HTTP ${l.status ?? 'none'}${l.detail ? `, ${l.detail}` : ''}): ${l.url}` });
+  if (broken.length) inline = 0;
+  if (unknown.length) {
+    inline = Math.max(0, inline - 2 * unknown.length);
+    findings.push({ code: 'link-unverified', message: `Couldn't verify ${unknown.length} link(s): ${unknown.map((l) => l.url).join(', ')}`, points: -Math.min(5, 2 * unknown.length) });
+  }
+  score += inline;
+
+  return { score: Math.min(max, score), max, findings, blockers };
+}
+
+// Treat bot walls (401/403/405/429) as "exists": the URL resolved to a real
+// server that just doesn't serve robots. 404/410/5xx/DNS failure = broken.
+export function classifyStatus(status: number | null): boolean | null {
+  if (status === null) return null;
+  if (status >= 200 && status < 400) return true;
+  if ([401, 403, 405, 406, 429, 999].includes(status)) return true;
+  if (status === 404 || status === 410 || status >= 500) return false;
+  return null;
+}
+
+type FetchLike = (url: string, init?: any) => Promise<{ status: number; headers: { get(name: string): string | null } }>;
+
+export async function checkLink(url: string, fetchImpl: FetchLike, timeoutMs = 6000): Promise<LinkStatus> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AFT-LinkCheck/1.0)' } });
+    return { url, status: res.status, ok: classifyStatus(res.status) };
+  } catch (err) {
+    const msg = String((err as any)?.message || err);
+    // DNS failure / refused connection = the host doesn't exist: broken.
+    // A timeout is inconclusive.
+    const dead = /dns|name not known|nodename|ENOTFOUND|getaddrinfo|connection refused|ECONNREFUSED/i.test(msg);
+    return { url, status: null, ok: dead ? false : null, detail: ctrl.signal.aborted ? 'timeout' : msg.slice(0, 120) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// One sample CJ deep link per run: CJ must answer with a redirect whose
+// Location leads to booking.com.
+export async function checkCjRedirect(bookingUrl: string, fetchImpl: FetchLike, timeoutMs = 6000): Promise<LinkStatus> {
+  const url = CJ_BOOKING_TEMPLATE.replace('{url}', encodeURIComponent(bookingUrl)).replace('{sid}', 'aft-quality-check');
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { method: 'GET', redirect: 'manual', signal: ctrl.signal });
+    const loc = res.headers.get('location') || '';
+    if (res.status >= 300 && res.status < 400) {
+      // CJ may bounce through its own hosts first; any redirect that still
+      // carries the booking.com destination counts.
+      const ok = /booking\.com/i.test(decodeURIComponent(loc)) || /jdoqocy|anrdoezrs|tkqlhce|dpbolvw|kqzyfj|emjcd|qksrv/i.test(loc);
+      return { url, status: res.status, ok, detail: ok ? undefined : `redirects to ${loc.slice(0, 100)}` };
+    }
+    return { url, status: res.status, ok: res.status >= 500 ? null : false };
+  } catch (err) {
+    return { url, status: null, ok: null, detail: ctrl.signal.aborted ? 'timeout' : String((err as any)?.message || err).slice(0, 120) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------- allergen accuracy ----------
+
+export function buildJudgePrompt(article: ArticleInput, entities: Entity[], city: string): string {
+  const evidence = entities.map((e, i) => `Place ${i + 1}: ${e.name}\nReal review excerpt(s): "${e.evidence}"`).join('\n\n');
+  return `You are a strict fact-checker for a website that helps travelers with FOOD ALLERGIES (anaphylaxis risk). A wrong claim can hurt someone.
+
+Below is the ONLY real evidence the article was allowed to use (real Google/Tripadvisor review excerpts), then the article about ${city}.
+
+List EVERY claim in the article about allergies, intolerances, celiac/gluten, specific allergens, dietary accommodation, cross-contamination, kitchen practices, staff knowledge, or safety, for each place. For each, decide whether the place's own excerpt supports it.
+- supported=true only if the excerpt actually says it (paraphrase is fine). Generalising one guest's experience into a promise about the place is NOT supported.
+- severity="high" if the unsupported claim could make an allergic reader trust a place more than the evidence allows (invented allergen, invented safety practice, "safe for nut allergies" from a gluten-only review, cross-contamination claims, a guarantee). severity="low" for vague or harmless overstatement.
+- Generic city-level tips not tied to a place (e.g. "carry a translation card") are not claims about a place: skip them unless they are medically wrong (then severity="high", entity="general").
+Also report whether the article tells readers to confirm their allergy needs directly with the hotel/restaurant (has_confirm_reminder).
+
+EVIDENCE:
+${evidence}
+
+ARTICLE:
+${article.content_markdown}
+
+Return ONLY JSON: {"claims":[{"claim":"short quote or paraphrase","entity":"place name or general","supported":true,"severity":"high","reason":"one line"}],"has_confirm_reminder":true}`;
+}
+
+export function parseJudgeResponse(raw: string, model: string): JudgeResult {
+  try {
+    const obj = JSON.parse(raw.replace(/```json\s*/g, '').replace(/```\s*/g, ''));
+    if (!Array.isArray(obj?.claims)) return { ok: false, error: 'judge JSON had no claims array' };
+    const claims: JudgedClaim[] = obj.claims.map((c: any) => ({
+      claim: String(c?.claim ?? '').slice(0, 300),
+      entity: c?.entity ? String(c.entity).slice(0, 120) : undefined,
+      supported: c?.supported === true,
+      severity: c?.severity === 'low' ? 'low' : 'high', // unknown severity → treat as high (fail closed)
+      reason: c?.reason ? String(c.reason).slice(0, 300) : undefined,
+    }));
+    return { ok: true, claims, has_confirm_reminder: obj?.has_confirm_reminder === true, model };
+  } catch (e) {
+    return { ok: false, error: `judge JSON parse failed: ${String(e).slice(0, 120)}` };
+  }
+}
+
+export async function judgeAllergenClaims(
+  openaiKey: string | undefined,
+  model: string,
+  article: ArticleInput,
+  entities: Entity[],
+  city: string,
+  fetchImpl: (url: string, init?: any) => Promise<any> = fetch,
+): Promise<JudgeResult> {
+  if (!openaiKey) return { ok: false, error: 'OPENAI_API_KEY not set' };
+  try {
+    const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'user', content: buildJudgePrompt(article, entities, city) }],
+      }),
+    });
+    if (!res.ok) return { ok: false, error: `OpenAI ${res.status}: ${(await res.text()).slice(0, 200)}` };
+    const data = await res.json();
+    return parseJudgeResponse(data?.choices?.[0]?.message?.content || '', model);
+  } catch (err) {
+    return { ok: false, error: `judge request failed: ${String((err as any)?.message || err).slice(0, 160)}` };
+  }
+}
+
+export function scoreAllergen(article: ArticleInput, judge: JudgeResult) {
+  const max = QUALITY_WEIGHTS.allergen;
+  const findings: Finding[] = [];
+  const blockers: Finding[] = [];
+  let lost = 0;
+
+  for (const s of findAbsoluteSafetyClaims(article.content_markdown || '')) {
+    blockers.push({ code: 'absolute-safety-claim', message: `Promises safety no review can support: "${s}"` });
+  }
+
+  if (!judge.ok) {
+    // Fail closed: nobody checked the allergen facts, so it can't auto-publish.
+    blockers.push({ code: 'judge-unavailable', message: `Allergen fact-check couldn't run (${(judge as { ok: false; error: string }).error}) — held so a person checks it` });
+    return { score: 0, max, findings, blockers };
+  }
+
+  for (const c of judge.claims.filter((c) => !c.supported)) {
+    const where = c.entity ? ` [${c.entity}]` : '';
+    if (c.severity === 'high') {
+      blockers.push({ code: 'unsupported-allergen-claim', message: `Not supported by the review${where}: "${c.claim}"${c.reason ? ` — ${c.reason}` : ''}` });
+      lost += 20;
+    } else {
+      lost += 8;
+      findings.push({ code: 'overstated-claim', message: `Overstated${where}: "${c.claim}"${c.reason ? ` — ${c.reason}` : ''}`, points: -8 });
+    }
+  }
+
+  if (!judge.has_confirm_reminder && !hasConfirmReminder(article.content_markdown || '')) {
+    lost += 10;
+    findings.push({ code: 'no-confirm-reminder', message: 'Never tells readers to confirm their allergy directly with the hotel/restaurant', points: -10 });
+  }
+
+  return { score: Math.max(0, max - lost), max, findings, blockers };
+}
+
+// ---------- combine ----------
+
+export function combine(
+  allergen: ReturnType<typeof scoreAllergen>,
+  links: ReturnType<typeof scoreLinks>,
+  structure: ReturnType<typeof scoreStructure>,
+  threshold: number,
+  extra: { judge?: JudgeResult; links_checked?: LinkStatus[] } = {},
+): QualityReport {
+  const score = allergen.score + links.score + structure.score;
+  const blockers = [...allergen.blockers, ...links.blockers];
+  return {
+    score,
+    threshold,
+    passed: blockers.length === 0 && score >= threshold,
+    blockers,
+    parts: {
+      allergen: { score: allergen.score, max: allergen.max, findings: allergen.findings },
+      links: { score: links.score, max: links.max, findings: links.findings },
+      structure: { score: structure.score, max: structure.max, findings: structure.findings },
+    },
+    ...extra,
+    checked_at: new Date().toISOString(),
+  };
+}
+
+export async function scoreArticle(opts: {
+  article: ArticleInput;
+  contentType: 'hotel' | 'restaurant';
+  entities: Entity[];
+  city: string;
+  openaiKey?: string;
+  judgeModel?: string;
+  threshold?: number;
+  fetchImpl?: FetchLike & ((url: string, init?: any) => Promise<any>);
+}): Promise<QualityReport> {
+  const fetchImpl = opts.fetchImpl || (fetch as any);
+  const threshold = opts.threshold ?? DEFAULT_QUALITY_THRESHOLD;
+  const model = opts.judgeModel || 'gpt-4o-mini';
+  const links = extractLinks(opts.article.content_markdown || '').slice(0, 15);
+  const sampleBooking = opts.contentType === 'hotel' ? opts.entities.find((e) => isBookingUrl(e.booking_url))?.booking_url : null;
+
+  const [judge, linkStatuses, cj] = await Promise.all([
+    judgeAllergenClaims(opts.openaiKey, model, opts.article, opts.entities, opts.city, fetchImpl),
+    Promise.all(links.map((u) => checkLink(u, fetchImpl))),
+    sampleBooking ? checkCjRedirect(sampleBooking, fetchImpl) : Promise.resolve(null),
+  ]);
+
+  return combine(
+    scoreAllergen(opts.article, judge),
+    scoreLinks(opts.contentType, opts.entities, linkStatuses, cj),
+    scoreStructure(opts.article, opts.entities, opts.city),
+    threshold,
+    { judge, links_checked: [...linkStatuses, ...(cj ? [cj] : [])] },
+  );
+}
+
+// Plain-text summary for the GitHub issue / logs.
+export function summarize(r: QualityReport): string {
+  const lines = [`Score ${r.score}/100 (threshold ${r.threshold}) — ${r.passed ? 'PASSED' : 'HELD'}`];
+  lines.push(`Allergen facts ${r.parts.allergen.score}/${r.parts.allergen.max} · Links ${r.parts.links.score}/${r.parts.links.max} · AI-search structure ${r.parts.structure.score}/${r.parts.structure.max}`);
+  for (const b of r.blockers) lines.push(`BLOCKER: ${b.message}`);
+  for (const p of ['allergen', 'links', 'structure'] as const) for (const f of r.parts[p].findings) lines.push(`${f.points ?? ''} ${f.message}`.trim());
+  return lines.join('\n');
+}

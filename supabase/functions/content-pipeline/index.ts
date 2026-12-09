@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { scoreArticle, summarize, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -1320,7 +1321,7 @@ Write a JSON object with this exact shape, no markdown fences:
   "meta_description": "150-160 char meta description",
   "focus_keyword": "primary keyword phrase",
   "related_keywords": ["keyword1", "keyword2", "keyword3"],
-  "content_markdown": "full article in Markdown, 500-800 words: intro, a section per hotel referencing its real review excerpt (paraphrase or quote it directly, never invent new claims beyond what the excerpt supports), a short practical tips section, and a conclusion. The conclusion must only reference hotels from the allowed list above.",
+  "content_markdown": "full article in Markdown, 500-800 words: intro, a section per hotel referencing its real review excerpt (paraphrase or quote it directly, never invent new claims beyond what the excerpt supports), a short practical tips section that tells readers to confirm their allergy needs directly with the hotel before booking or visiting, and a conclusion. The conclusion must only reference hotels from the allowed list above. Start with a 2-3 sentence opening paragraph (under 80 words, naming the city) that directly answers where travelers with food allergies can stay there. Use one ## heading per hotel, containing its exact name. Do NOT include any links or URLs anywhere (the site adds booking links itself). Never promise safety (no \"100% safe\", \"guaranteed\", \"risk-free\"): report only what the guest excerpt says.",
   "hotels_mentioned": ["every hotel name you named anywhere in content_markdown, including the conclusion — must be an exact or near-exact match to names from the allowed list above"]
 }`;
 
@@ -1427,7 +1428,7 @@ Write a JSON object with this exact shape, no markdown fences:
   "meta_description": "150-160 char meta description",
   "focus_keyword": "primary keyword phrase",
   "related_keywords": ["keyword1", "keyword2", "keyword3"],
-  "content_markdown": "full article in Markdown, 500-800 words: intro, a section per restaurant referencing its real review excerpt (paraphrase or quote it directly, never invent new claims beyond what the excerpt supports), a short practical tips section, and a conclusion. The conclusion must only reference restaurants from the allowed list above.",
+  "content_markdown": "full article in Markdown, 500-800 words: intro, a section per restaurant referencing its real review excerpt (paraphrase or quote it directly, never invent new claims beyond what the excerpt supports), a short practical tips section that tells readers to confirm their allergy needs directly with the restaurant before booking or visiting, and a conclusion. The conclusion must only reference restaurants from the allowed list above. Start with a 2-3 sentence opening paragraph (under 80 words, naming the city) that directly answers where travelers with food allergies can eat there. Use one ## heading per restaurant, containing its exact name. Do NOT include any links or URLs anywhere (the site adds booking links itself). Never promise safety (no \"100% safe\", \"guaranteed\", \"risk-free\"): report only what the guest excerpt says.",
   "restaurants_mentioned": ["every restaurant name you named anywhere in content_markdown, including the conclusion — must be an exact or near-exact match to names from the allowed list above"]
 }`;
 
@@ -1498,6 +1499,156 @@ Write a JSON object with this exact shape, no markdown fences:
 }
 
 // ==========================================
+// PRE-PUBLISH QUALITY GATE (see quality.ts)
+// ==========================================
+// A new article is scored before it goes live. Passed → published exactly as
+// before. Failed (score under threshold, or any blocker such as an allergen
+// claim the review doesn't support, a broken/invented link, or the
+// fact-check being unable to run) → saved as status 'pending_review': hidden
+// by the public RLS policy ("status = 'published'"), never picked up by
+// social-poster/pinterest-poster/newsletter/prerender (all filter on
+// published), and reported in the run's response as heldForReview so the
+// workflow opens a GitHub issue asking the owner to approve or reject.
+//
+// Threshold: Supabase secret QUALITY_SCORE_THRESHOLD (default 80).
+// Judge model: secret QUALITY_JUDGE_MODEL (default gpt-4o-mini, the model
+// this pipeline already uses; one extra call per new article).
+
+async function loadEntities(supabase: any, contentType: 'hotel' | 'restaurant', ids: string[]): Promise<{ entities: Entity[]; city: string | null }> {
+  if (!ids?.length) return { entities: [], city: null };
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const sourcesTable = contentType === 'hotel' ? 'hotel_sources' : 'restaurant_sources';
+  const idCol = contentType === 'hotel' ? 'hotel_id' : 'restaurant_id';
+  const [{ data: rows }, { data: sources }] = await Promise.all([
+    supabase.from(table).select('id, name, city, booking_url, website_url').in('id', ids),
+    // Same evidence generateArticle/generateRestaurantArticle write from.
+    supabase.from(sourcesTable).select(`${idCol}, raw_text`).in(idCol, ids).eq('source_type', 'google'),
+  ]);
+  const evidenceById = new Map<string, string[]>();
+  for (const s of sources || []) {
+    const list = evidenceById.get(s[idCol]) || [];
+    if (s.raw_text) list.push(String(s.raw_text));
+    evidenceById.set(s[idCol], list);
+  }
+  const entities: Entity[] = (rows || []).map((r: any) => ({
+    name: r.name,
+    booking_url: r.booking_url,
+    website_url: r.website_url,
+    evidence: (evidenceById.get(r.id) || []).join(' / ') || '(no stored review excerpt)',
+  }));
+  return { entities, city: rows?.[0]?.city ?? null };
+}
+
+function qualityThreshold(): number {
+  const raw = Number(Deno.env.get('QUALITY_SCORE_THRESHOLD'));
+  return Number.isFinite(raw) && raw > 0 && raw <= 100 ? raw : DEFAULT_QUALITY_THRESHOLD;
+}
+
+async function runQualityGate(
+  supabase: any,
+  article: any,
+  contentType: 'hotel' | 'restaurant',
+  ids: string[],
+  city: string,
+  openaiKey: string | undefined,
+): Promise<QualityReport> {
+  const { entities } = await loadEntities(supabase, contentType, ids);
+  const report = await scoreArticle({
+    article: { title: article.title, meta_description: article.meta_description, content_markdown: article.content_markdown },
+    contentType,
+    entities,
+    city,
+    openaiKey,
+    judgeModel: Deno.env.get('QUALITY_JUDGE_MODEL') || 'gpt-4o-mini',
+    threshold: qualityThreshold(),
+  });
+  console.log(`Quality gate for "${article.slug}":\n${summarize(report)}`);
+  return report;
+}
+
+async function recordQualityCheck(supabase: any, slug: string, report: QualityReport, decision: string) {
+  const { data: row } = await supabase.from('seo_articles').select('id').eq('slug', slug).maybeSingle();
+  const { error } = await supabase.from('article_quality_checks').insert({
+    article_id: row?.id ?? null,
+    slug,
+    score: report.score,
+    threshold: report.threshold,
+    passed: report.passed,
+    decision,
+    report,
+  });
+  if (error) console.error('Failed to record quality check (non-fatal):', error.message);
+}
+
+// Never let a held draft overwrite a live article that happens to share its
+// slug (the save is an upsert on slug).
+async function slugIsLive(supabase: any, slug: string): Promise<boolean> {
+  const { data } = await supabase.from('seo_articles').select('status').eq('slug', slug).maybeSingle();
+  return data?.status === 'published';
+}
+
+function heldSummary(slug: string, title: string, contentType: string, city: string, report: QualityReport, contentMarkdown: string) {
+  return {
+    slug, title, contentType, city,
+    // So the owner can read the draft inside the GitHub issue (the site
+    // won't show it until it's approved).
+    contentMarkdown: (contentMarkdown || '').slice(0, 20000),
+    score: report.score,
+    threshold: report.threshold,
+    blockers: report.blockers.map((b) => b.message),
+    findings: (['allergen', 'links', 'structure'] as const).flatMap((p) => report.parts[p].findings.map((f) => `${f.points ?? ''} ${f.message}`.trim())),
+    parts: {
+      allergen: `${report.parts.allergen.score}/${report.parts.allergen.max}`,
+      links: `${report.parts.links.score}/${report.parts.links.max}`,
+      structure: `${report.parts.structure.score}/${report.parts.structure.max}`,
+    },
+  };
+}
+
+// { action: 'review', slug, decision: 'approve' | 'reject' } — called by
+// .github/workflows/article-review.yml when the owner approves/rejects a
+// held article. Only acts on articles that are actually pending_review.
+async function handleReview(supabase: any, body: any): Promise<Response> {
+  const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  const slug = typeof body?.slug === 'string' ? body.slug.trim() : '';
+  const decision = body?.decision;
+  if (!slug || (decision !== 'approve' && decision !== 'reject')) return json({ error: 'slug and decision (approve|reject) required' }, 400);
+
+  const { data: art } = await supabase.from('seo_articles').select('id, slug, title, status, content_type').eq('slug', slug).maybeSingle();
+  if (!art) return json({ error: `No article with slug ${slug}` }, 404);
+  if (art.status !== 'pending_review') return json({ error: `Article ${slug} is ${art.status}, not pending_review` }, 409);
+
+  const now = new Date().toISOString();
+  const update = decision === 'approve'
+    ? { status: 'published', published_at: now, updated_at: now }
+    : { status: 'rejected', updated_at: now };
+  const { error } = await supabase.from('seo_articles').update(update).eq('id', art.id).eq('status', 'pending_review');
+  if (error) return json({ error: error.message }, 500);
+
+  await supabase.from('article_quality_checks').insert({
+    article_id: art.id, slug, decision: decision === 'approve' ? 'approved' : 'rejected', passed: null, score: null, threshold: null, report: null,
+  });
+  const basePath = art.content_type === 'restaurant' ? 'restaurants' : 'destinations';
+  return json({ ok: true, slug, decision, status: update.status, url: `https://www.allergy-free-travel.com/${basePath}/${slug}/` });
+}
+
+// { action: 'score', slug } — dry run of the gate against any existing
+// article (no writes). For calibrating the threshold and testing the judge.
+async function handleScore(supabase: any, body: any, openaiKey: string | undefined): Promise<Response> {
+  const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  const slug = typeof body?.slug === 'string' ? body.slug.trim() : '';
+  if (!slug) return json({ error: 'slug required' }, 400);
+  const { data: art } = await supabase.from('seo_articles')
+    .select('slug, title, meta_description, content_markdown, content_type, hotel_ids, restaurant_ids').eq('slug', slug).maybeSingle();
+  if (!art) return json({ error: `No article with slug ${slug}` }, 404);
+  const contentType = art.content_type === 'restaurant' ? 'restaurant' : 'hotel';
+  const ids = (contentType === 'hotel' ? art.hotel_ids : art.restaurant_ids) || [];
+  const { city } = await loadEntities(supabase, contentType, ids);
+  const report = await runQualityGate(supabase, art, contentType, ids, city || '', openaiKey);
+  return json({ slug, summary: summarize(report), report });
+}
+
+// ==========================================
 // MAIN HANDLER
 // ==========================================
 serve(async (req) => {
@@ -1541,12 +1692,24 @@ serve(async (req) => {
     let manualOverride = false;
     let contentType: 'hotel' | 'restaurant' = 'hotel';
     let contentTypeOverride = false;
+    let body: any = null;
     try {
-      const body = await req.json();
+      body = await req.json();
       if (body?.city && body?.country) { destination = { city: body.city, country: body.country }; manualOverride = true; }
       if (body?.contentType === 'restaurant' || body?.contentType === 'hotel') { contentType = body.contentType; contentTypeOverride = true; }
     } catch {
       // no/invalid JSON body — fall through to the normal rotation
+    }
+
+    // Review actions (quality gate). Publishing an article is a real change,
+    // so unlike the discovery run these refuse to work at all when
+    // CRON_SHARED_SECRET isn't configured (fail closed).
+    if (body?.action === 'review' || body?.action === 'score') {
+      if (!cronSecret) {
+        return new Response(JSON.stringify({ error: 'CRON_SHARED_SECRET must be set for review actions' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      return body.action === 'review' ? await handleReview(supabase, body) : await handleScore(supabase, body, openaiKey);
     }
 
     // Alternates hotel/restaurant runs (rather than doing both every run) to
@@ -1710,12 +1873,16 @@ serve(async (req) => {
       // to the threshold.
       const cityValidHotelIds = (cityHotels || []).filter((h: any) => h.allergy_score !== null).map((h: any) => h.id);
 
+      // A held (pending_review) article counts as existing: new hotels merge
+      // into it instead of generating a second draft for the same city every
+      // day while the first one waits for the owner. A rejected article does
+      // not count, so the city gets a fresh attempt.
       let existingArticle: { id: string; slug: string; title: string; hotel_ids: string[] } | null = null;
       if (cityHotelIds.length > 0) {
         const { data: existing } = await supabase
           .from('seo_articles')
           .select('id, slug, title, hotel_ids')
-          .eq('status', 'published')
+          .in('status', ['published', 'pending_review'])
           .eq('content_type', 'hotel')
           .overlaps('hotel_ids', cityHotelIds)
           .limit(1)
@@ -1793,6 +1960,12 @@ serve(async (req) => {
             }
           }
 
+          const quality = await runQualityGate(supabase, article, 'hotel', hotelIds, destination!.city, openaiKey);
+          const held = !quality.passed;
+          if (held && await slugIsLive(supabase, article.slug)) {
+            throw new Error(`Held article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
+          }
+
           const { error: insertErr } = await supabase.from('seo_articles').upsert({
             title: article.title,
             slug: article.slug,
@@ -1803,17 +1976,27 @@ serve(async (req) => {
             content_type: 'hotel',
             hotel_ids: hotelIds,
             word_count: wordCount,
-            status: 'published',
+            status: held ? 'pending_review' : 'published',
             ai_generated: true,
             hero_image_url: heroImageUrl,
             hero_image_credit: heroImageCredit,
-            published_at: new Date().toISOString(),
+            published_at: held ? null : new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }, { onConflict: 'slug' });
 
           if (insertErr) throw insertErr;
-          thisArticleResult = { slug: article.slug, title: article.title };
+          await recordQualityCheck(supabase, article.slug, quality, held ? 'held' : 'published');
+          thisArticleResult = held
+            ? { slug: article.slug, title: article.title, heldForReview: heldSummary(article.slug, article.title, 'hotel', destination!.city, quality, article.content_markdown) }
+            : { slug: article.slug, title: article.title, qualityScore: quality.score };
 
+          if (held) {
+            await supabase.from('pipeline_log').update({
+              status: 'success', articles_created: 0,
+              error_message: `Held for review: quality score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
+              finished_at: new Date().toISOString(),
+            }).eq('id', contentLog.id);
+          } else {
           if (pinterestClientId && pinterestClientSecret && pinterestBoardId) {
             await publishToPinterest(supabase, pinterestClientId, pinterestClientSecret, pinterestBoardId, {
               title: article.title,
@@ -1827,6 +2010,7 @@ serve(async (req) => {
           await supabase.from('pipeline_log').update({
             status: 'success', articles_created: 1, finished_at: new Date().toISOString(),
           }).eq('id', contentLog.id);
+          }
         } else {
           await supabase.from('pipeline_log').update({
             status: 'error', error_message: errorDetail || 'AI did not return a valid article', finished_at: new Date().toISOString(),
@@ -1857,7 +2041,7 @@ serve(async (req) => {
         const { data: existing } = await supabase
           .from('seo_articles')
           .select('id, slug, title, restaurant_ids')
-          .eq('status', 'published')
+          .in('status', ['published', 'pending_review'])
           .eq('content_type', 'restaurant')
           .overlaps('restaurant_ids', cityRestaurantIds)
           .limit(1)
@@ -1925,6 +2109,12 @@ serve(async (req) => {
               }
             }
 
+            const quality = await runQualityGate(supabase, article, 'restaurant', restaurantIds, destination!.city, openaiKey);
+            const held = !quality.passed;
+            if (held && await slugIsLive(supabase, article.slug)) {
+              throw new Error(`Held article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
+            }
+
             const { error: insertErr } = await supabase.from('seo_articles').upsert({
               title: article.title,
               slug: article.slug,
@@ -1935,16 +2125,27 @@ serve(async (req) => {
               content_type: 'restaurant',
               restaurant_ids: restaurantIds,
               word_count: wordCount,
-              status: 'published',
+              status: held ? 'pending_review' : 'published',
               ai_generated: true,
               hero_image_url: heroImageUrl,
               hero_image_credit: heroImageCredit,
-              published_at: new Date().toISOString(),
+              published_at: held ? null : new Date().toISOString(),
               updated_at: new Date().toISOString(),
             }, { onConflict: 'slug' });
 
             if (insertErr) throw insertErr;
-            thisArticleResult = { slug: article.slug, title: article.title };
+            await recordQualityCheck(supabase, article.slug, quality, held ? 'held' : 'published');
+            thisArticleResult = held
+              ? { slug: article.slug, title: article.title, heldForReview: heldSummary(article.slug, article.title, 'restaurant', destination!.city, quality, article.content_markdown) }
+              : { slug: article.slug, title: article.title, qualityScore: quality.score };
+
+            if (held) {
+              await supabase.from('pipeline_log').update({
+                status: 'success', articles_created: 0,
+                error_message: `Held for review: quality score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
+                finished_at: new Date().toISOString(),
+              }).eq('id', contentLog.id);
+            } else {
 
             // heroImageUrl is either the restaurant's own website photo or
             // Unsplash/Pixabay (see above) — never Google Places — so it's
@@ -1965,6 +2166,7 @@ serve(async (req) => {
             await supabase.from('pipeline_log').update({
               status: 'success', articles_created: 1, finished_at: new Date().toISOString(),
             }).eq('id', contentLog.id);
+            }
           } else {
             await supabase.from('pipeline_log').update({
               status: 'error', error_message: errorDetail || 'AI did not return a valid article', finished_at: new Date().toISOString(),
@@ -1996,6 +2198,8 @@ serve(async (req) => {
       attemptedDestinations,
       citiesProcessed: results.length,
       processed: results,
+      // Read by content-pipeline.yml: one GitHub issue per held article.
+      heldForReview: results.map((r: any) => r.article?.heldForReview).filter(Boolean),
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

@@ -1,0 +1,163 @@
+// Offline test for content-pipeline's pre-publish quality gate.
+//   node --experimental-strip-types scripts/test-article-quality.mjs
+// Network calls (OpenAI judge, link checks, CJ redirect) go through an
+// injected fake fetch, so this runs without keys or internet.
+import assert from 'node:assert/strict';
+import {
+  scoreArticle, scoreStructure, scoreLinks, scoreAllergen, findAbsoluteSafetyClaims, hasConfirmReminder,
+  extractLinks, parseJudgeResponse, classifyStatus, summarize,
+} from '../supabase/functions/content-pipeline/quality.ts';
+
+const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+const entities = [
+  { name: 'Hotel Alpha', booking_url: 'https://www.booking.com/searchresults.html?ss=Hotel%20Alpha', evidence: 'The staff were very careful with my celiac disease and the chef made separate gluten-free breakfast.' },
+  { name: 'Beta Inn', booking_url: 'https://www.booking.com/searchresults.html?ss=Beta%20Inn', evidence: 'They had gluten-free bread at breakfast.' },
+  { name: 'Gamma Suites', booking_url: 'https://www.booking.com/searchresults.html?ss=Gamma', evidence: 'Kitchen accommodated my nut allergy without fuss.' },
+];
+const goodMd = `# Food-Allergy-Friendly Hotels in Vienna
+
+Travelers with food allergies can stay comfortably in Vienna: real guests report careful gluten-free and nut-free handling at Hotel Alpha, Beta Inn and Gamma Suites.
+
+## Hotel Alpha
+One guest wrote that staff were very careful with their celiac disease. ${words(140)}
+
+## Beta Inn
+A guest mentioned gluten-free bread at breakfast. ${words(140)}
+
+## Gamma Suites
+One reviewer said the kitchen accommodated their nut allergy. ${words(140)}
+
+## Practical tips
+Always confirm your allergy needs directly with the hotel before booking. ${words(60)}`;
+const good = {
+  title: 'Vienna Hotels for Food Allergies: Real Guest Reviews',
+  meta_description: 'Hotels in Vienna where real guests with celiac disease and nut allergies reported careful handling, from verified Google reviews, with booking links.',
+  content_markdown: goodMd,
+};
+
+function fakeFetch({ judge, statuses = {}, cj = { status: 302, location: 'https://www.booking.com/x' } }) {
+  return async (url, init) => {
+    const headers = (h) => ({ get: (k) => h[k.toLowerCase()] ?? null });
+    if (url.startsWith('https://api.openai.com')) {
+      if (judge === 'error') return { ok: false, status: 500, text: async () => 'boom', headers: headers({}) };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: JSON.stringify(judge) } }] }), headers: headers({}) };
+    }
+    if (url.includes('jdoqocy.com')) return { status: cj.status, headers: headers({ location: cj.location }) };
+    if (statuses[url] === 'dns') throw new Error('dns error: failed to lookup address information: Name or service not known');
+    return { status: statuses[url] ?? 200, headers: headers({}) };
+  };
+}
+const cleanJudge = { claims: [{ claim: 'careful with celiac', entity: 'Hotel Alpha', supported: true, severity: 'high' }], has_confirm_reminder: true };
+
+// --- a clean article passes ---
+{
+  const r = await scoreArticle({ article: good, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k', fetchImpl: fakeFetch({ judge: cleanJudge }) });
+  assert.equal(r.blockers.length, 0, summarize(r));
+  assert.equal(r.parts.allergen.score, 50, summarize(r));
+  assert.equal(r.parts.links.score, 20, summarize(r));
+  assert.equal(r.parts.structure.score, 30, summarize(r));
+  assert.equal(r.passed, true);
+}
+
+// --- fail closed: judge down → held, even if everything else is perfect ---
+{
+  const r = await scoreArticle({ article: good, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k', fetchImpl: fakeFetch({ judge: 'error' }) });
+  assert.equal(r.passed, false);
+  assert.ok(r.blockers.some((b) => b.code === 'judge-unavailable'));
+  const r2 = await scoreArticle({ article: good, contentType: 'hotel', entities, city: 'Vienna', openaiKey: undefined, fetchImpl: fakeFetch({ judge: cleanJudge }) });
+  assert.equal(r2.passed, false, 'no OpenAI key must hold');
+}
+
+// --- unsupported high-severity allergen claim → blocker ---
+{
+  const judge = { claims: [{ claim: 'Beta Inn is safe for nut allergies', entity: 'Beta Inn', supported: false, severity: 'high', reason: 'review only mentions gluten-free bread' }], has_confirm_reminder: true };
+  const r = await scoreArticle({ article: good, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k', fetchImpl: fakeFetch({ judge }) });
+  assert.equal(r.passed, false);
+  assert.ok(r.blockers.some((b) => b.code === 'unsupported-allergen-claim'));
+}
+
+// --- low-severity overstatements cost points; two + no reminder drops under 80 ---
+{
+  const judge = { claims: [
+    { claim: 'a haven for allergy sufferers', supported: false, severity: 'low' },
+    { claim: 'everyone loves it', supported: false, severity: 'low' },
+  ], has_confirm_reminder: false };
+  const art = { ...good, content_markdown: goodMd.replace('Always confirm your allergy needs directly with the hotel before booking.', 'Enjoy Vienna.') };
+  const r = await scoreArticle({ article: art, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k', fetchImpl: fakeFetch({ judge }) });
+  assert.equal(r.parts.allergen.score, 50 - 16 - 10);
+  assert.equal(r.blockers.length, 0);
+  assert.equal(r.passed, false, summarize(r));
+}
+
+// --- invented / dead links in the text → blocker (the real 2026-12-08 Austin case) ---
+{
+  const md = goodMd.replace('## Beta Inn', '## Beta Inn\n[Beta Inn](https://goo.gl/maps/WuyKPc5RoC12) is central.');
+  const r = await scoreArticle({ article: { ...good, content_markdown: md }, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k',
+    fetchImpl: fakeFetch({ judge: cleanJudge, statuses: { 'https://goo.gl/maps/WuyKPc5RoC12': 404 } }) });
+  assert.equal(r.passed, false);
+  assert.ok(r.blockers.some((b) => b.code === 'broken-link'));
+  const r2 = await scoreArticle({ article: { ...good, content_markdown: md.replace('goo.gl/maps/WuyKPc5RoC12', 'nope.invalid/x') }, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k',
+    fetchImpl: fakeFetch({ judge: cleanJudge, statuses: { 'https://nope.invalid/x': 'dns' } }) });
+  assert.ok(r2.blockers.some((b) => b.code === 'broken-link'), 'DNS failure = broken');
+  // a bot wall (403) is not broken
+  const r3 = await scoreArticle({ article: { ...good, content_markdown: md }, contentType: 'hotel', entities, city: 'Vienna', openaiKey: 'k',
+    fetchImpl: fakeFetch({ judge: cleanJudge, statuses: { 'https://goo.gl/maps/WuyKPc5RoC12': 403 } }) });
+  assert.equal(r3.blockers.length, 0);
+}
+assert.deepEqual(extractLinks('a [x](https://a.com/b) and <https://c.com> [y](https://a.com/b)'), ['https://a.com/b', 'https://c.com']);
+assert.equal(classifyStatus(404), false);
+assert.equal(classifyStatus(429), true);
+assert.equal(classifyStatus(null), null);
+
+// --- affiliate: missing booking URL and a broken CJ redirect cost points but don't block ---
+{
+  const ents = entities.map((e, i) => (i === 0 ? { ...e, booking_url: 'https://hotel-alpha.example' } : e));
+  const l = scoreLinks('hotel', ents, [], { url: 'cj', status: 200, ok: false });
+  assert.equal(l.score, 20 - 3 - 5); // 2/3 entities → 7/10, CJ broken → 0/5, inline 5
+  assert.equal(l.blockers.length, 0);
+  // restaurants: website is enough, no CJ check
+  const lr = scoreLinks('restaurant', [{ name: 'R', website_url: 'https://r.example', evidence: '' }], [], null);
+  assert.equal(lr.score, 20);
+}
+
+// --- absolute safety promises are blockers regardless of the judge ---
+assert.equal(findAbsoluteSafetyClaims('Hotel Alpha is 100% safe for celiacs.').length, 1);
+assert.equal(findAbsoluteSafetyClaims('The kitchen is completely safe for nut allergies.').length, 1);
+assert.equal(findAbsoluteSafetyClaims('Dining here is risk-free.').length, 1);
+assert.equal(findAbsoluteSafetyClaims("You don't need to carry an EpiPen here.").length, 1);
+assert.equal(findAbsoluteSafetyClaims('It offers a safe dining experience, one guest said.').length, 0, 'hedged everyday wording is the judge’s call');
+{
+  const a = scoreAllergen({ ...good, content_markdown: goodMd + '\nBeta Inn guarantees no cross-contamination.' }, { ok: true, claims: [], has_confirm_reminder: true, model: 'x' });
+  assert.ok(a.blockers.some((b) => b.code === 'absolute-safety-claim'));
+}
+assert.equal(hasConfirmReminder('Always confirm your allergy needs directly with the restaurant.'), true);
+assert.equal(hasConfirmReminder('Let the staff know about your allergy when you arrive.'), true);
+assert.equal(hasConfirmReminder('Enjoy the food.'), false);
+
+// --- judge parsing fails closed ---
+assert.equal(parseJudgeResponse('not json', 'm').ok, false);
+assert.equal(parseJudgeResponse('{"foo":1}', 'm').ok, false);
+{
+  const p = parseJudgeResponse('{"claims":[{"claim":"x","supported":"yes","severity":"medium"}],"has_confirm_reminder":true}', 'm');
+  assert.equal(p.claims[0].supported, false, 'only literal true counts as supported');
+  assert.equal(p.claims[0].severity, 'high', 'unknown severity treated as high');
+}
+
+// --- structure (AEO/GEO) ---
+{
+  const s = scoreStructure(good, entities, 'Vienna');
+  assert.equal(s.score, 30, JSON.stringify(s.findings));
+  const thin = { title: 'Short', meta_description: 'too short', content_markdown: `# T\n\n${words(120)}\n\n## Hotel Alpha\n${words(50)}` };
+  const t = scoreStructure(thin, entities, 'Vienna');
+  const codes = t.findings.map((f) => f.code);
+  for (const c of ['too-short', 'few-sections', 'entity-without-section', 'long-intro', 'intro-missing-city', 'title-length', 'title-missing-city', 'meta-length']) {
+    assert.ok(codes.includes(c), `expected ${c}, got ${codes}`);
+  }
+  // A real 2026-12 guide's layout: "# Introduction" heading, intro on the line right after it
+  const paris = { title: 'Navigating Food Allergies in Paris: Top Gluten-Free Spots', meta_description: 'x'.repeat(141),
+    content_markdown: `# Introduction\nParis is known for its culinary scene. Here is a guide to gluten-free spots.\n\n## Loulou\n${words(200)}\n\n## Tasca\n${words(200)}\n\n## Little Nonna\n${words(200)}` };
+  const ps = scoreStructure(paris, [{ name: 'Loulou' }, { name: 'Tasca' }, { name: 'Little Nonna' }], 'Paris');
+  assert.equal(ps.score, 30, JSON.stringify(ps.findings));
+}
+
+console.log('article quality gate: all tests passed');
