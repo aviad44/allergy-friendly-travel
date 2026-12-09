@@ -24,6 +24,21 @@ as $$
     || '/' || p_slug || '/';
 $$;
 
+-- A boost platform value counts as posted only when it is a real post id or
+-- true (social-poster stores the post id, or null when that platform failed).
+create or replace function reports.boost_posted(v jsonb)
+returns boolean language sql immutable
+set search_path = ''
+as $$
+  select case jsonb_typeof(v)
+           when 'boolean' then v = 'true'::jsonb
+           when 'string'  then lower(v #>> '{}') not in ('', 'false', 'null')
+           when 'number'  then true
+           when 'object'  then true
+           else false
+         end;
+$$;
+
 -- Daily report (rolling 24h: the Site Agent often starts hours late).
 create or replace function reports.site_daily()
 returns text language plpgsql stable
@@ -34,7 +49,22 @@ declare
   lines text;
   backlog int;
   no_social boolean;
+  nl record;
+  nl_alert text := '';
+  nl_line text := '';
 begin
+  -- 0. Netlify bandwidth (filled by netlify-usage, see PR 88). Alerts go on top.
+  select status, alert_level, report_line into nl
+    from netlify_usage_snapshots order by taken_at desc limit 1;
+  if found and coalesce(nl.status, '') <> 'not_configured' and nl.report_line is not null then
+    if nl.alert_level in ('warn', 'critical') then
+      nl_alert := '🚨 ' || nl.report_line || E'\n\n';
+    else
+      nl_line := E'\n' || '🌐 ' || nl.report_line;
+    end if;
+  end if;
+  out := nl_alert;
+
   -- 1. Published in the last 24h
   select string_agg('• ' || title || ' — ' || reports.article_url(slug, content_type), E'\n' order by published_at)
     into lines
@@ -65,8 +95,8 @@ begin
   select string_agg('• ' || coalesce(a.title, b->>'slug') || ' — ' ||
            reports.article_url(b->>'slug', coalesce(a.content_type, 'hotel')) || ' (' ||
            concat_ws(' + ',
-             case when b->>'facebook' is not null then 'פייסבוק' end,
-             case when b->>'instagram' is not null then 'אינסטגרם' end) || ')',
+             case when reports.boost_posted(b->'facebook') then 'פייסבוק' end,
+             case when reports.boost_posted(b->'instagram') then 'אינסטגרם' end) || ')',
            E'\n' order by (b->>'at')::timestamptz)
     into lines
     from content_plan_weekly c
@@ -97,7 +127,7 @@ begin
     from seo_articles
    where status = 'published' and published_at >= now() - interval '30 days'
      and (posted_to_facebook_at is null or posted_to_instagram_at is null);
-  out := out || E'\n' || 'בתור לקידום (30 יום אחרונים): ' || backlog || ' כתבות';
+  out := out || E'\n' || 'בתור לקידום (30 יום אחרונים): ' || backlog || ' כתבות' || nl_line;
 
   return out;
 end;
