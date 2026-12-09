@@ -117,6 +117,13 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `SOCIAL_BOOSTS_ENABLED=false`), and low-CTR title suggestions (never
   auto-applied). CJ commissions are optional context once
   `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` secrets exist.
+- **Netlify bandwidth watch** (`netlify-usage`, Site Agent job `netlify_usage`,
+  daily): one row per day in `netlify_usage_snapshots` (used/included/
+  projected, day vs. 14-day baseline, `alert_level`, Hebrew `report_line`)
+  so a scraper bot can't quietly inflate the Netlify bill. Report-only, never
+  red; needs the Supabase secret `NETLIFY_AUTH_TOKEN` (logs `not_configured`
+  without it). Never block Googlebot/GPTBot/PerplexityBot/ClaudeBot; don't
+  move DNS to Cloudflare without asking.
 - **Social posts never redistribute Google Places Photos.** They're
   licensed for on-site display in the context of Places API results (with
   the contributor attribution shown on-page), not for export to

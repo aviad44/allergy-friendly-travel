@@ -447,6 +447,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Operations & Cost
 
+- [ ] Watch Netlify bandwidth for scraper bots
+  - RATIONALE: A scraper bot copying a site can run up Netlify bandwidth (legacy Starter: $55 per extra 100 GB, auto-billed; credit plans: all sites paused) for months before Netlify's 50/75/90/100% emails make it obvious. The owner wants this caught without being involved.
+  - HOW-TO: `netlify-usage` Edge Function + `netlify-usage.yml`, Site Agent job `netlify_usage` (daily). One row per day in `netlify_usage_snapshots`; the daily 08:23 report quotes the newest `report_line`. Thresholds live in `supabase/functions/netlify-usage/assess.ts` (tests: `scripts/test-netlify-usage.mjs`).
+  - DoD: Supabase secret `NETLIFY_AUTH_TOKEN` added; first `status = 'ok'` row appears after the next daily run; after 2 weeks the baseline is populated. Only if a spike shows up: identify the bot (Netlify dashboard -> Logs/Analytics, or a short-lived edge function logging user agents) and block that one user agent in `netlify.toml`/an edge function, never Googlebot, GPTBot, PerplexityBot, ClaudeBot or the other crawlers welcomed in `robots.txt`. Don't move DNS to Cloudflare without asking the owner.
+
 - [ ] Run all scheduled automation as one daily Site Agent
   - RATIONALE: The owner wants the separate automated processes (publishing, FB/IG, Pinterest, newsletter, reports) under one agent. 9 workflows each had their own cron, with no single view of whether a day's run worked, and two of them (Pinterest, LinkedIn) failed or logged errors every run.
   - HOW-TO: New `.github/workflows/site-agent.yml`, daily 15:00 UTC: plan -> publish (`content-pipeline`) -> promote (`social-poster`, `pinterest-poster` if repo variable `PINTEREST_ENABLED=true`) -> newsletter (Tuesdays) -> reports (separate Monday 06:00 UTC schedule in the same workflow: `gsc-report`, `ga4-report`, `lighthouse-audit`, `linkedin-poster` if `LINKEDIN_ENABLED=true`) -> re-expand thin articles (1st of month) -> one summary table; a failed step fails the run. Every step workflow lost its `schedule` and gained `workflow_call`; manual dispatch is unchanged. Also folds in the never-merged PR #60 fix (Netlify rebuild `if: always()`).

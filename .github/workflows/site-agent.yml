@@ -26,6 +26,8 @@ name: Site Agent (daily)
 #                  until NEWSLETTER_LIVE_SEND=true)
 #   3b. seo        seo-geo-agent mode=daily: site files + the last 2 days' articles,
 #                  Google indexing follow-up, IndexNow ping (report-only for content)
+#   3c. netlify    netlify-usage: snapshot of Netlify bandwidth, flags a scraper-
+#                  sized day or a month heading over the allowance (report-only)
 #   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe, then the
 #                  weekly SEO + GEO full crawl (after Search Console, so it ranks
 #                  findings by this week's impressions)
@@ -170,6 +172,15 @@ jobs:
       mode: daily
     secrets: inherit
 
+  # 3c. Netlify bandwidth watch. Independent of every other step; report-only
+  # and never red for a monitoring problem (see netlify-usage.yml).
+  netlify_usage:
+    name: Netlify bandwidth watch
+    needs: plan
+    if: needs.plan.outputs.promote == 'true'
+    uses: ./.github/workflows/netlify-usage.yml
+    secrets: inherit
+
   # 4. reports (Monday 06:00 run, or ticked on a manual run). Report-only, independent of publishing.
   gsc:
     name: Search Console report
@@ -228,7 +239,7 @@ jobs:
   # 6. one summary for the whole run
   summary:
     name: Daily summary
-    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
+    needs: [plan, publish, social, pinterest, newsletter, seo_daily, netlify_usage, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -248,6 +259,7 @@ jobs:
               ("pinterest", "Pinterest"),
               ("newsletter", "Newsletter (Tuesdays)"),
               ("seo_daily", "SEO + GEO daily check"),
+              ("netlify_usage", "Netlify bandwidth watch"),
               ("gsc", "Search Console report (Mondays)"),
               ("ga4", "GA4 report (Mondays)"),
               ("lighthouse", "Lighthouse + axe (Mondays)"),
