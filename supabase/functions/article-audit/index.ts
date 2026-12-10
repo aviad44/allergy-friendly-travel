@@ -108,7 +108,7 @@ async function auditOne(supabase: any, art: any, openaiKey: string, dryRun: bool
       });
       if (!res.ok) throw new Error(`OpenAI ${res.status}`);
       const data = await res.json();
-      edits = parseClaimEdits(data?.choices?.[0]?.message?.content || '');
+      edits = parseClaimEdits(data?.choices?.[0]?.message?.content || '', md);
     } catch (err) {
       console.error(`Audit fix request failed for ${art.slug}:`, describeError(err));
       break;
@@ -200,6 +200,7 @@ async function handleAudit(supabase: any, body: any, openaiKey: string | undefin
         unsupported_before: b, unsupported_after: a,
         edits: (r.edits || []).map((e: ClaimEdit) => ({ find: e.find.slice(0, 240), replace: e.replace.slice(0, 240) })),
         skipped: r.skipped || [], links_removed: !!r.linksRemoved, reminder_added: !!r.reminderAdded,
+        remaining_claims: r.after?.judge?.ok ? r.after.judge.claims.filter((c: any) => !c.supported).map((c: any) => `${c.severity} [${c.entity || '-'}] ${c.claim}`) : [],
         structure: r.after ? r.after.parts.structure.findings.map((f: any) => f.message) : [],
         error: r.error,
       };
