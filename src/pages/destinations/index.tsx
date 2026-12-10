@@ -24,6 +24,12 @@ const DestinationsIndex = () => {
         >
           🌾 Gluten-Free &amp; Celiac Guide →
         </Link>
+        <Link
+          to="/gluten-free-hotels/"
+          className="text-sm px-4 py-2 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500 hover:bg-amber-100 transition-colors font-medium whitespace-nowrap"
+        >
+          🏨 Gluten-Free Hotels →
+        </Link>
       </div>
       <DestinationsList />
     </div>

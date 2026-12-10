@@ -238,8 +238,29 @@ function buildHashtags(article: any, city: string | null, trending: string[]): s
   return tags.slice(0, 5);
 }
 
-function buildFacebookCaption(title: string, metaDescription: string, articleUrl: string, tags: string[]): string {
-  return `${title}\n\n${metaDescription}\n\nFull guide: ${articleUrl}\n\n${tags.slice(0, 3).map((t) => `#${t}`).join(' ')}`;
+// stayUrl (2026-12-10): restaurant guides earn no Booking clicks on their own
+// (GA4: Facebook sent 208 visits in 28 days and 1 booking click). When the
+// same city has a published hotel guide, the post also links straight to it,
+// so a reader planning the trip lands on a page with hotels to book.
+function buildFacebookCaption(title: string, metaDescription: string, articleUrl: string, tags: string[], stayUrl?: string | null, city?: string | null): string {
+  const stay = stayUrl ? `\nWhere to stay${city ? ` in ${city}` : ''}: ${stayUrl}` : '';
+  return `${title}\n\n${metaDescription}\n\nFull guide: ${articleUrl}${stay}\n\n${tags.slice(0, 3).map((t) => `#${t}`).join(' ')}`;
+}
+
+// The newest published hotel guide whose hotels are in `city`, or null.
+async function hotelGuideForCity(supabase: any, city: string): Promise<string | null> {
+  const { data: hotels } = await supabase.from('hotels').select('id').ilike('city', city.trim()).limit(200);
+  const ids = (hotels || []).map((h: any) => h.id);
+  if (!ids.length) return null;
+  const { data: guides } = await supabase
+    .from('seo_articles')
+    .select('slug')
+    .eq('status', 'published')
+    .eq('content_type', 'hotel')
+    .overlaps('hotel_ids', ids)
+    .order('published_at', { ascending: false })
+    .limit(1);
+  return guides?.[0]?.slug ?? null;
 }
 
 function buildInstagramCaption(opts: {
@@ -773,7 +794,16 @@ serve(async (req) => {
     }
 
     const tags = buildHashtags(article, city, trendingTags);
-    const fbCaption = buildFacebookCaption(article.title, article.meta_description || '', fbUrl, tags);
+    let fbStayUrl: string | null = null;
+    if (article.content_type === 'restaurant' && city) {
+      try {
+        const hotelSlug = await hotelGuideForCity(supabase, city);
+        if (hotelSlug) fbStayUrl = trackedArticleUrl(`${SITE_URL}/destinations/${hotelSlug}/`, 'facebook', utmCampaign);
+      } catch (e) {
+        console.log('Hotel guide lookup skipped:', e instanceof Error ? e.message : String(e));
+      }
+    }
+    const fbCaption = buildFacebookCaption(article.title, article.meta_description || '', fbUrl, tags, fbStayUrl, city);
     const igCaption = buildInstagramCaption({
       title: article.title, metaDescription: article.meta_description || '', city, contentType: article.content_type,
       placeNames, username: igUsername, credits, tags, slides: igSlides.length,

@@ -100,6 +100,23 @@ async function gscQuery(token: string, dimension: 'page' | 'query', startDate: s
   return (data.rows || []) as { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }[];
 }
 
+// Striking distance (2026-12-10): page x query rows, to see which searches a
+// page already ranks 4-20 for. Those are the cheapest wins: a title, intro or
+// FAQ that answers the exact query can move it onto the top of page 1.
+async function gscPageQueries(token: string, startDate: string, endDate: string) {
+  const res = await fetch(
+    `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(GSC_PROPERTY_ID)}/searchAnalytics/query`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ startDate, endDate, dimensions: ['page', 'query'], rowLimit: 5000 }),
+    },
+  );
+  if (!res.ok) throw new Error(`Search Console page/query ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = await res.json();
+  return (data.rows || []) as { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }[];
+}
+
 async function ga4ByPage(token: string, propertyId: string, startDate: string, endDate: string) {
   const res = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`, {
     method: 'POST',
@@ -412,6 +429,7 @@ serve(async (req) => {
     const gscEnd = fmt(daysAgo(3));
     const gscStart = fmt(daysAgo(3 + WINDOW_DAYS - 1));
     let queries: { keys: string[]; clicks: number; impressions: number }[] = [];
+    let pageQueries: { keys: string[]; clicks: number; impressions: number; position: number }[] = [];
     const gscCreds = Deno.env.get('GOOGLE_SEARCH_CONSOLE_CREDENTIALS');
     if (gscCreds) {
       try {
@@ -425,6 +443,8 @@ serve(async (req) => {
           s.gscClicks += r.clicks; s.gscImpressions += r.impressions; s.gscPosition = r.position;
         }
         queries = qs;
+        try { pageQueries = await gscPageQueries(token, gscStart, gscEnd); }
+        catch (e) { sources.search_console_page_queries = `error: ${e instanceof Error ? e.message : String(e)}`; }
         sources.search_console = `ok: ${pages.length} pages, ${qs.length} queries (${gscStart}..${gscEnd})`;
       } catch (e) { sources.search_console = `error: ${e instanceof Error ? e.message : String(e)}`; }
     } else sources.search_console = 'not configured (GOOGLE_SEARCH_CONSOLE_CREDENTIALS)';
@@ -657,6 +677,26 @@ serve(async (req) => {
     }
     suggestions.splice(5);
 
+    // Striking distance: per page, the searches it ranks 4-20 for, most
+    // impressions first. Read-only input for the SEO agent and for title /
+    // intro / FAQ work; nothing here changes a page.
+    const striking = new Map<string, { impressions: number; clicks: number; queries: { query: string; impressions: number; clicks: number; position: number }[] }>();
+    for (const r of pageQueries) {
+      if (r.position < 4 || r.position > 20 || r.impressions < 5) continue;
+      const path = normPath(r.keys[0]);
+      const e = striking.get(path) || { impressions: 0, clicks: 0, queries: [] };
+      e.impressions += r.impressions; e.clicks += r.clicks;
+      e.queries.push({ query: r.keys[1], impressions: r.impressions, clicks: r.clicks, position: Math.round(r.position * 10) / 10 });
+      striking.set(path, e);
+    }
+    const strikingDistance = [...striking.entries()]
+      .sort((x, y) => y[1].impressions - x[1].impressions)
+      .slice(0, 20)
+      .map(([path, e]) => ({
+        path, title: pathToArt.get(path)?.title || null, impressions: e.impressions, clicks: e.clicks,
+        queries: e.queries.sort((a, b) => b.impressions - a.impressions).slice(0, 8),
+      }));
+
     const topPages = [...stats.entries()]
       .map(([path, s]) => ({ path, ...s, value: Math.round(value(s) * 10) / 10 }))
       .sort((x, y) => y.value - x.value)
@@ -690,6 +730,7 @@ serve(async (req) => {
       instagram,
       inputs: {
         sources, window_days: WINDOW_DAYS, top_pages: topPages, cj,
+        striking_distance: strikingDistance,
         social: {
           sessions: socialPosts.reduce((n, p) => n + p.sessions, 0),
           booking_clicks: socialPosts.reduce((n, p) => n + p.bookingClicks, 0),

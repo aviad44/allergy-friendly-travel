@@ -139,6 +139,11 @@ const GlutenFree = () => {
             accommodation — dedicated gluten-free menus, celiac-aware kitchens, or confirmed cross-contamination
             precautions. Not a general "allergy friendly" claim — genuine gluten-specific evidence.
           </p>
+          <p className="mt-4">
+            <Link to="/gluten-free-hotels/" className="inline-flex items-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
+              Browse every gluten-free hotel by country →
+            </Link>
+          </p>
         </div>
       </section>
 

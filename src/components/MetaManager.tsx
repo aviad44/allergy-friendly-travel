@@ -39,9 +39,12 @@ const BASE_URL = "https://www.allergy-free-travel.com";
 // Central route metadata registry
 const routeMeta: Record<string, RouteMeta> = {
   "/": {
-    title: "Allergy-Friendly Travel Guide | Safe Hotels & Dining",
+    // 2026-12-10: the homepage's top Search Console queries are "allergy
+    // friendly hotels" / "allergy-friendly hotels" (position ~8), so the
+    // title now leads with that exact phrase.
+    title: "Allergy-Friendly Hotels & Restaurants | Real Guest Reviews",
     description:
-      "Find safe hotels and restaurants for food allergies. Expert travel guides for gluten-free, dairy-free, nut-free travelers. Book with confidence worldwide.",
+      "Find allergy-friendly hotels and restaurants backed by real guest reviews for gluten-free, nut-free and dairy-free travelers, plus free allergy translation cards.",
     image:
       "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
     type: "website",
@@ -137,9 +140,12 @@ const routeMeta: Record<string, RouteMeta> = {
   // snippet — a likely contributor to 0 clicks despite good average
   // Search Console position, per the 2026-10-03 GSC audit).
   "/destinations/flying-with-epipens": {
-    title: "Flying with EpiPens in Europe: Airport & Airline Rules",
+    // 2026-12-10: 1,000+ impressions / 28 days at position ~7 but a 1.5%
+    // CTR; searchers ask it as a question ("can i bring epinephrine
+    // injectors through airport security?"), so the title answers it.
+    title: "Can You Bring EpiPens on a Plane? Europe Airport & Airline Rules",
     description:
-      "A practical guide to flying with EpiPens and allergy medication across Europe — airport security, airline policies, and what to carry on board.",
+      "Yes: EpiPens go in your cabin bag. What European airport security and airlines allow, when you need a doctor's letter, and a free letter template.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/destinations/flying-with-epipens-north-america": {

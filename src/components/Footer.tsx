@@ -90,6 +90,11 @@ export const Footer = () => {
                   Gluten-Free &amp; Celiac Guide
                 </Link>
               </li>
+              <li>
+                <Link to="/gluten-free-hotels/" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                  Gluten-Free Hotels
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
