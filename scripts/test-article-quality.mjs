@@ -240,3 +240,22 @@ console.log('re-audit edit tests passed');
   assert.ok(r2.markdown.includes('can cater for gluten-free'), r2.markdown);
   console.log('softening guard: passed');
 }
+{
+  const { isAdviceSentence, applyClaimEdits } = await import('../supabase/functions/content-pipeline/quality.ts');
+  for (const t of [
+    "- Ask specifically about cross-contact at the buffet — shared serving spoons are a common gap.",
+    "- Confirm your resort's proximity to a hospital or clinic before booking if you're traveling with a severe allergy.",
+    "- For a food allergy (rather than a vegetarian diet), always confirm ingredient details directly with kitchen staff.",
+    "**Ask about cross-contamination**: As the Conrad Bangkok review shows, the best hotels discuss it.",
+    "- If you're combining a gluten and a dairy restriction, this hotel's approach is a useful sign.",
+    "- Carry a translated allergy card; German kitchen staff are generally accommodating.",
+  ]) assert.ok(isAdviceSentence(t), t);
+  for (const t of [
+    "The Pinnacle Hotel Harbourfront is an excellent choice for travelers with food allergies.",
+    "This restaurant stands out for its commitment to high-quality, safe food.",
+    "**Hotel Alpha**: staff are trained in allergen handling.",
+  ]) assert.ok(!isAdviceSentence(t), t);
+  const md = 'Intro.\n\n- Ask about cross-contact at the buffet before you eat anything.';
+  assert.equal(applyClaimEdits(md, [{ find: '- Ask about cross-contact at the buffet before you eat anything.', replace: '' }]).markdown, md);
+  console.log('advice protection: passed');
+}

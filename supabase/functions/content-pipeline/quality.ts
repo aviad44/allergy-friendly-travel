@@ -655,6 +655,17 @@ function locateSentence(md: string, find: string): { span: Span; whole: boolean 
   return { span: scored[0].s, whole: scored[0].cover >= 0.7 };
 }
 
+// Practical advice to the reader ("Ask about cross-contact at the buffet",
+// "Confirm the hospital distance before booking", "always confirm with the
+// kitchen") is never deleted or rewritten: it isn't a claim about a place,
+// and removing it makes a guide less safe. Seen in the first live batch
+// (Berlin, Jamaica, Prague), where the fact-check flagged such tips.
+const ADVICE_START = /^(ask|confirm|carry|bring|tell|inform|check|call|contact|email|request|pack|keep|always|never|don'?t|do not|avoid|consider|let|make sure|be sure|mention|download|learn|research|plan|notify|verify|double[- ]check|look for|note that|remember|if you|when you|before you|for a food allergy|for severe)/i;
+export function isAdviceSentence(text: string): boolean {
+  const t = text.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').replace(/\*\*/g, '').replace(/^[^:]{1,60}:\s*(?=\S)/, (label) => (ADVICE_START.test(label) ? label : '')).trim();
+  return ADVICE_START.test(t) || /\b(always|be sure to|make sure to|don't hesitate to)\s+(confirm|ask|tell|check|inform|carry|bring|verify|call|contact)\b/i.test(t);
+}
+
 function unsafeReplacement(replace: string, find: string): string | null {
   if (/https?:\/\/|www\.|\]\(/i.test(replace)) return 'replacement adds a link';
   if (/^\s*#/m.test(replace) || /\n/.test(replace)) return 'replacement adds a heading or line';
@@ -682,6 +693,7 @@ export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdow
     const loc = locateSentence(md, e.find.trim());
     if ('why' in loc) { skipped.push({ edit: e, why: loc.why }); continue; }
     const { span, whole } = loc;
+    if (isAdviceSentence(span.text)) { skipped.push({ edit: e, why: 'reader advice, kept' }); continue; }
     // Keep a leading bullet marker or bold label ("- ", "**Tip:** ") when the
     // sentence is rewritten rather than deleted.
     const prefix = (span.text.match(/^((?:[-*]|\d+\.)\s+)?(\*\*[^*]{1,40}\*\*:?\s*)?/)?.[0]) || '';
