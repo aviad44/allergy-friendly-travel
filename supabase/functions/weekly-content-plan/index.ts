@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { JWT } from "npm:google-auth-library@9";
+import { instagramResearch, type InstagramResearch } from "./instagram.ts";
 
 // Weekly feedback loop (2026-12-09, owner asked for the agent to pick next
 // week's articles and Facebook/Instagram promotions from real performance
@@ -501,6 +502,18 @@ serve(async (req) => {
       if (c && p.country && !countryOf.has(c.toLowerCase())) countryOf.set(c.toLowerCase(), p.country.trim());
     }
 
+    // --- Instagram research (read-only, see instagram.ts) ---
+    let instagram: InstagramResearch | null = null;
+    const igUserId = Deno.env.get('INSTAGRAM_BUSINESS_ACCOUNT_ID');
+    const fbPageToken = Deno.env.get('FACEBOOK_PAGE_ACCESS_TOKEN');
+    if (igUserId && fbPageToken && Deno.env.get('INSTAGRAM_RESEARCH_ENABLED') !== 'false') {
+      try {
+        instagram = await instagramResearch(igUserId, fbPageToken, countryOf);
+        sources.instagram = `ok: ${instagram.accounts_ok.length} accounts read, ${instagram.accounts_skipped.length} skipped`
+          + (instagram.own && 'error' in instagram.own ? `; own account: ${instagram.own.error}` : '');
+      } catch (e) { sources.instagram = `error: ${e instanceof Error ? e.message : String(e)}`; }
+    } else sources.instagram = 'not configured (INSTAGRAM_BUSINESS_ACCOUNT_ID / FACEBOOK_PAGE_ACCESS_TOKEN)';
+
     interface Art { slug: string; title: string; type: ContentType; city: string; country: string; s: PageStats; published_at: string; fb: string | null; ig: string | null }
     const arts: Art[] = [];
     for (const a of articles || []) {
@@ -560,6 +573,16 @@ serve(async (req) => {
         const score = d.impressions / 5 + d.clicks * 3;
         if (score < 3) continue;
         addCity(map, city, country, score, `Google searches like "${d.examples.join('", "')}" (${d.impressions} impressions) with no ${typeWord} guide for this city`);
+      }
+
+      // 2b) Social demand: destinations that leading allergy-travel accounts
+      //     on Instagram posted about lately, with no guide of this type yet.
+      //     Weighted low: a tie-breaker next to real search demand.
+      for (const c of instagram?.cities || []) {
+        if (!isRealCity(c.city, c.country) || hasArticle[type].has(c.city.toLowerCase())) continue;
+        const score = c.accounts * 2 + c.mentions;
+        if (score < 3) continue;
+        addCity(map, c.city, c.country, score, `mentioned in ${c.mentions} recent Instagram posts by ${c.accounts} leading allergy/celiac accounts; no ${typeWord} guide for this city`);
       }
 
       // 3) Grow: a guide of this type that already earns (booking clicks) or
@@ -664,6 +687,7 @@ serve(async (req) => {
       restaurant_cities: restaurantCities,
       promote,
       suggestions,
+      instagram,
       inputs: {
         sources, window_days: WINDOW_DAYS, top_pages: topPages, cj,
         social: {
@@ -689,6 +713,7 @@ serve(async (req) => {
       + `Restaurant cities: ${restaurantCities.map((c) => c.city).join(', ') || 'none'}. `
       + `Re-promote: ${promote.map((p) => p.slug).join(', ') || 'none'}. `
       + `Facebook/Instagram (UTM): ${socialPosts.reduce((n, p) => n + p.sessions, 0)} visits, ${socialPosts.reduce((n, p) => n + p.bookingClicks, 0)} booking clicks. `
+      + (instagram ? `Instagram: trending ${instagram.hashtags.slice(0, 5).map((h) => '#' + h.tag).join(' ') || 'none'}. ` : '')
       + (conversions ? `Booking clicks by source: ${conversions.channels.filter((c) => c.booking_clicks > 0).map((c) => `${c.channel} ${c.booking_clicks}`).join(', ') || 'none'}. ` : '')
       + `Sources: ${Object.entries(sources).map(([k, v]) => `${k} ${v.split(':')[0]}`).join(', ')}.`;
 

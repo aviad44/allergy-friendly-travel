@@ -515,6 +515,15 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: Migration `20261116120000_add_newsletter_issues.sql` (issues + per-subscriber deliveries, RLS on, no grants), Edge Function `newsletter-send` (+ `render.ts`), workflow `.github/workflows/newsletter-send.yml`, and one-click `List-Unsubscribe` support in `newsletter`. Go-live checklist: (1) set Supabase secret `NEWSLETTER_POSTAL_ADDRESS` (needs the user's mailing address); (2) after merge, run the workflow manually with `dry_run=true` and check `blocking_problems` is empty; (3) run it with `mode=test` and a real inbox, check rendering/links/unsubscribe in Gmail; (4) only then set `NEWSLETTER_LIVE_SEND=true`; the next Tuesday run sends. Stop switch: set `NEWSLETTER_LIVE_SEND` to anything else.
   - DoD: A real weekly issue reaches confirmed subscribers once, lists only real unsent articles, each subscriber gets at most one copy per issue even after an interrupted run, the Unsubscribe link and Gmail's one-click button both work, and `newsletter_issues` shows the sent/failed counts. Later: compare clicks (not opens, which Apple Mail privacy inflates) across send days/hours before changing the schedule.
 
+## Instagram
+
+- [x] Instagram growth stage 1: carousels, 5-hashtag captions, link-in-bio page, weekly own-account research
+  - RATIONALE: 8 followers and ~0.2 likes/post after 120 posts. Captions ended in an unclickable URL; single landscape images; Instagram caps hashtags at 5 since Dec 2025. Owner asked for growth without being involved, and explicitly not via automated likes/comments/follows (Meta terms, bans).
+  - HOW-TO: `social-poster` (carousel, `buildInstagramCaption`, `buildHashtags`), `weekly-content-plan/instagram.ts` -> `content_plan_weekly.instagram`, `/latest/` page. Details in `docs/instagram-growth.md` and CHANGELOG 2026-12-10.
+  - DoD: the next daily run publishes a carousel with 5 hashtags (check `pipeline_log` `social_post` and the profile); Monday's plan row has `instagram.own` filled.
+- [ ] Instagram stage 2 (needs owner): set the profile website to `https://www.allergy-free-travel.com/latest/` (API can't); request Meta App Review Advanced Access for `instagram_basic` + `instagram_manage_insights` so Business Discovery (competitor hashtags/destinations) starts working with no code change.
+  - DoD: `content_plan_weekly.instagram.accounts_ok` non-empty; GA4 shows `utm_campaign=bio` sessions.
+
 ---
 
 ## Weekly Rollout Plan

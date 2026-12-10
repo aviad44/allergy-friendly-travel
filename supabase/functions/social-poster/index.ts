@@ -194,8 +194,117 @@ function trackedArticleUrl(articleUrl: string, platform: 'facebook' | 'instagram
   return `${articleUrl}${articleUrl.includes('?') ? '&' : '?'}${params.toString()}`;
 }
 
-function buildCaption(title: string, metaDescription: string, articleUrl: string): string {
-  return `${title}\n\n${metaDescription}\n\nFull guide (link in profile / below): ${articleUrl}\n\n#AllergyFriendlyTravel #FoodAllergy #GlutenFreeTravel #CeliacTravel #TravelSafe`;
+// Instagram growth (2026-12-10). Instagram allows at most 5 hashtags per post
+// since Dec 2025, and caption links aren't clickable there. So:
+//   - exactly 5 hashtags: 2 niche anchors, 1 diet tag matched to the article,
+//     1 destination tag, 1 tag that leading allergy/celiac accounts used this
+//     month (weekly-content-plan -> content_plan_weekly.instagram.hashtags)
+//   - Instagram caption: hook, what's inside (the real place names from the
+//     article), a "save this" prompt, "link in bio" (the bio link is
+//     INSTAGRAM_BIO_URL / the profile's own website) and the photo credits
+//   - Facebook keeps the clickable link and gets 3 hashtags.
+const ANCHOR_TAGS = ['AllergyFriendlyTravel', 'FoodAllergyTravel'];
+
+function dietTag(text: string): string {
+  if (/gluten|celiac|coeliac/i.test(text)) return 'GlutenFreeTravel';
+  if (/peanut|tree nut|\bnut\b|nut-free|nut allergy/i.test(text)) return 'NutAllergy';
+  if (/dairy|milk|lactose/i.test(text)) return 'DairyFree';
+  return 'FoodAllergies';
+}
+
+function cityTag(city: string | null, contentType: string): string | null {
+  if (!city) return null;
+  const clean = city.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '');
+  if (clean.length < 3) return null;
+  return `${clean}${contentType === 'restaurant' ? 'Food' : 'Travel'}`;
+}
+
+function buildHashtags(article: any, city: string | null, trending: string[]): string[] {
+  const tags: string[] = [ANCHOR_TAGS[0], dietTag(`${article.title} ${article.meta_description || ''}`)];
+  const ct = cityTag(city, article.content_type);
+  if (ct) tags.push(ct);
+  tags.push(ANCHOR_TAGS[1]);
+  const have = new Set(tags.map((t) => t.toLowerCase()));
+  const trend = trending.find((t) => /^[a-z0-9_]{4,30}$/i.test(t) && !have.has(t.toLowerCase()));
+  if (trend) tags.push(trend);
+  else {
+    // No research data (Business Discovery not approved yet): rotate a few
+    // established niche tags by day so posts don't all carry the same five.
+    const rotation = ['CeliacTravel', 'AllergyMom', 'FoodAllergyAwareness', 'GlutenFreeEats', 'NutFreeTravel', 'TravelWithAllergies'];
+    const day = Math.floor(Date.now() / 86400000);
+    const pick = [0, 1, 2, 3, 4, 5].map((i) => rotation[(day + i) % rotation.length]).find((t) => !have.has(t.toLowerCase()));
+    if (pick) tags.push(pick);
+  }
+  return tags.slice(0, 5);
+}
+
+function buildFacebookCaption(title: string, metaDescription: string, articleUrl: string, tags: string[]): string {
+  return `${title}\n\n${metaDescription}\n\nFull guide: ${articleUrl}\n\n${tags.slice(0, 3).map((t) => `#${t}`).join(' ')}`;
+}
+
+function buildInstagramCaption(opts: {
+  title: string; metaDescription: string; city: string | null; contentType: string;
+  placeNames: string[]; username: string | null; credits: string[]; tags: string[]; slides: number;
+}): string {
+  const lines: string[] = [opts.title, '', opts.metaDescription];
+  if (opts.placeNames.length > 0) {
+    lines.push('', opts.contentType === 'restaurant' ? '🍽️ In this guide:' : '🏨 In this guide:');
+    for (const n of opts.placeNames) lines.push(`• ${n}`);
+  }
+  lines.push('', '💬 Every pick comes with real guest reviews about their allergy experience. Always confirm with the venue before you go.');
+  if (opts.slides > 1) lines.push('👉 Swipe for more of ' + (opts.city || 'the destination'));
+  lines.push('📌 Save this for your trip and send it to your travel buddy.');
+  lines.push(`🔗 Full guide: link in bio${opts.username ? ` (@${opts.username})` : ''}${opts.city ? `, look for "${opts.city}"` : ''}`);
+  if (opts.credits.length > 0) lines.push('', `📷 ${opts.credits.join(', ')}`);
+  lines.push('', opts.tags.map((t) => `#${t}`).join(' '));
+  return lines.join('\n');
+}
+
+// Instagram only takes JPEG between 4:5 and 1.91:1. Unsplash serves through
+// imgix, so any images.unsplash.com URL can be re-cropped to 1080x1350 (4:5
+// portrait, the format that takes the most feed space). Other hosts are
+// returned unchanged (single-image post only).
+function instagramCrop(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== 'images.unsplash.com') return null;
+    for (const k of ['w', 'h', 'fit', 'crop', 'fm', 'q', 'dpr', 'cs']) u.searchParams.delete(k);
+    u.searchParams.set('w', '1080'); u.searchParams.set('h', '1350');
+    u.searchParams.set('fit', 'crop'); u.searchParams.set('crop', 'entropy');
+    u.searchParams.set('fm', 'jpg'); u.searchParams.set('q', '80');
+    return u.toString();
+  } catch { return null; }
+}
+
+// Up to `max` extra Unsplash photos of the destination for carousel slides.
+// Same moody-photo filter and scoring as the hero pick; each used photo gets
+// Unsplash's required download ping.
+async function fetchCarouselPhotos(city: string, unsplashKey: string, max: number, excludeUrl?: string | null): Promise<{ url: string; name: string }[]> {
+  try {
+    const [a, b] = await Promise.all([
+      fetchUnsplashCandidates(`${city} skyline`, unsplashKey),
+      fetchUnsplashCandidates(city, unsplashKey),
+    ]);
+    const seen = new Set<string>();
+    const exclude = excludeUrl ? excludeUrl.split('?')[0] : null;
+    const pool = [...a, ...b].filter((p: any) => {
+      if (!p?.id || seen.has(p.id) || isMoodyPhoto(p.alt_description)) return false;
+      if (exclude && String(p.urls?.raw || '').split('?')[0] === exclude) return false;
+      seen.add(p.id);
+      return true;
+    }).sort((x: any, y: any) => photoScore(y) - photoScore(x)).slice(0, max);
+    for (const p of pool) await confirmUnsplashDownload(p, unsplashKey);
+    return pool.map((p: any) => ({ url: p.urls.raw, name: p.user?.name || 'Unsplash' }));
+  } catch (err) {
+    console.error('Carousel photos error (non-fatal):', err);
+    return [];
+  }
+}
+
+function creditName(credit: string | null): string | null {
+  if (!credit) return null;
+  const m = credit.match(/^Photo by (.+?) on (Unsplash|Pixabay)/);
+  return m ? `${m[1]} / ${m[2]}` : null;
 }
 
 // Google Places Photos are licensed for showing a specific place's own photo
@@ -318,6 +427,43 @@ async function postToInstagram(igUserId: string, pageToken: string, imageUrl: st
     console.error('Instagram publish failed:', publishBody);
     return { ok: false, detail: `publish: ${JSON.stringify(publishBody).slice(0, 300)}` };
   }
+  return { ok: true, detail: JSON.stringify(publishBody) };
+}
+
+// Carousel: one container per slide (is_carousel_item), then a CAROUSEL
+// container with the caption, then publish. 2-10 slides, all JPEG.
+async function postCarouselToInstagram(igUserId: string, pageToken: string, imageUrls: string[], caption: string, placeId?: string | null): Promise<{ ok: boolean; detail: string }> {
+  const children: string[] = [];
+  for (const url of imageUrls) {
+    const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${igUserId}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: url, is_carousel_item: true, access_token: pageToken }),
+    });
+    const body = await res.json();
+    if (!res.ok || !body.id) return { ok: false, detail: `carousel item: ${JSON.stringify(body).slice(0, 300)}` };
+    const ready = await waitForMediaReady(body.id, pageToken);
+    if (!ready.ready) return { ok: false, detail: `carousel item not ready: ${ready.detail}` };
+    children.push(body.id);
+  }
+  const parent: Record<string, string> = { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: pageToken };
+  if (placeId) parent.location_id = placeId;
+  const createRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${igUserId}/media`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(parent),
+  });
+  const createBody = await createRes.json();
+  if (!createRes.ok || !createBody.id) return { ok: false, detail: `carousel create: ${JSON.stringify(createBody).slice(0, 300)}` };
+  const ready = await waitForMediaReady(createBody.id, pageToken);
+  if (!ready.ready) return { ok: false, detail: `carousel not ready: ${ready.detail}` };
+  const publishRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${igUserId}/media_publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ creation_id: createBody.id, access_token: pageToken }),
+  });
+  const publishBody = await publishRes.json();
+  if (!publishRes.ok) return { ok: false, detail: `carousel publish: ${JSON.stringify(publishBody).slice(0, 300)}` };
   return { ok: true, detail: JSON.stringify(publishBody) };
 }
 
@@ -454,16 +600,27 @@ serve(async (req) => {
   // the last 28 days. Off switch: Supabase secret SOCIAL_BOOSTS_ENABLED=false,
   // or set the plan's boost_days to '{}'. Manual `slugs` runs never boost.
   let boostPlan: { id: string; boosts: any[] } | null = null;
+  // Latest plan (last 7 days): boosts below, plus Instagram research
+  // (trending hashtags, our username / bio link) for captions.
+  let plan: any = null;
+  try {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const { data } = await supabase
+      .from('content_plan_weekly')
+      .select('id, promote, boost_days, boosts, instagram')
+      .gte('week_start', since)
+      .order('week_start', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    plan = data;
+  } catch (e) {
+    console.log('Weekly plan read skipped:', e instanceof Error ? e.message : String(e));
+  }
+  const trendingTags: string[] = ((plan?.instagram?.hashtags || []) as any[]).map((h) => String(h?.tag || '')).filter(Boolean);
+  const igUsername: string | null = plan?.instagram?.own?.username || Deno.env.get('INSTAGRAM_USERNAME') || null;
+  const carouselEnabled = Deno.env.get('INSTAGRAM_CAROUSEL_ENABLED') !== 'false';
   if (!targetSlugs && Deno.env.get('SOCIAL_BOOSTS_ENABLED') !== 'false') {
     try {
-      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const { data: plan } = await supabase
-        .from('content_plan_weekly')
-        .select('id, promote, boost_days, boosts')
-        .gte('week_start', since)
-        .order('week_start', { ascending: false })
-        .limit(1)
-        .maybeSingle();
       const isoDow = new Date().getUTCDay() || 7;
       const today = new Date().toISOString().slice(0, 10);
       const boosts: any[] = Array.isArray(plan?.boosts) ? plan!.boosts : [];
@@ -584,8 +741,43 @@ serve(async (req) => {
       continue;
     }
 
-    const fbCaption = buildCaption(article.title, article.meta_description || '', fbUrl);
-    const igCaption = buildCaption(article.title, article.meta_description || '', igUrl);
+    // Real place names from the article's own linked hotels/restaurants.
+    let placeNames: string[] = [];
+    if (placeIds && placeIds.length > 0) {
+      const { data: named } = await supabase.from(placeTable).select('id, name').in('id', placeIds.slice(0, 8));
+      const byId = new Map((named || []).map((p: any) => [p.id, String(p.name || '').trim()]));
+      placeNames = placeIds.slice(0, 8).map((id: string) => byId.get(id)).filter((n: string | undefined): n is string => !!n).slice(0, 5);
+    }
+
+    // Instagram slides: the hero cropped to 4:5, plus up to 3 more photos of
+    // the destination when the hero is an Unsplash photo (carousel). Else the
+    // original single image.
+    const igSlides: string[] = [];
+    const credits: string[] = [];
+    const heroCrop = instagramCrop(imageUrl);
+    if (heroCrop) {
+      igSlides.push(heroCrop);
+      const c = creditName(imageCredit);
+      if (c) credits.push(c);
+      const willPostInstagram = !!igUserId && (!article.posted_to_instagram_at || isBoost);
+      if (carouselEnabled && willPostInstagram && city && unsplashKey) {
+        const extra = await fetchCarouselPhotos(city, unsplashKey, 3, imageUrl);
+        for (const p of extra) {
+          const crop = instagramCrop(p.url);
+          if (crop) { igSlides.push(crop); const c2 = `${p.name} / Unsplash`; if (!credits.includes(c2)) credits.push(c2); }
+        }
+      }
+    } else {
+      const c = creditName(imageCredit);
+      if (c) credits.push(c);
+    }
+
+    const tags = buildHashtags(article, city, trendingTags);
+    const fbCaption = buildFacebookCaption(article.title, article.meta_description || '', fbUrl, tags);
+    const igCaption = buildInstagramCaption({
+      title: article.title, metaDescription: article.meta_description || '', city, contentType: article.content_type,
+      placeNames, username: igUsername, credits, tags, slides: igSlides.length,
+    });
 
     // Best-effort location tag — same Facebook Place ID system backs both
     // platforms' tagging, so one lookup covers both posts below. Tried live
@@ -624,7 +816,14 @@ serve(async (req) => {
     if (article.posted_to_instagram_at && !isBoost) {
       results.instagram = 'already posted';
     } else if (igUserId && fbPageToken) {
-      const igResult = await postToInstagram(igUserId, fbPageToken, imageUrl, igCaption, place?.id);
+      let igResult = igSlides.length >= 2
+        ? await postCarouselToInstagram(igUserId, fbPageToken, igSlides, igCaption, place?.id)
+        : await postToInstagram(igUserId, fbPageToken, igSlides[0] || imageUrl, igCaption, place?.id);
+      // A failed carousel falls back to the single original photo once.
+      if (!igResult.ok && igSlides.length >= 2) {
+        console.error('Carousel failed, falling back to single image:', igResult.detail);
+        igResult = await postToInstagram(igUserId, fbPageToken, igSlides[0], igCaption, place?.id);
+      }
       if (igResult.ok) {
         if (!isBoost) await supabase.from('seo_articles').update({ posted_to_instagram_at: new Date().toISOString() }).eq('id', article.id);
         results.instagram = place ? `posted (tagged: ${place.name})` : 'posted (no location match)';
