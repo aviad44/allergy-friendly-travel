@@ -589,7 +589,7 @@ export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdow
   // Tidy what deletions leave behind: empty bullets, double spaces, 3+ newlines.
   md = md
     .replace(/^[ \t]*[-*][ \t]*$/gm, '')
-    .replace(/(\S)[ \t]{2,}/g, '$1 ')
+    .replace(/(\S)[ \t]{2,}(?=\S)/g, '$1 ')
     .replace(/^ (?=\S)/gm, '')
     .replace(/ +([.,;:!?])/g, '$1')
     .replace(/\n{3,}/g, '\n\n');
