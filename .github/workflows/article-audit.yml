@@ -1,8 +1,8 @@
 name: Article audit (re-check published guides)
 
 # Runs content-pipeline's quality fact-check over articles that are ALREADY
-# published (action "audit", see handleAudit in
-# supabase/functions/content-pipeline/index.ts) and applies only the safe
+# published (Edge Function article-audit, see
+# supabase/functions/article-audit/index.ts) and applies only the safe
 # automatic fixes: unwrap links written inside the text, soften/remove
 # allergen claims the real reviews don't support (exact sentence edits,
 # re-checked before they're kept), add a missing "confirm with the
@@ -69,7 +69,7 @@ jobs:
             i=$((i+1))
             BODY=$(jq -n --argjson dry "$DRY" --argjson limit "$BATCH_SIZE" --arg slug "$SLUG" \
               '{action: "audit", dry_run: $dry, limit: $limit} + (if $slug != "" then {slug: $slug} else {} end)')
-            RESP=$(curl -sS --max-time 400 -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
+            RESP=$(curl -sS --max-time 400 -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/article-audit" \
               -H "Content-Type: application/json" -H "apikey: $SUPABASE_ANON_KEY" \
               -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "x-cron-secret: $CRON_SHARED_SECRET" \
               -d "$BODY" || printf '\n000')
