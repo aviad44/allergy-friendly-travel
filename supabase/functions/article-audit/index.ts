@@ -59,7 +59,7 @@ async function loadEntities(supabase: any, contentType: 'hotel' | 'restaurant', 
 //   - allergen claims the real reviews don't support are softened or
 //     removed with exact sentence-level edits (applyClaimEdits), then the
 //     article is fact-checked again; the edit is kept only if it reduced the
-//     problems. Up to two rounds.
+//     problems. Up to three rounds.
 //   - a missing "confirm with the hotel/restaurant" reminder is appended
 // Nothing is ever unpublished, and titles/meta/structure are never changed
 // (reported only). Evidence includes stored Tripadvisor reviews too: a claim
@@ -93,7 +93,7 @@ async function auditOne(supabase: any, art: any, openaiKey: string, dryRun: bool
   const skippedAll: any[] = [];
   let rounds = 0;
   const total = (r: QualityReport) => { const c = allergenCounts(r); return c.high * 3 + c.absolute * 3 + c.low; };
-  while (rounds < 2 && total(current) > 0) {
+  while (rounds < 3 && total(current) > 0) {
     rounds++;
     const problems = allergenProblems(current);
     let edits: ClaimEdit[] = [];
@@ -108,7 +108,7 @@ async function auditOne(supabase: any, art: any, openaiKey: string, dryRun: bool
       });
       if (!res.ok) throw new Error(`OpenAI ${res.status}`);
       const data = await res.json();
-      edits = parseClaimEdits(data?.choices?.[0]?.message?.content || '');
+      edits = parseClaimEdits(data?.choices?.[0]?.message?.content || '', md);
     } catch (err) {
       console.error(`Audit fix request failed for ${art.slug}:`, describeError(err));
       break;
@@ -200,6 +200,7 @@ async function handleAudit(supabase: any, body: any, openaiKey: string | undefin
         unsupported_before: b, unsupported_after: a,
         edits: (r.edits || []).map((e: ClaimEdit) => ({ find: e.find.slice(0, 240), replace: e.replace.slice(0, 240) })),
         skipped: r.skipped || [], links_removed: !!r.linksRemoved, reminder_added: !!r.reminderAdded,
+        remaining_claims: r.after?.judge?.ok ? r.after.judge.claims.filter((c: any) => !c.supported).map((c: any) => `${c.severity} [${c.entity || '-'}] ${c.claim}`) : [],
         structure: r.after ? r.after.parts.structure.findings.map((f: any) => f.message) : [],
         error: r.error,
       };
