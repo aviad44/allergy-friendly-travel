@@ -180,3 +180,28 @@ console.log('article quality gate: all tests passed');
   assert.equal((await checkCjRedirect('https://www.booking.com/x', f('https://example.com/parked'))).ok, false);
 }
 console.log('link unwrapping + revision prompt + CJ redirect: passed');
+
+// --- re-audit: exact sentence edits on published articles ---
+{
+  const { applyClaimEdits, parseClaimEdits, allergenProblems } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const md = `## Hotel Alpha\nThe kitchen is completely safe for nut allergies. Staff were careful with celiac disease.\n\n## Beta Inn\n- They use a separate fryer for gluten-free food.\n- Gluten-free bread at breakfast.`;
+  const edits = parseClaimEdits(JSON.stringify({ edits: [
+    { find: 'The kitchen is completely safe for nut allergies.', replace: '' },
+    { find: '- They use a separate fryer for gluten-free food.', replace: '' },
+    { find: 'not in the article at all here', replace: 'x' },
+    { find: 'Gluten-free bread at breakfast.', replace: 'Gluten-free bread at breakfast, see https://example.com' },
+    { find: '## Hotel Alpha', replace: '## Hotel A' },
+    { find: 'Staff were careful with celiac disease.', replace: 'Staff were careful with celiac disease and every allergy you could ever imagine, guaranteed safe for everyone.' },
+  ] }));
+  const r = applyClaimEdits(md, edits);
+  assert.equal(r.applied.length, 2);
+  assert.equal(r.skipped.length, 4);
+  assert.ok(!r.markdown.includes('completely safe'));
+  assert.ok(!r.markdown.includes('separate fryer'));
+  assert.ok(r.markdown.includes('## Hotel Alpha\nStaff were careful with celiac disease.'), r.markdown);
+  assert.ok(!/^\s*-\s*$/m.test(r.markdown));
+  assert.deepEqual(parseClaimEdits('not json'), []);
+  const rep = parseJudgeResponse(JSON.stringify({ claims: [{ claim: 'nut safe', entity: 'Hotel Alpha', supported: false, severity: 'high' }], has_confirm_reminder: false }), 'm');
+  assert.equal(allergenProblems({ judge: rep, blockers: [] }).length, 1);
+}
+console.log('re-audit edit tests passed');

@@ -508,3 +508,104 @@ export function summarize(r: QualityReport): string {
   for (const p of ['allergen', 'links', 'structure'] as const) for (const f of r.parts[p].findings) lines.push(`${f.points ?? ''} ${f.message}`.trim());
   return lines.join('\n');
 }
+
+// ---------- re-audit of already-published articles (2026-12-09) ----------
+// Existing guides rank and get traffic, so they are NOT rewritten wholesale
+// the way a failing new draft is. The fix is a list of exact sentence-level
+// edits: the model may only soften or remove the sentences the fact-check
+// flagged, and each edit is applied only if its `find` text occurs exactly
+// once. Everything else in the article stays byte-for-byte the same.
+
+export type ClaimEdit = { find: string; replace: string };
+
+// Unsupported claims (any severity) plus absolute safety promises.
+export function allergenProblems(r: QualityReport): string[] {
+  const out: string[] = [];
+  if (r.judge?.ok) {
+    for (const c of r.judge.claims.filter((c) => !c.supported)) {
+      out.push(`${c.severity === 'high' ? 'NOT SUPPORTED' : 'OVERSTATED'}${c.entity ? ` [${c.entity}]` : ''}: "${c.claim}"${c.reason ? ` (${c.reason})` : ''}`);
+    }
+  }
+  for (const b of r.blockers.filter((b) => b.code === 'absolute-safety-claim')) out.push(`ABSOLUTE SAFETY PROMISE: ${b.message}`);
+  return out;
+}
+
+export function buildClaimFixPrompt(article: ArticleInput, entities: Entity[], city: string, problems: string[]): string {
+  const evidence = entities.map((e, i) => `Place ${i + 1}: ${e.name}\nReal review excerpt(s): "${e.evidence}"`).join('\n\n');
+  return `You are correcting a PUBLISHED travel article about ${city} on a FOOD-ALLERGY website (anaphylaxis risk). A fact-check compared it with the real review excerpts below and found the claims listed under PROBLEMS.
+
+Fix ONLY those claims, with the smallest possible edits:
+- For each problem, find the exact sentence (or phrase) in the article that makes the claim and either soften it to exactly what that place's excerpt says, or delete it if the excerpt says nothing like it.
+- "find" must be copied EXACTLY, character for character, from the article (including markdown like ** or -). Keep it to one sentence or bullet line.
+- "replace" is the corrected text, or "" to delete. Never add a new fact, place, allergen, practice, quote, number or link. Never write "100% safe", "guaranteed", "risk-free" or similar.
+- Leave every other sentence alone. Do not fix style, structure or headings.
+
+PROBLEMS:
+${problems.map((p) => `- ${p}`).join('\n')}
+
+EVIDENCE:
+${evidence}
+
+ARTICLE:
+${article.content_markdown}
+
+Return ONLY JSON: {"edits":[{"find":"exact text from the article","replace":"corrected text or empty"}]}`;
+}
+
+export function parseClaimEdits(raw: string): ClaimEdit[] {
+  try {
+    const obj = JSON.parse(String(raw || '').replace(/```json\s*/g, '').replace(/```\s*/g, ''));
+    if (!Array.isArray(obj?.edits)) return [];
+    return obj.edits
+      .filter((e: any) => typeof e?.find === 'string' && typeof e?.replace === 'string')
+      .map((e: any) => ({ find: e.find, replace: e.replace }));
+  } catch {
+    return [];
+  }
+}
+
+// Deterministic application. An edit is skipped (never guessed at) when its
+// text isn't found exactly once, when it would add a URL, when it touches a
+// heading, or when the replacement is much longer than the original (a
+// "softening" that grows the text is adding content).
+export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdown: string; applied: ClaimEdit[]; skipped: { edit: ClaimEdit; why: string }[] } {
+  let md = markdown;
+  const applied: ClaimEdit[] = [];
+  const skipped: { edit: ClaimEdit; why: string }[] = [];
+  for (const e of edits.slice(0, 30)) {
+    const find = e.find;
+    const replace = e.replace.trim();
+    if (find.trim().length < 12) { skipped.push({ edit: e, why: 'find too short' }); continue; }
+    if (/https?:\/\/|www\.|\]\(/i.test(replace)) { skipped.push({ edit: e, why: 'replacement adds a link' }); continue; }
+    if (/^\s*#/m.test(find) || /^\s*#/m.test(replace)) { skipped.push({ edit: e, why: 'touches a heading' }); continue; }
+    if (replace.length > find.length * 1.3 + 20) { skipped.push({ edit: e, why: 'replacement longer than original' }); continue; }
+    if (findAbsoluteSafetyClaims(replace).length) { skipped.push({ edit: e, why: 'replacement makes a safety promise' }); continue; }
+    const first = md.indexOf(find);
+    if (first === -1) { skipped.push({ edit: e, why: 'text not found' }); continue; }
+    if (md.indexOf(find, first + 1) !== -1) { skipped.push({ edit: e, why: 'text not unique' }); continue; }
+    md = md.slice(0, first) + replace + md.slice(first + find.length);
+    applied.push(e);
+  }
+  // Tidy what deletions leave behind: empty bullets, double spaces, 3+ newlines.
+  md = md
+    .replace(/^[ \t]*[-*][ \t]*$/gm, '')
+    .replace(/(\S)[ \t]{2,}(?=\S)/g, '$1 ')
+    .replace(/^ (?=\S)/gm, '')
+    .replace(/ +([.,;:!?])/g, '$1')
+    .replace(/\n{3,}/g, '\n\n');
+  return { markdown: md, applied, skipped };
+}
+
+export const CONFIRM_REMINDER_PARAGRAPH =
+  '**Before you go:** reviews describe individual guests\' experiences, and kitchens, staff and menus change. Always confirm your allergy needs directly with the hotel or restaurant before booking or visiting.';
+
+// Allergen-only verdict used by the re-audit (structure/title issues on old
+// articles are reported, never auto-changed).
+export function allergenCounts(r: QualityReport) {
+  const unsupported = r.judge?.ok ? r.judge.claims.filter((c) => !c.supported) : [];
+  return {
+    high: unsupported.filter((c) => c.severity === 'high').length,
+    low: unsupported.filter((c) => c.severity === 'low').length,
+    absolute: r.blockers.filter((b) => b.code === 'absolute-safety-claim').length,
+  };
+}
