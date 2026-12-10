@@ -1,0 +1,118 @@
+name: Article audit (re-check published guides)
+
+# Runs content-pipeline's quality fact-check over articles that are ALREADY
+# published (action "audit", see handleAudit in
+# supabase/functions/content-pipeline/index.ts) and applies only the safe
+# automatic fixes: unwrap links written inside the text, soften/remove
+# allergen claims the real reviews don't support (exact sentence edits,
+# re-checked before they're kept), add a missing "confirm with the
+# hotel/restaurant" reminder. Never unpublishes; never changes titles, meta
+# descriptions or structure. Articles audited in the last 30 days are
+# skipped, so re-running just continues where the last run stopped.
+# Cost: OpenAI gpt-4o-mini only (no Google/Tripadvisor calls).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = report only (one batch, nothing saved)"
+        type: boolean
+        default: true
+      batch_size:
+        description: "Articles per call (1-8)"
+        type: string
+        default: "4"
+      max_batches:
+        description: "Stop after this many calls"
+        type: string
+        default: "60"
+      slug:
+        description: "Optional: audit just this one article"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: article-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit published articles
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run audit batches
+        id: run
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BATCH_SIZE: ${{ inputs.batch_size }}
+          MAX_BATCHES: ${{ inputs.max_batches }}
+          SLUG: ${{ inputs.slug }}
+        run: |
+          set -euo pipefail
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          if ! printf '%s' "$BATCH_SIZE" | grep -qE '^[0-9]+$'; then BATCH_SIZE=4; fi
+          if ! printf '%s' "$MAX_BATCHES" | grep -qE '^[0-9]+$'; then MAX_BATCHES=60; fi
+          if [ -n "$SLUG" ] && ! printf '%s' "$SLUG" | grep -qE '^[a-z0-9-]+$'; then echo "::error::Invalid slug"; exit 1; fi
+          DRY=$([ "$DRY_RUN" = "true" ] && echo true || echo false)
+          OUT="$RUNNER_TEMP/audit"; mkdir -p "$OUT"; : > "$OUT/results.jsonl"
+          i=0; failures=0
+          while [ "$i" -lt "$MAX_BATCHES" ]; do
+            i=$((i+1))
+            BODY=$(jq -n --argjson dry "$DRY" --argjson limit "$BATCH_SIZE" --arg slug "$SLUG" \
+              '{action: "audit", dry_run: $dry, limit: $limit} + (if $slug != "" then {slug: $slug} else {} end)')
+            RESP=$(curl -sS --max-time 400 -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
+              -H "Content-Type: application/json" -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "x-cron-secret: $CRON_SHARED_SECRET" \
+              -d "$BODY" || printf '\n000')
+            CODE=$(echo "$RESP" | tail -n1); JSON=$(echo "$RESP" | sed '$d')
+            if [ "$CODE" -ge 400 ] || [ "$CODE" = "000" ] || ! echo "$JSON" | jq -e .results >/dev/null 2>&1; then
+              echo "::warning::batch $i: HTTP $CODE $(echo "$JSON" | head -c 300)"
+              failures=$((failures+1)); [ "$failures" -ge 3 ] && break
+              sleep 10; continue
+            fi
+            failures=0
+            echo "$JSON" | jq -c '.results[]' >> "$OUT/results.jsonl"
+            REM=$(echo "$JSON" | jq -r '.remaining')
+            echo "batch $i: $(echo "$JSON" | jq -r '[.results[] | "\(.slug)=\(.decision)"] | join(" ")') | remaining $REM"
+            if [ "$DRY" = "true" ] || [ -n "$SLUG" ] || [ "$REM" = "0" ]; then break; fi
+          done
+          CHANGED=$(jq -s '[.[] | select(.changed)] | length' "$OUT/results.jsonl")
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Article audit ($([ "$DRY" = "true" ] && echo 'dry run' || echo 'live'))"
+            jq -s -r '
+              "Audited: \(length) · fixed: \([.[]|select(.decision=="audit_fixed")]|length) · still flagged: \([.[]|select(.decision=="audit_partial")]|length) · clean: \([.[]|select(.decision=="audit_clean")]|length) · errors: \([.[]|select(.decision=="audit_error")]|length)",
+              "",
+              "| Article | Result | Unsupported claims before → after (high/low/absolute) | Edits | Reminder added |",
+              "|---|---|---|---|---|",
+              (.[] | "| \(.slug) | \(.decision) | \(.unsupported_before // {} | "\(.high // "-")/\(.low // "-")/\(.absolute // "-")") → \(.unsupported_after // {} | "\(.high // "-")/\(.low // "-")/\(.absolute // "-")") | \(.edits|length? // 0) | \(.reminder_added // false) |")
+            ' "$OUT/results.jsonl"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-audit-results
+          path: ${{ runner.temp }}/audit/results.jsonl
+          if-no-files-found: ignore
+
+      - name: Trigger Netlify rebuild
+        if: inputs.dry_run == false && steps.run.outputs.changed != '0' && success()
+        env:
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          if [ -z "$NETLIFY_BUILD_HOOK_URL" ]; then
+            echo "::warning::NETLIFY_BUILD_HOOK_URL not set — fixes are live client-side, prerendered pages refresh on the next build"
+            exit 0
+          fi
+          curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
