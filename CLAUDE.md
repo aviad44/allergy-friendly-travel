@@ -119,7 +119,9 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   unchanged), up to 3 proven articles `social-poster` re-posts on the plan's
   `boost_days` (default Wed + Sat, logged `social_boost`, off switch
   `SOCIAL_BOOSTS_ENABLED=false`), and low-CTR title suggestions (never
-  auto-applied). CJ commissions are optional context once
+  auto-applied), plus a Booking-click conversion report by channel and
+  article (`inputs.conversions`, printed by `reports.site_daily()` on
+  Tuesdays from 2026-12-22). CJ commissions are optional context once
   `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` secrets exist.
 - **Social posts never redistribute Google Places Photos.** They're
   licensed for on-site display in the context of Places API results (with

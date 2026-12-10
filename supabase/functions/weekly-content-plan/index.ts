@@ -162,6 +162,186 @@ async function ga4SocialPosts(token: string, propertyId: string, startDate: stri
   return [...byKey.values()].sort((a, b) => b.bookingClicks - a.bookingClicks || b.sessions - a.sessions);
 }
 
+// --- Conversion report (2026-12-09) ---
+// Which traffic sources and which articles bring hotel_booking_click events
+// (every one is a click on our CJ Booking.com link; CJ's own API isn't
+// connected, so clicks stand in for revenue). GA4 sessions and booking
+// clicks per session source/medium/channel group, and per landing page.
+// Stored in inputs.conversions; reports.site_daily() shows it on Tuesdays
+// from 2026-12-22 (two weeks after the Facebook/Instagram UTM tags went live
+// on 2026-12-09, so posts have data).
+const CONVERSIONS_REPORT_FROM = '2026-12-21';
+// Same list as ga4-report's AI_SOURCE_REGEX. Google AI Overviews clicks are
+// counted by GA4 as google/organic and can't be split out.
+const AI_SOURCE_RE = /(chatgpt|openai|perplexity|copilot|gemini\.google|bard\.google|claude\.ai|you\.com|phind|deepseek|meta\.ai)/i;
+
+type Channel = 'google_organic' | 'ai_search' | 'other_search' | 'facebook' | 'instagram' | 'pinterest' | 'other_social' | 'email' | 'direct' | 'referral' | 'other';
+const CHANNEL_HE: Record<Channel, string> = {
+  google_organic: 'גוגל אורגני',
+  ai_search: 'מנועי AI (ChatGPT וכו׳)',
+  other_search: 'מנועי חיפוש אחרים',
+  facebook: 'פייסבוק',
+  instagram: 'אינסטגרם',
+  pinterest: 'פינטרסט',
+  other_social: 'רשתות אחרות',
+  email: 'ניוזלטר/מייל',
+  direct: 'ישיר',
+  referral: 'אתרים מפנים',
+  other: 'אחר',
+};
+
+function channelOf(source: string, medium: string, group: string): Channel {
+  const s = source.toLowerCase(); const m = medium.toLowerCase(); const g = group.toLowerCase();
+  if (AI_SOURCE_RE.test(s)) return 'ai_search';
+  if (/facebook|^fb$|^m\.facebook|^l\.facebook/.test(s)) return 'facebook';
+  if (/instagram|^ig$/.test(s)) return 'instagram';
+  if (/pinterest/.test(s)) return 'pinterest';
+  if (s === 'google' && m === 'organic') return 'google_organic';
+  if (g.includes('organic search') || m === 'organic') return 'other_search';
+  if (g.includes('social')) return 'other_social';
+  if (g === 'email' || m === 'email' || /newsletter/.test(s)) return 'email';
+  if (g === 'direct') return 'direct';
+  if (g === 'referral' || m === 'referral') return 'referral';
+  return 'other';
+}
+
+interface ChannelRow { channel: Channel; label: string; sessions: number; booking_clicks: number; rate: number; share: number; top_sources: string[] }
+interface ArticleConv { page: string; booking_clicks: number; sessions: number; by_channel: Partial<Record<Channel, number>>; main_channel: Channel | null }
+
+async function ga4Conversions(token: string, propertyId: string, startDate: string, endDate: string) {
+  const run = async (dims: string[], metric: string, clicksOnly: boolean, limit: string) => {
+    const res = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate, endDate }],
+        dimensions: dims.map((name) => ({ name })),
+        metrics: [{ name: metric }],
+        ...(clicksOnly ? { dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { value: 'hotel_booking_click' } } } } : {}),
+        limit,
+      }),
+    });
+    if (!res.ok) throw new Error(`Analytics Data API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (((await res.json()).rows || []) as any[]).map((r) => ({
+      d: r.dimensionValues.map((x: any) => x.value as string),
+      n: parseInt(r.metricValues[0].value, 10) || 0,
+    }));
+  };
+  const srcDims = ['sessionSource', 'sessionMedium', 'sessionDefaultChannelGroup'];
+  const pageDims = ['landingPage', 'sessionSource', 'sessionMedium', 'sessionDefaultChannelGroup'];
+  const [srcSessions, srcClicks, pageSessions, pageClicks] = await Promise.all([
+    run(srcDims, 'sessions', false, '1000'),
+    run(srcDims, 'eventCount', true, '1000'),
+    run(pageDims, 'sessions', false, '5000'),
+    run(pageDims, 'eventCount', true, '2000'),
+  ]);
+
+  const ch = new Map<Channel, { sessions: number; clicks: number; sources: Map<string, number> }>();
+  const chFor = (c: Channel) => { let x = ch.get(c); if (!x) { x = { sessions: 0, clicks: 0, sources: new Map() }; ch.set(c, x); } return x; };
+  for (const r of srcSessions) {
+    const x = chFor(channelOf(r.d[0], r.d[1], r.d[2]));
+    x.sessions += r.n;
+  }
+  for (const r of srcClicks) {
+    const x = chFor(channelOf(r.d[0], r.d[1], r.d[2]));
+    x.clicks += r.n;
+    const key = `${r.d[0]} / ${r.d[1]}`;
+    x.sources.set(key, (x.sources.get(key) || 0) + r.n);
+  }
+  const totalSessions = [...ch.values()].reduce((n, x) => n + x.sessions, 0);
+  const totalClicks = [...ch.values()].reduce((n, x) => n + x.clicks, 0);
+  const channels: ChannelRow[] = [...ch.entries()]
+    .map(([c, x]) => ({
+      channel: c, label: CHANNEL_HE[c], sessions: x.sessions, booking_clicks: x.clicks,
+      rate: x.sessions ? Math.round((x.clicks / x.sessions) * 1000) / 10 : 0,
+      share: totalClicks ? Math.round((x.clicks / totalClicks) * 1000) / 10 : 0,
+      top_sources: [...x.sources.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n})`),
+    }))
+    .sort((a, b) => b.booking_clicks - a.booking_clicks || b.sessions - a.sessions);
+
+  const pages = new Map<string, ArticleConv>();
+  const pageFor = (p: string) => {
+    const k = normPath(p || '/');
+    let x = pages.get(k);
+    if (!x) { x = { page: k, booking_clicks: 0, sessions: 0, by_channel: {}, main_channel: null }; pages.set(k, x); }
+    return x;
+  };
+  for (const r of pageSessions) pageFor(r.d[0]).sessions += r.n;
+  for (const r of pageClicks) {
+    const x = pageFor(r.d[0]);
+    const c = channelOf(r.d[1], r.d[2], r.d[3]);
+    x.booking_clicks += r.n;
+    x.by_channel[c] = (x.by_channel[c] || 0) + r.n;
+  }
+  for (const x of pages.values()) {
+    const best = Object.entries(x.by_channel).sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+    x.main_channel = best ? best[0] as Channel : null;
+  }
+  const articles = [...pages.values()].sort((a, b) => b.booking_clicks - a.booking_clicks || b.sessions - a.sessions);
+  return { totalSessions, totalClicks, channels, articles };
+}
+
+// Plain rules, no LLM. Each recommendation is one Hebrew sentence the daily
+// report prints as is. Nothing here changes the site; the plan's own picks
+// (promote, grow cities) already weigh booking clicks.
+function conversionRecommendations(
+  c: Awaited<ReturnType<typeof ga4Conversions>>,
+  titleOf: (path: string) => string | null,
+): string[] {
+  const recs: string[] = [];
+  if (c.totalClicks < 5) {
+    recs.push(`עדיין מעט מדי קליקים לבוקינג (${c.totalClicks}) כדי להסיק מאיזה מקור ההכנסות מגיעות. ממשיכים לאסוף נתונים.`);
+    return recs;
+  }
+  const avg = c.totalSessions ? c.totalClicks / c.totalSessions : 0;
+  const byCh = new Map(c.channels.map((x) => [x.channel, x]));
+  const top = c.channels[0];
+  if (top && top.booking_clicks > 0) {
+    recs.push(`המקור המוביל: ${top.label}, ${top.share}% מהקליקים לבוקינג (${top.booking_clicks}). זה הערוץ שהכי כדאי להמשיך להשקיע בו.`);
+  }
+  // Small channels that convert well: worth more volume.
+  for (const x of c.channels) {
+    if (x === top || x.sessions < 20 || x.booking_clicks < 2 || !avg) continue;
+    if (x.booking_clicks / x.sessions >= avg * 1.5 && x.share < 25) {
+      const how = x.channel === 'facebook' || x.channel === 'instagram'
+        ? 'כדאי להגדיל קידום חוזר של הכתבות שהצליחו שם'
+        : x.channel === 'ai_search'
+          ? 'כדאי לחזק את מבנה התשובות (שאלות ותשובות, עובדות עם מקור) בכתבות שמצוטטות'
+          : x.channel === 'email'
+            ? 'כדאי לקדם הרשמה לניוזלטר'
+            : 'כדאי להביא ממנו יותר תנועה';
+      recs.push(`${x.label} ממיר טוב (${x.rate}% מהביקורים מסתיימים בקליק לבוקינג, ממוצע האתר ${Math.round(avg * 1000) / 10}%) אבל הוא רק ${x.share}% מהקליקים: ${how}.`);
+    }
+  }
+  // Big channels that don't convert.
+  for (const x of c.channels) {
+    if (x.sessions >= 100 && avg && x.booking_clicks / x.sessions < avg * 0.4) {
+      recs.push(`${x.label} מביא ${x.sessions} ביקורים אבל רק ${x.booking_clicks} קליקים לבוקינג: הכתבות שנכנסים אליהן משם כנראה לא מובילות למלון. לבדוק את דפי הנחיתה.`);
+    }
+  }
+  const ai = byCh.get('ai_search');
+  if (!ai || ai.sessions === 0) {
+    recs.push('אין עדיין ביקורים ממנועי AI (ChatGPT, Perplexity וכו׳). סוכן ה-SEO ממשיך לעבוד על llms.txt ומבנה הכתבות.');
+  } else if (ai.booking_clicks === 0) {
+    recs.push(`מנועי AI הביאו ${ai.sessions} ביקורים ועדיין אף קליק לבוקינג.`);
+  }
+  // Articles: earners and leaks.
+  const earners = c.articles.filter((a) => a.booking_clicks >= 2).slice(0, 3);
+  if (earners.length) {
+    recs.push('הכתבות שמביאות הכי הרבה קליקים לבוקינג: ' + earners.map((a) =>
+      `${titleOf(a.page) || a.page} (${a.booking_clicks}${a.main_channel ? `, בעיקר מ${CHANNEL_HE[a.main_channel]}` : ''})`).join('; ')
+      + '. כדאי להרחיב אותן ולקדם אותן שוב.');
+  }
+  const leaks = c.articles
+    .filter((a) => a.sessions >= 100 && a.booking_clicks === 0 && /^\/(destinations|restaurants)\//.test(a.page))
+    .slice(0, 3);
+  if (leaks.length) {
+    recs.push('כתבות עם הרבה ביקורים ובלי אף קליק לבוקינג: ' + leaks.map((a) => `${titleOf(a.page) || a.page} (${a.sessions} ביקורים)`).join('; ')
+      + '. כדאי לבדוק שיש בהן מלונות עם קישור הזמנה בולט.');
+  }
+  return recs;
+}
+
 // CJ Commission Detail API (GraphQL). Optional and best-effort: any error is
 // reported in the plan's inputs and never fails the plan.
 async function cjCommissions(token: string, cid: string, since: string, before: string) {
@@ -252,6 +432,7 @@ serve(async (req) => {
     const gaEnd = fmt(daysAgo(1));
     const gaStart = fmt(daysAgo(WINDOW_DAYS));
     let socialPosts: SocialPost[] = [];
+    let conversions: Awaited<ReturnType<typeof ga4Conversions>> | null = null;
     const gaCreds = Deno.env.get('GOOGLE_ANALYTICS_CREDENTIALS');
     const propertyId = Deno.env.get('GA4_PROPERTY_ID');
     if (gaCreds && propertyId) {
@@ -272,6 +453,10 @@ serve(async (req) => {
           }
           sources.social_utm = `ok: ${socialPosts.length} post/landing-page rows`;
         } catch (e) { sources.social_utm = `error: ${e instanceof Error ? e.message : String(e)}`; }
+        try {
+          conversions = await ga4Conversions(token, propertyId, gaStart, gaEnd);
+          sources.conversions = `ok: ${conversions.channels.length} channels, ${conversions.totalClicks} booking clicks`;
+        } catch (e) { sources.conversions = `error: ${e instanceof Error ? e.message : String(e)}`; }
         sources.ga4 = `ok: ${rows.length} page/event rows (${gaStart}..${gaEnd})`;
       } catch (e) { sources.ga4 = `error: ${e instanceof Error ? e.message : String(e)}`; }
     } else sources.ga4 = 'not configured (GOOGLE_ANALYTICS_CREDENTIALS / GA4_PROPERTY_ID)';
@@ -454,6 +639,23 @@ serve(async (req) => {
       .sort((x, y) => y.value - x.value)
       .slice(0, 15);
 
+    // Conversion report: never lets a bug here fail the plan itself.
+    let conversionsBlock: unknown = null;
+    if (conversions) {
+      try {
+        conversionsBlock = {
+          window: `${gaStart}..${gaEnd}`,
+          report_from: CONVERSIONS_REPORT_FROM,
+          sessions: conversions.totalSessions,
+          booking_clicks: conversions.totalClicks,
+          channels: conversions.channels,
+          top_articles: conversions.articles.filter((a) => a.booking_clicks > 0).slice(0, 10)
+            .map((a) => ({ ...a, title: pathToArt.get(a.page)?.title || null })),
+          recommendations: conversionRecommendations(conversions, (p) => pathToArt.get(p)?.title || null),
+        };
+      } catch (e) { sources.conversions = `error: ${e instanceof Error ? e.message : String(e)}`; }
+    }
+
     // Re-running in the same week keeps what already happened this week.
     const existing = (recentPlans || []).find((p) => p.week_start === weekStart) as any;
     const row = {
@@ -473,6 +675,7 @@ serve(async (req) => {
           })),
           top_posts: socialPosts.slice(0, 15),
         },
+        conversions: conversionsBlock,
       },
       ...(existing ? {} : { tried_cities: [], boosts: [] }),
     };
@@ -486,6 +689,7 @@ serve(async (req) => {
       + `Restaurant cities: ${restaurantCities.map((c) => c.city).join(', ') || 'none'}. `
       + `Re-promote: ${promote.map((p) => p.slug).join(', ') || 'none'}. `
       + `Facebook/Instagram (UTM): ${socialPosts.reduce((n, p) => n + p.sessions, 0)} visits, ${socialPosts.reduce((n, p) => n + p.bookingClicks, 0)} booking clicks. `
+      + (conversions ? `Booking clicks by source: ${conversions.channels.filter((c) => c.booking_clicks > 0).map((c) => `${c.channel} ${c.booking_clicks}`).join(', ') || 'none'}. ` : '')
       + `Sources: ${Object.entries(sources).map(([k, v]) => `${k} ${v.split(':')[0]}`).join(', ')}.`;
 
     if (logRow) {
