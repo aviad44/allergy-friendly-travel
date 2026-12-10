@@ -530,15 +530,36 @@ export function allergenProblems(r: QualityReport): string[] {
   return out;
 }
 
+// The article goes to the model as numbered sentences (headings shown for
+// context, unnumbered) and the model answers with sentence numbers, so an
+// edit can't miss because the model paraphrased the sentence (seen live in
+// the first dry runs: Vancouver, Montreal).
+export function numberedArticle(md: string): string {
+  const spans = sentenceSpans(md);
+  const out: string[] = [];
+  let i = 0;
+  let offset = 0;
+  for (const line of md.split('\n')) {
+    const start = offset;
+    offset += line.length + 1;
+    if (/^\s*#/.test(line)) { out.push(line.trim()); continue; }
+    while (i < spans.length && spans[i].start < start + line.length + 1) {
+      if (spans[i].start >= start) out.push(`[${i + 1}] ${spans[i].text}`);
+      i++;
+    }
+  }
+  return out.join('\n');
+}
+
 export function buildClaimFixPrompt(article: ArticleInput, entities: Entity[], city: string, problems: string[]): string {
   const evidence = entities.map((e, i) => `Place ${i + 1}: ${e.name}\nReal review excerpt(s): "${e.evidence}"`).join('\n\n');
   return `You are correcting a PUBLISHED travel article about ${city} on a FOOD-ALLERGY website (anaphylaxis risk). A fact-check compared it with the real review excerpts below and found the claims listed under PROBLEMS.
 
 Fix ONLY those claims, with the smallest possible edits:
-- For each problem, find the exact sentence (or phrase) in the article that makes the claim and either soften it to exactly what that place's excerpt says, or delete it if the excerpt says nothing like it.
-- "find" must be ONE WHOLE sentence copied EXACTLY, character for character, from the article (including markdown like ** or -).
-- "replace" is the corrected WHOLE sentence in the article's own neutral third-person voice (e.g. "One guest reported ..."), or "" to delete it. Never quote a reviewer, never write "I", "my" or "we". Never add a new fact, place, allergen, practice, number or link. Never write "100% safe", "guaranteed", "risk-free" or similar.
-- Leave every other sentence alone. Do not fix style, structure or headings.
+- The article is given as numbered sentences ([1], [2], ...; headings are shown for context and can't be edited). For each problem, pick the sentence number(s) that make the claim.
+- For each, either rewrite that WHOLE sentence so it says only what that place's own excerpt supports, or delete it ("replace": "") if the excerpt says nothing like it.
+- A rewrite is in the article's own neutral third-person voice (e.g. "One guest reported ..."). Never quote a reviewer, never write "I", "my" or "we". Never add a new fact, place, allergen, practice, number or link. Never write "100% safe", "guaranteed", "risk-free" or similar. Don't give two sentences the same rewrite.
+- Leave every other sentence alone. Do not fix style or structure.
 
 PROBLEMS:
 ${problems.map((p) => `- ${p}`).join('\n')}
@@ -546,19 +567,27 @@ ${problems.map((p) => `- ${p}`).join('\n')}
 EVIDENCE:
 ${evidence}
 
-ARTICLE:
-${article.content_markdown}
+ARTICLE (numbered sentences):
+${numberedArticle(article.content_markdown)}
 
-Return ONLY JSON: {"edits":[{"find":"exact text from the article","replace":"corrected text or empty"}]}`;
+Return ONLY JSON: {"edits":[{"id":12,"replace":"corrected sentence, or empty to delete"}]}`;
 }
 
-export function parseClaimEdits(raw: string): ClaimEdit[] {
+// Accepts {id, replace} (numbered sentences of `markdown`) or the older
+// {find, replace}. Ids are turned into the sentence's exact text.
+export function parseClaimEdits(raw: string, markdown?: string): ClaimEdit[] {
   try {
     const obj = JSON.parse(String(raw || '').replace(/```json\s*/g, '').replace(/```\s*/g, ''));
     if (!Array.isArray(obj?.edits)) return [];
-    return obj.edits
-      .filter((e: any) => typeof e?.find === 'string' && typeof e?.replace === 'string')
-      .map((e: any) => ({ find: e.find, replace: e.replace }));
+    const spans = markdown ? sentenceSpans(markdown) : [];
+    const out: ClaimEdit[] = [];
+    for (const e of obj.edits) {
+      const replace = typeof e?.replace === 'string' ? e.replace : '';
+      const id = Number(e?.id);
+      if (Number.isInteger(id) && spans[id - 1]) out.push({ find: spans[id - 1].text, replace });
+      else if (typeof e?.find === 'string') out.push({ find: e.find, replace });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -639,6 +668,7 @@ export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdow
   let md = markdown;
   const applied: ClaimEdit[] = [];
   const skipped: { edit: ClaimEdit; why: string }[] = [];
+  const usedReplacements = new Set<string>();
   for (const e of edits.slice(0, 30)) {
     if (e.find.trim().length < 12) { skipped.push({ edit: e, why: 'find too short' }); continue; }
     if (/^\s*#/m.test(e.find)) { skipped.push({ edit: e, why: 'touches a heading' }); continue; }
@@ -650,7 +680,7 @@ export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdow
     const prefix = (span.text.match(/^((?:[-*]|\d+\.)\s+)?(\*\*[^*]{1,40}\*\*:?\s*)?/)?.[0]) || '';
     let replace = e.replace.trim();
     let mode = 'replace';
-    const bad = replace ? unsafeReplacement(replace, span.text) : null;
+    const bad = replace ? (usedReplacements.has(normText(replace)) ? 'same rewrite used twice' : unsafeReplacement(replace, span.text)) : null;
     if (!replace || bad || !whole) {
       // Deleting the whole sentence is the safe fallback; a fragment edit
       // with a new clause is never spliced into the middle of a sentence.
@@ -659,6 +689,7 @@ export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdow
     } else if (prefix && !replace.startsWith(prefix.trim())) {
       replace = prefix + replace.replace(/^((?:[-*]|\d+\.)\s+)/, '');
     }
+    if (replace) usedReplacements.add(normText(replace));
     md = md.slice(0, span.start) + replace + md.slice(span.end);
     applied.push({ find: span.text, replace: mode === 'replace' ? replace : `[${mode}]` });
   }

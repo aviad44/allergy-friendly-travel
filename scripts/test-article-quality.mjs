@@ -218,3 +218,16 @@ console.log('link unwrapping + revision prompt + CJ redirect: passed');
   assert.equal(allergenProblems({ judge: rep, blockers: [] }).length, 1);
 }
 console.log('re-audit edit tests passed');
+{
+  const { parseClaimEdits, applyClaimEdits, numberedArticle } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const md = '# Title\n\nIntro sentence here. Second intro sentence.\n\n## Place\n- Bullet one is long enough.\n- Bullet two is long enough.';
+  const num = numberedArticle(md);
+  assert.ok(num.includes('[2] Second intro sentence.') && num.includes('## Place') && num.includes('[4] - Bullet two is long enough.'), num);
+  const edits = parseClaimEdits(JSON.stringify({ edits: [{ id: 2, replace: '' }, { id: 3, replace: 'Bullet one, softened here.' }, { id: 4, replace: 'Bullet one, softened here.' }, { id: 99, replace: '' }] }), md);
+  assert.equal(edits.length, 3);
+  const r = applyClaimEdits(md, edits);
+  assert.ok(!r.markdown.includes('Second intro'));
+  assert.ok(r.markdown.includes('- Bullet one, softened here.'), r.markdown);
+  assert.ok(!r.markdown.includes('Bullet two'), r.markdown); // duplicate rewrite -> deleted
+  console.log('numbered-sentence edits: passed');
+}
