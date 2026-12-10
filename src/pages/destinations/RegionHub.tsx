@@ -126,6 +126,12 @@ const DestinationRegionHub = () => {
               Browse {regionDef.label} restaurant guides →
             </Link>
           </p>
+          <p className="mt-2 text-sm">
+            Celiac or gluten-free?{' '}
+            <Link to="/gluten-free-hotels/" className="text-blue-600 hover:text-blue-800 font-medium">
+              See hotels with real gluten-free guest reviews →
+            </Link>
+          </p>
         </div>
       </section>
 

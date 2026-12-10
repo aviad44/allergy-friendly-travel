@@ -42,6 +42,7 @@ const RestaurantDetail = lazy(() => import('@/pages/RestaurantDetail'));
 const DestinationRegionHub = lazy(() => import('@/pages/destinations/RegionHub'));
 const RestaurantRegionHub = lazy(() => import('@/pages/restaurants/RegionHub'));
 const GlutenFree = lazy(() => import('@/pages/GlutenFree'));
+const GlutenFreeHotels = lazy(() => import('@/pages/GlutenFreeHotels'));
 const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
@@ -112,6 +113,7 @@ const AppContent = () => {
             <Route path="/destinations/flying-with-epipens-north-america" element={<FlyingWithEpipensNorthAmerica />} />
             <Route path="/destinations/region/:region" element={<DestinationRegionHub />} />
             <Route path="/gluten-free" element={<GlutenFree />} />
+            <Route path="/gluten-free-hotels" element={<GlutenFreeHotels />} />
             <Route path="/news" element={<NewsIndex />} />
             <Route path="/news/:slug" element={<NewsArticle />} />
             {/* Landing pages for links inside newsletter emails. noindex, and

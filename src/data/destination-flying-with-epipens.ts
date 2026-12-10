@@ -110,6 +110,11 @@ export const flyingWithEpipensContent: Partial<DestinationContent> = {
 
   faqs: [
     {
+      // Exact wording of the page's top Search Console query (position ~5.7, 2026-12).
+      question: "Can I bring epinephrine injectors through airport security?",
+      answer: "Yes. Epinephrine auto-injectors (EpiPen, Jext, Emerade, Auvi-Q) are medically necessary items, so European airports let you take them through security in your cabin bag. Declare them at the checkpoint and carry a copy of your prescription or a short doctor's letter to speed up screening."
+    },
+    {
       question: "Can I carry EpiPens in my hand baggage in Europe",
       answer: "Yes. EpiPens and medically necessary medication belong in your cabin bag. Declare them at security."
     },
