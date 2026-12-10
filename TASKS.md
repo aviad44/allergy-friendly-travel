@@ -37,7 +37,7 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 - [x] Booking conversion report by source and article (2026-12-10)
   - RATIONALE: Owner wants to know which traffic sources (Google, AI engines, Facebook/Instagram posts) and which articles drive Booking (CJ) revenue, and what to strengthen, without being involved.
-  - HOW-TO: `weekly-content-plan` saves `inputs.conversions` (GA4 `hotel_booking_click` by channel and landing page + rule-based Hebrew recommendations); `reports.site_daily()` shows it on Tuesdays from 2026-12-22 (migration `20261210010000`). If `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` are ever added, real commissions appear in `inputs.cj`.
+  - HOW-TO: `weekly-content-plan` saves `inputs.conversions` (GA4 `hotel_booking_click` by channel and landing page + rule-based Hebrew recommendations); `reports.site_daily()` shows it on Tuesdays from 2026-12-22 (migration `20261210020000`). If `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` are ever added, real commissions appear in `inputs.cj`.
   - DoD: function deployed, migration applied, dry run returns a `conversions` block; first Tuesday report on 2026-12-22.
 
 ---
