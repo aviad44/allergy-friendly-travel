@@ -660,6 +660,13 @@ function unsafeReplacement(replace: string, find: string): string | null {
   if (/^\s*#/m.test(replace) || /\n/.test(replace)) return 'replacement adds a heading or line';
   if (replace.length > find.length * 1.3 + 20) return 'replacement longer than original';
   if (findAbsoluteSafetyClaims(replace).length) return 'replacement makes a safety promise';
+  // A softened sentence keeps most of its own words; a rewrite that shares
+  // little with the original is new content (seen live: an intro sentence
+  // replaced by a review-style line), so it's deleted instead.
+  // Attribution words ("one guest reported ...") don't count as new content.
+  const FRAMING = new Set(['one', 'guest', 'guests', 'reviewer', 'reviewers', 'review', 'reviews', 'reported', 'reports', 'mentioned', 'mentions', 'said', 'says', 'noted', 'notes', 'according', 'some', 'the', 'and', 'was', 'were', 'for', 'that', 'this', 'with', 'their', 'they', 'are', 'has', 'had', 'have']);
+  const rt = new Set([...tokens(replace)].filter((w) => !FRAMING.has(w)));
+  if (rt.size >= 2) { const ft = tokens(find); let hit = 0; rt.forEach((w) => { if (ft.has(w)) hit++; }); if (hit / rt.size < 0.4) return 'replacement is not a softened version of the sentence'; }
   if (/\bI\b|\bI'(m|ve|d)\b|\bus\b/.test(replace) || /\b(my|me|we|our)\b/i.test(replace) || /["“”]/.test(replace)) return 'replacement uses a reviewer\'s voice or quotes';
   return null;
 }
