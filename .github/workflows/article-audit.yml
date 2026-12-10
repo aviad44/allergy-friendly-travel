@@ -81,6 +81,8 @@ jobs:
             fi
             failures=0
             echo "$JSON" | jq -c '.results[]' >> "$OUT/results.jsonl"
+            # Per-article detail in the log (article text is public anyway).
+            echo "$JSON" | jq -c '.results[] | {slug, decision, before: .unsupported_before, after: .unsupported_after, edits, skipped, error}'
             REM=$(echo "$JSON" | jq -r '.remaining')
             echo "batch $i: $(echo "$JSON" | jq -r '[.results[] | "\(.slug)=\(.decision)"] | join(" ")') | remaining $REM"
             if [ "$DRY" = "true" ] || [ -n "$SLUG" ] || [ "$REM" = "0" ]; then break; fi
