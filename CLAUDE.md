@@ -121,6 +121,13 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `SOCIAL_BOOSTS_ENABLED=false`), and low-CTR title suggestions (never
   auto-applied). CJ commissions are optional context once
   `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` secrets exist.
+- **Instagram growth** (2026-12-10, `docs/instagram-growth.md`): `social-poster`
+  posts IG as a 4:5 carousel (Unsplash crops) with exactly 5 hashtags
+  (Instagram's limit) and "link in bio" -> `/latest/` (noindex). Weekly IG
+  research lives in `weekly-content-plan/instagram.ts` ->
+  `content_plan_weekly.instagram`; competitor research via Business Discovery
+  is blocked (`#10`) until the Meta app gets Advanced Access. Never automate
+  likes/comments/follows on other accounts (Meta terms, ban risk).
 - **Social posts never redistribute Google Places Photos.** They're
   licensed for on-site display in the context of Places API results (with
   the contributor attribution shown on-page), not for export to

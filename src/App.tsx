@@ -45,6 +45,7 @@ const GlutenFree = lazy(() => import('@/pages/GlutenFree'));
 const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
+const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
 // import MenuScanner from "./pages/MenuScanner"; // Temporarily disabled
 
 const RouteLoader = () => (
@@ -117,6 +118,8 @@ const AppContent = () => {
                 deliberately not in STATIC_PATHS (sitemap/prerender). */}
             <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
             <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
+            {/* Instagram "link in bio" page: noindex, not in STATIC_PATHS. */}
+            <Route path="/latest" element={<LatestGuides />} />
             {/* <Route path="/menu-scanner" element={<MenuScanner />} /> */}
             {/* Catch-all for auto-generated hotel-guide slugs not covered by a
                 static page above (React Router ranks literal segments above
