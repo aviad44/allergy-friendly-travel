@@ -73,7 +73,9 @@ async function auditOne(supabase: any, art: any, openaiKey: string, dryRun: bool
   const { entities, city } = await loadEntities(supabase, contentType, ids);
   const cityName = city || '';
   const original = String(art.content_markdown || '');
-  let md = stripInlineLinks(original);
+  // Only touch the text when it actually has a URL (stripInlineLinks also
+  // collapses runs of spaces, which would re-indent untouched nested lists).
+  let md = /https?:\/\//.test(original) ? stripInlineLinks(original) : original;
   const linksRemoved = md !== original;
   const score = (content: string) => scoreArticle({
     article: { title: art.title, meta_description: art.meta_description, content_markdown: content },
