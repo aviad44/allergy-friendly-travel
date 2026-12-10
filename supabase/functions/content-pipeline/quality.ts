@@ -508,3 +508,181 @@ export function summarize(r: QualityReport): string {
   for (const p of ['allergen', 'links', 'structure'] as const) for (const f of r.parts[p].findings) lines.push(`${f.points ?? ''} ${f.message}`.trim());
   return lines.join('\n');
 }
+
+// ---------- re-audit of already-published articles (2026-12-09) ----------
+// Existing guides rank and get traffic, so they are NOT rewritten wholesale
+// the way a failing new draft is. The fix is a list of exact sentence-level
+// edits: the model may only soften or remove the sentences the fact-check
+// flagged, and each edit is applied only if its `find` text occurs exactly
+// once. Everything else in the article stays byte-for-byte the same.
+
+export type ClaimEdit = { find: string; replace: string };
+
+// Unsupported claims (any severity) plus absolute safety promises.
+export function allergenProblems(r: QualityReport): string[] {
+  const out: string[] = [];
+  if (r.judge?.ok) {
+    for (const c of r.judge.claims.filter((c) => !c.supported)) {
+      out.push(`${c.severity === 'high' ? 'NOT SUPPORTED' : 'OVERSTATED'}${c.entity ? ` [${c.entity}]` : ''}: "${c.claim}"${c.reason ? ` (${c.reason})` : ''}`);
+    }
+  }
+  for (const b of r.blockers.filter((b) => b.code === 'absolute-safety-claim')) out.push(`ABSOLUTE SAFETY PROMISE: ${b.message}`);
+  return out;
+}
+
+export function buildClaimFixPrompt(article: ArticleInput, entities: Entity[], city: string, problems: string[]): string {
+  const evidence = entities.map((e, i) => `Place ${i + 1}: ${e.name}\nReal review excerpt(s): "${e.evidence}"`).join('\n\n');
+  return `You are correcting a PUBLISHED travel article about ${city} on a FOOD-ALLERGY website (anaphylaxis risk). A fact-check compared it with the real review excerpts below and found the claims listed under PROBLEMS.
+
+Fix ONLY those claims, with the smallest possible edits:
+- For each problem, find the exact sentence (or phrase) in the article that makes the claim and either soften it to exactly what that place's excerpt says, or delete it if the excerpt says nothing like it.
+- "find" must be ONE WHOLE sentence copied EXACTLY, character for character, from the article (including markdown like ** or -).
+- "replace" is the corrected WHOLE sentence in the article's own neutral third-person voice (e.g. "One guest reported ..."), or "" to delete it. Never quote a reviewer, never write "I", "my" or "we". Never add a new fact, place, allergen, practice, number or link. Never write "100% safe", "guaranteed", "risk-free" or similar.
+- Leave every other sentence alone. Do not fix style, structure or headings.
+
+PROBLEMS:
+${problems.map((p) => `- ${p}`).join('\n')}
+
+EVIDENCE:
+${evidence}
+
+ARTICLE:
+${article.content_markdown}
+
+Return ONLY JSON: {"edits":[{"find":"exact text from the article","replace":"corrected text or empty"}]}`;
+}
+
+export function parseClaimEdits(raw: string): ClaimEdit[] {
+  try {
+    const obj = JSON.parse(String(raw || '').replace(/```json\s*/g, '').replace(/```\s*/g, ''));
+    if (!Array.isArray(obj?.edits)) return [];
+    return obj.edits
+      .filter((e: any) => typeof e?.find === 'string' && typeof e?.replace === 'string')
+      .map((e: any) => ({ find: e.find, replace: e.replace }));
+  } catch {
+    return [];
+  }
+}
+
+// Deterministic application, always on whole sentences. The model's `find`
+// is located exactly or, when it paraphrased (seen live: Vancouver), by
+// matching it to one real sentence of the article. A valid `replace` takes
+// that sentence's place; when the replacement isn't safe to use (adds a
+// link, a safety promise, first-person reviewer voice or quotes, or is much
+// longer) the flagged sentence is deleted instead, since removing an
+// unsupported claim can't add a fabricated one. Headings are never touched.
+// Each candidate is re-fact-checked by the caller before it's kept.
+type Span = { start: number; end: number; text: string };
+
+const normText = (t: string) => t.toLowerCase().replace(/[*_`>#]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const tokens = (t: string) => new Set(normText(t).split(' ').filter((w) => w.length > 2));
+
+export function sentenceSpans(md: string): Span[] {
+  const spans: Span[] = [];
+  let offset = 0;
+  for (const line of md.split('\n')) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    // Keep a bullet marker / bold label with its first sentence.
+    const re = /(?<=[.!?]["'”’)]?)\s+(?=\S)/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    const push = (a: number, b: number) => {
+      const raw = line.slice(a, b);
+      const lead = raw.length - raw.trimStart().length;
+      const text = raw.trim();
+      if (text) spans.push({ start: lineStart + a + lead, end: lineStart + a + lead + text.length, text });
+    };
+    while ((m = re.exec(line))) { push(last, m.index); last = m.index + m[0].length; }
+    push(last, line.length);
+  }
+  return spans;
+}
+
+function locateSentence(md: string, find: string): { span: Span; whole: boolean } | { why: string } {
+  const spans = sentenceSpans(md);
+  const exact = md.indexOf(find);
+  if (exact !== -1) {
+    if (md.indexOf(find, exact + 1) !== -1) return { why: 'text not unique' };
+    const end = exact + find.length;
+    const covering = spans.filter((s) => s.start < end && s.end > exact);
+    if (covering.length !== 1) return covering.length ? { why: 'spans several sentences' } : { why: 'touches a heading' };
+    const span = covering[0];
+    return { span, whole: normText(find).length >= normText(span.text).length * 0.7 };
+  }
+  const nf = normText(find);
+  if (nf.length < 15) return { why: 'text not found' };
+  const contains = spans.filter((s) => normText(s.text).includes(nf));
+  if (contains.length === 1) return { span: contains[0], whole: nf.length >= normText(contains[0].text).length * 0.7 };
+  const ft = tokens(find);
+  if (ft.size < 4) return { why: 'text not found' };
+  const scored = spans
+    .map((s) => { const st = tokens(s.text); let hit = 0; ft.forEach((w) => { if (st.has(w)) hit++; }); return { s, r: hit / ft.size, cover: st.size ? hit / st.size : 0 }; })
+    .filter((x) => x.r >= 0.8)
+    .sort((a, b) => b.r - a.r);
+  if (!scored.length) return { why: 'text not found' };
+  if (scored.length > 1 && scored[1].r === scored[0].r) return { why: 'text not unique' };
+  return { span: scored[0].s, whole: scored[0].cover >= 0.7 };
+}
+
+function unsafeReplacement(replace: string, find: string): string | null {
+  if (/https?:\/\/|www\.|\]\(/i.test(replace)) return 'replacement adds a link';
+  if (/^\s*#/m.test(replace) || /\n/.test(replace)) return 'replacement adds a heading or line';
+  if (replace.length > find.length * 1.3 + 20) return 'replacement longer than original';
+  if (findAbsoluteSafetyClaims(replace).length) return 'replacement makes a safety promise';
+  if (/\bI\b|\bI'(m|ve|d)\b|\bus\b/.test(replace) || /\b(my|me|we|our)\b/i.test(replace) || /["“”]/.test(replace)) return 'replacement uses a reviewer\'s voice or quotes';
+  return null;
+}
+
+export function applyClaimEdits(markdown: string, edits: ClaimEdit[]): { markdown: string; applied: ClaimEdit[]; skipped: { edit: ClaimEdit; why: string }[] } {
+  let md = markdown;
+  const applied: ClaimEdit[] = [];
+  const skipped: { edit: ClaimEdit; why: string }[] = [];
+  for (const e of edits.slice(0, 30)) {
+    if (e.find.trim().length < 12) { skipped.push({ edit: e, why: 'find too short' }); continue; }
+    if (/^\s*#/m.test(e.find)) { skipped.push({ edit: e, why: 'touches a heading' }); continue; }
+    const loc = locateSentence(md, e.find.trim());
+    if ('why' in loc) { skipped.push({ edit: e, why: loc.why }); continue; }
+    const { span, whole } = loc;
+    // Keep a leading bullet marker or bold label ("- ", "**Tip:** ") when the
+    // sentence is rewritten rather than deleted.
+    const prefix = (span.text.match(/^((?:[-*]|\d+\.)\s+)?(\*\*[^*]{1,40}\*\*:?\s*)?/)?.[0]) || '';
+    let replace = e.replace.trim();
+    let mode = 'replace';
+    const bad = replace ? unsafeReplacement(replace, span.text) : null;
+    if (!replace || bad || !whole) {
+      // Deleting the whole sentence is the safe fallback; a fragment edit
+      // with a new clause is never spliced into the middle of a sentence.
+      replace = '';
+      mode = bad ? `delete (${bad})` : !whole && e.replace.trim() ? 'delete (find was a fragment)' : 'delete';
+    } else if (prefix && !replace.startsWith(prefix.trim())) {
+      replace = prefix + replace.replace(/^((?:[-*]|\d+\.)\s+)/, '');
+    }
+    md = md.slice(0, span.start) + replace + md.slice(span.end);
+    applied.push({ find: span.text, replace: mode === 'replace' ? replace : `[${mode}]` });
+  }
+  // Tidy what deletions leave behind: empty bullets/labels, doubled spaces
+  // inside a line, 3+ newlines. Markdown hard breaks (two trailing spaces)
+  // and indentation are left alone.
+  md = md
+    .replace(/^[ \t]*(?:[-*]|\d+\.)[ \t]*(?:\*\*[^*\n]{1,40}\*\*:?)?[ \t]*$/gm, '')
+    .replace(/(\S)[ \t]{2,}(?=\S)/g, '$1 ')
+    .replace(/[ \t]+$/gm, (m) => (m.length >= 2 ? m : ''))
+    .replace(/\n{3,}/g, '\n\n');
+  return { markdown: md, applied, skipped };
+}
+
+export const CONFIRM_REMINDER_PARAGRAPH =
+  '**Before you go:** reviews describe individual guests\' experiences, and kitchens, staff and menus change. Always confirm your allergy needs directly with the hotel or restaurant before booking or visiting.';
+
+// Allergen-only verdict used by the re-audit (structure/title issues on old
+// articles are reported, never auto-changed).
+export function allergenCounts(r: QualityReport) {
+  const unsupported = r.judge?.ok ? r.judge.claims.filter((c) => !c.supported) : [];
+  return {
+    high: unsupported.filter((c) => c.severity === 'high').length,
+    low: unsupported.filter((c) => c.severity === 'low').length,
+    absolute: r.blockers.filter((b) => b.code === 'absolute-safety-claim').length,
+  };
+}

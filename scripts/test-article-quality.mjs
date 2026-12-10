@@ -180,3 +180,41 @@ console.log('article quality gate: all tests passed');
   assert.equal((await checkCjRedirect('https://www.booking.com/x', f('https://example.com/parked'))).ok, false);
 }
 console.log('link unwrapping + revision prompt + CJ redirect: passed');
+
+// --- re-audit: whole-sentence edits on published articles ---
+{
+  const { applyClaimEdits, parseClaimEdits, allergenProblems, sentenceSpans } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const md = `## Hotel Alpha\nThe kitchen is completely safe for nut allergies. Staff were careful with celiac disease, allowing guests to eat without fear of cross-contamination.\n\n## Beta Inn\n- They use a separate fryer for gluten-free food.\n- Gluten-free bread at breakfast.\n- **Tip:** The chef caters to all manner of dietary needs.`;
+  assert.equal(sentenceSpans(md).length, 5);
+  const edits = parseClaimEdits(JSON.stringify({ edits: [
+    // exact whole sentence, delete
+    { find: 'The kitchen is completely safe for nut allergies.', replace: '' },
+    // paraphrased find (not in text) -> fuzzy match to the real bullet, softened
+    { find: 'They use a dedicated separate fryer for gluten free food', replace: 'One guest mentioned gluten-free options.' },
+    // fragment + first-person replacement -> whole sentence deleted instead
+    { find: 'allowing guests to eat without fear of cross-contamination.', replace: 'As someone with celiac disease, I loved it.' },
+    // nothing like this in the article
+    { find: 'The rooftop pool is open all year round for everyone', replace: '' },
+    // heading
+    { find: '## Hotel Alpha', replace: '## Hotel A' },
+    // bold label kept when the sentence is rewritten
+    { find: '**Tip:** The chef caters to all manner of dietary needs.', replace: 'A reviewer said the chef adapted dishes for them.' },
+  ] }));
+  const r = applyClaimEdits(md, edits);
+  assert.equal(r.applied.length, 4, JSON.stringify(r, null, 1));
+  assert.equal(r.skipped.length, 2);
+  assert.ok(!r.markdown.includes('completely safe'));
+  assert.ok(!r.markdown.includes('cross-contamination'));
+  assert.ok(!r.markdown.includes(' I loved'));
+  assert.ok(r.markdown.includes('- One guest mentioned gluten-free options.'), r.markdown);
+  assert.ok(r.markdown.includes('- **Tip:** A reviewer said the chef adapted dishes for them.'), r.markdown);
+  assert.ok(r.markdown.includes('## Hotel Alpha\n'), r.markdown);
+  assert.ok(!/^\s*-\s*$/m.test(r.markdown));
+  // link in a replacement -> sentence deleted, link never added
+  const r2 = applyClaimEdits('Intro.\n\nGluten-free bread was always on offer here.', [{ find: 'Gluten-free bread was always on offer here.', replace: 'See https://example.com' }]);
+  assert.ok(!r2.markdown.includes('http'));
+  assert.deepEqual(parseClaimEdits('not json'), []);
+  const rep = parseJudgeResponse(JSON.stringify({ claims: [{ claim: 'nut safe', entity: 'Hotel Alpha', supported: false, severity: 'high' }], has_confirm_reminder: false }), 'm');
+  assert.equal(allergenProblems({ judge: rep, blockers: [] }).length, 1);
+}
+console.log('re-audit edit tests passed');
