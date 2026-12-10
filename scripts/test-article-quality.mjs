@@ -198,7 +198,7 @@ console.log('link unwrapping + revision prompt + CJ redirect: passed');
     // heading
     { find: '## Hotel Alpha', replace: '## Hotel A' },
     // bold label kept when the sentence is rewritten
-    { find: '**Tip:** The chef caters to all manner of dietary needs.', replace: 'A reviewer said the chef adapted dishes for them.' },
+    { find: '**Tip:** The chef caters to all manner of dietary needs.', replace: 'A reviewer said the chef caters to dietary needs.' },
   ] }));
   const r = applyClaimEdits(md, edits);
   assert.equal(r.applied.length, 4, JSON.stringify(r, null, 1));
@@ -207,7 +207,7 @@ console.log('link unwrapping + revision prompt + CJ redirect: passed');
   assert.ok(!r.markdown.includes('cross-contamination'));
   assert.ok(!r.markdown.includes(' I loved'));
   assert.ok(r.markdown.includes('- One guest mentioned gluten-free options.'), r.markdown);
-  assert.ok(r.markdown.includes('- **Tip:** A reviewer said the chef adapted dishes for them.'), r.markdown);
+  assert.ok(r.markdown.includes('- **Tip:** A reviewer said the chef caters to dietary needs.'), r.markdown);
   assert.ok(r.markdown.includes('## Hotel Alpha\n'), r.markdown);
   assert.ok(!/^\s*-\s*$/m.test(r.markdown));
   // link in a replacement -> sentence deleted, link never added
@@ -223,11 +223,20 @@ console.log('re-audit edit tests passed');
   const md = '# Title\n\nIntro sentence here. Second intro sentence.\n\n## Place\n- Bullet one is long enough.\n- Bullet two is long enough.';
   const num = numberedArticle(md);
   assert.ok(num.includes('[2] Second intro sentence.') && num.includes('## Place') && num.includes('[4] - Bullet two is long enough.'), num);
-  const edits = parseClaimEdits(JSON.stringify({ edits: [{ id: 2, replace: '' }, { id: 3, replace: 'Bullet one, softened here.' }, { id: 4, replace: 'Bullet one, softened here.' }, { id: 99, replace: '' }] }), md);
+  const edits = parseClaimEdits(JSON.stringify({ edits: [{ id: 2, replace: '' }, { id: 3, replace: 'Bullet one is long, softened.' }, { id: 4, replace: 'Bullet one is long, softened.' }, { id: 99, replace: '' }] }), md);
   assert.equal(edits.length, 3);
   const r = applyClaimEdits(md, edits);
   assert.ok(!r.markdown.includes('Second intro'));
-  assert.ok(r.markdown.includes('- Bullet one, softened here.'), r.markdown);
+  assert.ok(r.markdown.includes('- Bullet one is long, softened.'), r.markdown);
   assert.ok(!r.markdown.includes('Bullet two'), r.markdown); // duplicate rewrite -> deleted
   console.log('numbered-sentence edits: passed');
+}
+{
+  const { applyClaimEdits } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const md = 'Intro.\n\nIn this guide, we will focus on essential tips and one outstanding hotel.';
+  const r = applyClaimEdits(md, [{ find: 'In this guide, we will focus on essential tips and one outstanding hotel.', replace: 'The buffet was excellent, catering to all manner of dietary needs.' }]);
+  assert.ok(!r.markdown.includes('buffet'), r.markdown);
+  const r2 = applyClaimEdits('Intro.\n\nThe Pinnacle Hotel is an excellent choice for travelers with food allergies.', [{ find: 'The Pinnacle Hotel is an excellent choice for travelers with food allergies.', replace: 'The Pinnacle Hotel can cater for gluten-free travelers.' }]);
+  assert.ok(r2.markdown.includes('can cater for gluten-free'), r2.markdown);
+  console.log('softening guard: passed');
 }

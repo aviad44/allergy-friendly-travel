@@ -59,7 +59,7 @@ async function loadEntities(supabase: any, contentType: 'hotel' | 'restaurant', 
 //   - allergen claims the real reviews don't support are softened or
 //     removed with exact sentence-level edits (applyClaimEdits), then the
 //     article is fact-checked again; the edit is kept only if it reduced the
-//     problems. Up to two rounds.
+//     problems. Up to three rounds.
 //   - a missing "confirm with the hotel/restaurant" reminder is appended
 // Nothing is ever unpublished, and titles/meta/structure are never changed
 // (reported only). Evidence includes stored Tripadvisor reviews too: a claim
@@ -93,7 +93,7 @@ async function auditOne(supabase: any, art: any, openaiKey: string, dryRun: bool
   const skippedAll: any[] = [];
   let rounds = 0;
   const total = (r: QualityReport) => { const c = allergenCounts(r); return c.high * 3 + c.absolute * 3 + c.low; };
-  while (rounds < 2 && total(current) > 0) {
+  while (rounds < 3 && total(current) > 0) {
     rounds++;
     const problems = allergenProblems(current);
     let edits: ClaimEdit[] = [];
