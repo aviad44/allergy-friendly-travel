@@ -19,10 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content quality
 
-- [ ] Re-audit all published guides with the quality fact-check (2026-12-10)
+- [x] Re-audit all published guides with the quality fact-check (2026-12-10)
   - RATIONALE: The pre-publish gate (2026-12-09) only checks new articles; ~154 older guides were never fact-checked (Austin shipped 13 invented links).
   - HOW-TO: Actions → "Article audit" (`dry_run=false`) → Edge Function `article-audit`. Sentence-level edits only, re-checked before saving; never unpublishes; results in `article_quality_checks` (`audit_*`).
-  - DoD: every published guide has an `audit_*` row; remaining `audit_partial` articles listed in CHANGELOG.
+  - DoD: every published guide has an `audit_*` row (done: 154; 32 fixed, 18 partial reviewed by hand, 5 hand-fixed — see CHANGELOG 2026-12-10).
 
 ---
 
