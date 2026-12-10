@@ -776,11 +776,24 @@ serve(async (req) => {
     const igSlides: string[] = [];
     const credits: string[] = [];
     const heroCrop = instagramCrop(imageUrl);
-    if (heroCrop) {
+    const willPostInstagram = !!igUserId && (!article.posted_to_instagram_at || isBoost);
+    // Hero from a business's own website (e.g. "Photo courtesy of ..."):
+    // fine next to its credit on our page, but not ours to repost as an
+    // Instagram post, and often WebP (Instagram wants JPEG). Use Unsplash
+    // photos of the city for all slides instead (seen 2026-12-10 on the
+    // Las Vegas guide, which went out as a single business photo).
+    const igOwnSlides = !heroCrop && carouselEnabled && willPostInstagram && city && unsplashKey
+      ? await fetchCarouselPhotos(city, unsplashKey, 4)
+      : [];
+    if (igOwnSlides.length > 0) {
+      for (const p of igOwnSlides) {
+        const crop = instagramCrop(p.url);
+        if (crop) { igSlides.push(crop); const c2 = `${p.name} / Unsplash`; if (!credits.includes(c2)) credits.push(c2); }
+      }
+    } else if (heroCrop) {
       igSlides.push(heroCrop);
       const c = creditName(imageCredit);
       if (c) credits.push(c);
-      const willPostInstagram = !!igUserId && (!article.posted_to_instagram_at || isBoost);
       if (carouselEnabled && willPostInstagram && city && unsplashKey) {
         const extra = await fetchCarouselPhotos(city, unsplashKey, 3, imageUrl);
         for (const p of extra) {
