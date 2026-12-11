@@ -259,3 +259,19 @@ console.log('re-audit edit tests passed');
   assert.equal(applyClaimEdits(md, [{ find: '- Ask about cross-contact at the buffet before you eat anything.', replace: '' }]).markdown, md);
   console.log('advice protection: passed');
 }
+{
+  // Same gluten-free evidence rule as /gluten-free-hotels/ (evidence.ts, 2026-12-11).
+  const { findGlutenEvidenceProblems } = await import('../supabase/functions/content-pipeline/quality.ts');
+  const ents = [
+    { name: 'Sapphire House Antwerp', evidence: 'I would have loved gluten-free toast or other bread in the morning so would recommend that to their team.' },
+    { name: 'Scandic St. Olavs plass', evidence: 'Everything is marked with allergens, and there’s a gluten-free and dairy free section. I wouldn’t use the dedicated gluten-free toaster though as I’ve seen it used on regular bread.' },
+    { name: 'Scandic Ørnen', evidence: 'We also really appreciated the dedicated gluten-free section, which even included a separate toaster.' },
+  ];
+  const bad = '## Sapphire House Antwerp\nGuests can enjoy gluten-free toast at breakfast.\n\n## Scandic St. Olavs plass\nThere is a gluten-free section at breakfast.\n\n## Scandic Ørnen\nA dedicated gluten-free section with its own toaster.\n';
+  const p = findGlutenEvidenceProblems(bad, ents);
+  assert.equal(p.length, 2, p.join('\n'));
+  assert.ok(p[0].startsWith('Sapphire House') && p[1].startsWith('Scandic St. Olavs'));
+  const good = '## Sapphire House Antwerp\nOne guest wished there had been gluten-free toast at breakfast.\n\n## Scandic St. Olavs plass\nThere is a gluten-free section, but one guest warns the gluten-free toaster was used for regular bread.\n\n## Scandic Ørnen\nA dedicated gluten-free section with its own toaster.\n';
+  assert.deepEqual(findGlutenEvidenceProblems(good, ents), []);
+  console.log('gluten evidence rule: passed');
+}

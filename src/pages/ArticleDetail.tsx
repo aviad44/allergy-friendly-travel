@@ -15,6 +15,7 @@ import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
+import { classifyGlutenEvidence, excerptMentionsAllergen } from "../../supabase/functions/content-pipeline/evidence.ts";
 
 interface Article {
   title: string;
@@ -50,6 +51,22 @@ const ALLERGEN_FEATURE_LABELS: Record<string, string> = {
   vegan: "🌱 Vegan options",
   vegetarian: "🌱 Vegetarian options",
 };
+
+// Gluten tag from the same evidence rule as /gluten-free-hotels/ (classified
+// on the full review excerpt). A wish or a bare keyword gets no tag; a
+// warning in the review gets a warning tag, never "Gluten-free options".
+const GLUTEN_TAG_BY_VERDICT: Record<string, string | null> = {
+  positive: "🌾 Gluten-free options (guest-reported)",
+  mixed: "⚠️ Gluten-free: mixed guest report, read the review",
+  negative: "⚠️ Gluten-free: guest reported a cross-contamination problem",
+  none: null,
+};
+
+function allergenTag(allergen: string, excerpt: string): string | null {
+  if (!excerptMentionsAllergen(excerpt, allergen)) return null; // tag its own review doesn't support
+  if (allergen === "gluten") return GLUTEN_TAG_BY_VERDICT[classifyGlutenEvidence(excerpt).verdict];
+  return ALLERGEN_FEATURE_LABELS[allergen] || `${allergen} options`;
+}
 
 interface RelatedArticle {
   slug: string;
@@ -111,7 +128,7 @@ const ArticleDetail = () => {
             .eq('source_type', 'google'),
           supabase
             .from('hotel_allergy_info')
-            .select('hotel_id, allergen_type, support_level')
+            .select('hotel_id, allergen_type, support_level, notes')
             .in('hotel_id', data.hotel_ids),
         ]);
 
@@ -125,8 +142,11 @@ const ArticleDetail = () => {
             const source = sourceRows?.find((s) => s.hotel_id === hotel.id);
             const allergens = (allergyRows || []).filter((a) => a.hotel_id === hotel.id);
 
+            const quote = source?.raw_text || source?.snippet || '';
+            // Each tag is checked against the review it came from (its own
+            // stored excerpt, falling back to the quote shown on the card).
             const features = allergens.length > 0
-              ? allergens.map((a) => ALLERGEN_FEATURE_LABELS[a.allergen_type] || `${a.allergen_type} options`)
+              ? [...new Set(allergens.map((a) => allergenTag(a.allergen_type, a.notes || quote)).filter((t): t is string => !!t))]
               : ['✅ Allergy-conscious reviews from real guests'];
 
             if (hotel.allergy_score) {
