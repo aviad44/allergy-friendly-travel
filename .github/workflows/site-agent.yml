@@ -45,6 +45,19 @@ name: Site Agent (daily)
 # either back on: Settings -> Secrets and variables -> Actions -> Variables ->
 # New repository variable PINTEREST_ENABLED (or LINKEDIN_ENABLED) = true.
 
+# Daily-mode runs get their own title, so the plan step can tell whether
+# today's daily run already happened (see "Decide which steps run today").
+run-name: ${{ ((github.event_name == 'schedule' && github.event.schedule == '47 14 * * *') || inputs.scheduled_run) && 'Site Agent daily run' || (github.event_name == 'schedule' && 'Site Agent weekly reports' || 'Site Agent manual run') }}
+
+# Why there is an outside trigger (2026-12-11): GitHub's own cron is
+# best-effort. In December 2026 the 14:47 run started 7-15 hours late every
+# day, and the 2026-12-10 run never started at all, so that day had no article
+# and no Facebook/Instagram post. Supabase pg_cron now dispatches this
+# workflow at 14:47 UTC with scheduled_run=true (migration
+# 20261211060000_site_agent_dispatch_cron.sql, token in Supabase Vault as
+# github_site_agent_token). The GitHub cron below stays as a backup; whichever
+# arrives second for the same day is skipped by the plan step, so a day never
+# publishes twice.
 on:
   schedule:
     - cron: "47 14 * * *" # daily at 14:47 UTC: publish, promote, newsletter, maintain
@@ -63,6 +76,10 @@ on:
         description: "Tuesdays only: also run the newsletter send (fails closed unless NEWSLETTER_LIVE_SEND=true)"
         type: boolean
         default: false
+      scheduled_run:
+        description: "Run as the full daily run (publish, promote, Tuesday newsletter). Used by the Supabase daily trigger; skipped if today's daily run already happened"
+        type: boolean
+        default: false
 
 # Never let two agent runs overlap (e.g. a manual run during the daily one).
 concurrency:
@@ -73,6 +90,8 @@ jobs:
   plan:
     name: Plan today's run
     runs-on: ubuntu-latest
+    permissions:
+      actions: read   # to look up whether today's daily run already happened
     outputs:
       publish: ${{ steps.plan.outputs.publish }}
       promote: ${{ steps.plan.outputs.promote }}
@@ -88,13 +107,52 @@ jobs:
           SKIP_PUBLISH: ${{ inputs.skip_publish }}
           RUN_WEEKLY: ${{ inputs.run_weekly_reports }}
           SEND_NEWSLETTER: ${{ inputs.send_newsletter }}
+          SCHEDULED_RUN: ${{ inputs.scheduled_run }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          DOW=$(date -u +%u)   # 1 = Monday, 2 = Tuesday
-          DOM=$(date -u +%d)
+          DAILY=false
+          if [ "$EVENT" = "schedule" ] && [ "$CRON" = "47 14 * * *" ]; then DAILY=true; fi
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$SCHEDULED_RUN" = "true" ]; then DAILY=true; fi
 
-          if [ "$EVENT" = "schedule" ] && [ "$CRON" = "0 6 * * 1" ]; then
+          # The day this run is FOR. GitHub has started the 14:47 cron up to
+          # 15 hours late, i.e. after midnight UTC. A daily run that starts
+          # before 14:00 UTC belongs to yesterday, so a late Tuesday run still
+          # sends Tuesday's newsletter (before this fix the 2026-12-08 run
+          # landed on Wednesday and skipped it).
+          if [ "$DAILY" = "true" ] && [ "$(date -u +%H)" -lt 14 ]; then
+            FOR_DAY=$(date -u -d yesterday +%F)
+          else
+            FOR_DAY=$(date -u +%F)
+          fi
+          DOW=$(date -u -d "$FOR_DAY" +%u)   # 1 = Monday, 2 = Tuesday
+          DOM=$(date -u -d "$FOR_DAY" +%d)
+          echo "Run is for $FOR_DAY (daily=$DAILY)"
+
+          # One daily run per day. Both the Supabase trigger and the backup
+          # GitHub cron can arrive for the same day; the second one does nothing.
+          # Any other daily run created since 13:00 UTC on that day counts,
+          # whatever its result, so a run that failed after publishing can't
+          # cause a second publish. If the lookup itself fails, skip (fail
+          # closed: a missed day is better than a double publish and spend).
+          ALREADY=false
+          if [ "$DAILY" = "true" ]; then
+            if FOUND=$(gh api "repos/$REPO/actions/workflows/site-agent.yml/runs?per_page=50&created=%3E%3D${FOR_DAY}T13:00:00Z" \
+                 --jq "[.workflow_runs[] | select(.id != $RUN_ID and .display_title == \"Site Agent daily run\" and .conclusion != \"cancelled\" and .conclusion != \"skipped\")] | length"); then
+              [ "$FOUND" -gt 0 ] && ALREADY=true
+            else
+              echo "::warning::Could not check for an earlier daily run; skipping to avoid a double publish"
+              ALREADY=true
+            fi
+          fi
+
+          if [ "$ALREADY" = "true" ]; then
+            echo "::notice::The daily run for $FOR_DAY already happened; nothing to do."
+            PUBLISH=false; PROMOTE=false; WEEKLY=false; NEWSLETTER=false; MONTHLY=false
+          elif [ "$EVENT" = "schedule" ] && [ "$CRON" = "0 6 * * 1" ]; then
             PUBLISH=false; PROMOTE=false; WEEKLY=true; NEWSLETTER=false; MONTHLY=false
-          elif [ "$EVENT" = "schedule" ]; then
+          elif [ "$DAILY" = "true" ]; then
             PUBLISH=true
             PROMOTE=true
             WEEKLY=false

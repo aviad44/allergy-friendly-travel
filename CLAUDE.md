@@ -236,7 +236,11 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
 newsletter on Tuesdays -> daily SEO + GEO check -> GSC/GA4/Lighthouse, then the weekly SEO + GEO crawl and the weekly content plan, and LinkedIn-if-
 `LINKEDIN_ENABLED` on the Monday 06:00 run -> thin-article re-expand on the 1st) and ends
-with one summary table; a failed step fails the run. No other workflow has a
+with one summary table; a failed step fails the run. GitHub's cron runs hours late (and skipped 2026-12-10), so since
+2026-12-11 Supabase `pg_cron` (`public.trigger_site_agent()`, Vault secret
+`github_site_agent_token`) dispatches the daily run on time with
+`scheduled_run=true`; the GitHub cron is a backup and the plan step skips a
+second daily run for the same day. No other workflow has a
 `schedule` any more: don't add a new cron to an individual workflow, add a
 `workflow_call` trigger and a job in `site-agent.yml` instead. Each workflow
 can still be run by hand. Pinterest/LinkedIn are paused via those repo

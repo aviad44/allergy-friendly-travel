@@ -17,6 +17,15 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ---
 
+## Automation reliability
+
+- [ ] Start the Site Agent daily run on time, not when GitHub's cron gets to it (2026-12-11)
+  - RATIONALE: GitHub's 14:47 UTC cron started 7-15 hours late every day in December 2026 and skipped 2026-12-10 entirely (no article, no FB/IG post that day; a Tuesday newsletter step was missed because the run landed on Wednesday).
+  - HOW-TO: Supabase `pg_cron` job `site-agent-daily` → `public.trigger_site_agent()` → GitHub `workflow_dispatch` with `scheduled_run=true` (migration `20261211060000`). Owner adds Vault secret `github_site_agent_token` (fine-grained PAT, this repo only, Actions: read and write). GitHub cron stays as a backup; the plan step skips a second daily run for the same day.
+  - DoD: migration applied after merge; token in Vault; a `pipeline_log` `site_agent_trigger` `success` row and a "Site Agent daily run" in Actions starting at ~14:47 UTC.
+
+---
+
 ## Content quality
 
 - [x] Re-audit all published guides with the quality fact-check (2026-12-10)
