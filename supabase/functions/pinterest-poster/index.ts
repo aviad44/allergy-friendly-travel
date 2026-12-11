@@ -127,9 +127,14 @@ serve(async (req) => {
   // never touches seo_articles/posted_to_pinterest_at — completely
   // independent of the real backlog sweep below.
   let sandboxTest = false;
+  // Read-only: lists the account's boards and counts pins that link to our
+  // site, to confirm Pinterest's RSS auto-publish (scripts/pinterest-feed.mjs)
+  // is creating pins. Trial access allows reads. Creates nothing.
+  let feedCheck = false;
   try {
     const body = await req.json().catch(() => ({}));
     sandboxTest = body?.sandboxTest === true;
+    feedCheck = body?.feedCheck === true;
   } catch {
     // no body sent — default false, same as the normal scheduled run
   }
@@ -150,6 +155,44 @@ serve(async (req) => {
   }
 
   const supabase = createClient(supabaseUrl, supabaseKey);
+
+  if (feedCheck) {
+    const accessToken = await refreshAccessToken(supabase, clientId, clientSecret);
+    if (!accessToken) {
+      return new Response(JSON.stringify({ error: 'Could not obtain Pinterest access token' }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    const get = async (path: string) => {
+      const r = await fetch(`https://api.pinterest.com/v5${path}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      return { ok: r.ok, status: r.status, json: await r.json().catch(() => ({})) };
+    };
+    const boardsRes = await get('/boards?page_size=100');
+    const boards: any[] = [];
+    for (const b of (boardsRes.json?.items || [])) {
+      let sitePins = 0;
+      let newest: string | null = null;
+      let bookmark: string | null = null;
+      let pages = 0;
+      do {
+        const pr = await get(`/boards/${b.id}/pins?page_size=100${bookmark ? `&bookmark=${bookmark}` : ''}`);
+        for (const p of (pr.json?.items || [])) {
+          if (/allergy-free-travel\.com/i.test(String(p.link || ''))) {
+            sitePins++;
+            if (!newest || String(p.created_at) > newest) newest = String(p.created_at);
+          }
+        }
+        bookmark = pr.json?.bookmark || null;
+        pages++;
+      } while (bookmark && pages < 5);
+      boards.push({ name: b.name, privacy: b.privacy, pin_count: b.pin_count, site_pins: sitePins, newest_site_pin: newest });
+    }
+    const result = { feedCheck: true, boards_status: boardsRes.status, boards };
+    await supabase.from('pipeline_log').insert({
+      run_type: 'pinterest_post', status: boardsRes.ok ? 'success' : 'error',
+      error_message: `FEED CHECK: ${JSON.stringify(result)}`, finished_at: new Date().toISOString(),
+    });
+    return new Response(JSON.stringify(result), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  }
 
   if (sandboxTest) {
     const accessToken = await refreshAccessToken(supabase, clientId, clientSecret);
