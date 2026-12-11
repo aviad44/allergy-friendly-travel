@@ -6,6 +6,7 @@ import { markPrerenderNotReady, markPrerenderReady } from '@/utils/prerenderRead
 import { bookingUrlForHotel, outboundRel, withBookingAffiliate } from '@/utils/bookingAffiliate';
 import { trackHotelBookingClick } from '@/utils/googleAnalytics';
 import { useBookingDates } from '@/utils/bookingDates';
+import { classifyGlutenEvidence, type GlutenVerdict } from '../../supabase/functions/content-pipeline/evidence.ts';
 
 // /gluten-free-hotels/ (2026-12-10). Search Console showed steady demand for
 // "gluten free hotels", "best gluten free hotels", "gluten free hotels spain",
@@ -16,16 +17,22 @@ import { useBookingDates } from '@/utils/bookingDates';
 // Nothing here is written for this page. It lists hotels that already appear
 // in a published hotel guide AND have a real guest review excerpt about
 // gluten-free / celiac food (hotel_allergy_info, allergen_type = 'gluten',
-// the same rows the guides show). Excerpts that read as a complaint or a
-// caveat ("no", "not", "but", "only", "however", "limited" ...) are left out,
-// so a hotel is listed only on a positive, gluten-specific guest statement.
-// Self-updating: a hotel appears the day content-pipeline publishes it.
+// the same rows the guides show). Self-updating: a hotel appears the day
+// content-pipeline publishes it.
+//
+// Evidence rule (2026-12-11, owner review): the WHOLE stored excerpt is
+// classified first (classifyGlutenEvidence, shared with the city guides and
+// the pre-publish quality gate), and the quote is never shortened afterwards.
+//   positive -> main list: the guest describes a gluten-free option the hotel
+//               actually provided. A keyword, tag or wish is not evidence.
+//   mixed    -> separate "mixed reports" list, warning shown in full BEFORE
+//               the Booking button (e.g. Scandic St. Olavs plass's toaster).
+//   negative / none -> not listed (e.g. The Verb Hotel's cross-contamination
+//               complaint, Sapphire House's wish for gluten-free bread).
+// Wording reports what guests described; it never promises "safe".
 
 const BASE_URL = 'https://www.allergy-free-travel.com';
 const CANONICAL = `${BASE_URL}/gluten-free-hotels/`;
-
-const GLUTEN_RE = /(gluten|celiac|coeliac)/i;
-const CAVEAT_RE = /\b(no|not|never|wasn'?t|weren'?t|couldn'?t|didn'?t|lack|lacking|limited|unfortunately|disappoint\w*|however|but|only)\b|more gluten|n't/i;
 
 const COUNTRY_ALIASES: Record<string, string> = {
   uk: 'United Kingdom', 'united kingdom': 'United Kingdom', scotland: 'United Kingdom', england: 'United Kingdom',
@@ -48,6 +55,9 @@ export interface GlutenFreeHotel {
   address: string | null;
   bookingUrl: string | null;
   quote: string;
+  quoteTruncated: boolean;
+  verdict: Exclude<GlutenVerdict, 'negative' | 'none'>;
+  warnings: string[];
   sourceUrl: string | null;
   guidePath: string;
   guideCity: string;
@@ -97,13 +107,16 @@ async function fetchGlutenFreeHotels(): Promise<GlutenFreeHotel[]> {
   const out = new Map<string, GlutenFreeHotel>();
   for (const r of infoRows) {
     const notes = (r.notes || '').trim();
-    if (!GLUTEN_RE.test(notes) || CAVEAT_RE.test(notes)) continue;
+    // Classify the full excerpt before anything is shown or shortened.
+    const ev = classifyGlutenEvidence(notes);
+    if (ev.verdict !== 'positive' && ev.verdict !== 'mixed') continue;
     const h = hotelById.get(r.hotel_id);
     const slug = guideOf.get(r.hotel_id);
     if (!h || !slug) continue;
     const prev = out.get(h.id);
-    // keep the longest qualifying excerpt per hotel
-    if (prev && prev.quote.length >= notes.length) continue;
+    // One row per hotel+allergen today; if that ever changes, a mixed report
+    // wins over a positive one so a warning is never hidden.
+    if (prev && (prev.verdict === 'mixed' || ev.verdict === 'positive') && prev.quote.length >= notes.length) continue;
     const country = normCountry(h.country) || guideCountry.get(slug) || '';
     const city = titleCase(h.city || '') || country;
     out.set(h.id, {
@@ -113,7 +126,10 @@ async function fetchGlutenFreeHotels(): Promise<GlutenFreeHotel[]> {
       country: country || 'Other destinations',
       address: h.address,
       bookingUrl: h.booking_url,
-      quote: notes.length > 220 ? `${notes.slice(0, 217).replace(/\s+\S*$/, '')}…` : notes,
+      quote: notes, // never shortened: a cut can drop the warning
+      quoteTruncated: ev.truncated,
+      verdict: ev.verdict,
+      warnings: ev.warnings,
       sourceUrl: r.source_url,
       guidePath: `/destinations/${slug}/`,
       guideCity: city,
@@ -123,6 +139,20 @@ async function fetchGlutenFreeHotels(): Promise<GlutenFreeHotel[]> {
 }
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// The whole stored excerpt, never shortened. When the excerpt was already cut
+// when it was saved, say so and point to the full review.
+const GuestQuote = ({ h, border, label = 'Guest review excerpt' }: { h: GlutenFreeHotel; border: string; label?: string }) => (
+  <>
+    <blockquote className={`mt-3 border-l-4 ${border} pl-3 text-gray-700 italic`}>“{h.quote}”</blockquote>
+    <p className="mt-1 text-xs text-gray-500">
+      {label}{h.sourceUrl ? (
+        <> from <a href={h.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">Google Maps</a></>
+      ) : null}
+      {h.quoteTruncated ? ' (shortened when it was saved; read the full review there)' : null}
+    </p>
+  </>
+);
 
 const GlutenFreeHotels = () => {
   const [hotels, setHotels] = useState<GlutenFreeHotel[]>([]);
@@ -139,9 +169,15 @@ const GlutenFreeHotels = () => {
       });
   }, []);
 
+  const positive = useMemo(() => hotels.filter((h) => h.verdict === 'positive'), [hotels]);
+  const mixed = useMemo(
+    () => hotels.filter((h) => h.verdict === 'mixed').sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)),
+    [hotels],
+  );
+
   const byCountry = useMemo(() => {
     const m = new Map<string, GlutenFreeHotel[]>();
-    for (const h of hotels) {
+    for (const h of positive) {
       const list = m.get(h.country) || [];
       list.push(h);
       m.set(h.country, list);
@@ -152,25 +188,26 @@ const GlutenFreeHotels = () => {
       if (b[0] === 'Other destinations') return -1;
       return b[1].length - a[1].length || a[0].localeCompare(b[0]);
     });
-  }, [hotels]);
+  }, [positive]);
 
   const countryCount = byCountry.filter(([c]) => c !== 'Other destinations').length;
   const topCountries = byCountry.filter(([c]) => c !== 'Other destinations').slice(0, 4)
     .map(([c, list]) => `${c} (${list.length})`).join(', ');
 
-  const title = hotels.length
-    ? `Gluten-Free Hotels: ${hotels.length} Hotels With Real Celiac Guest Reviews`
-    : 'Gluten-Free Hotels With Real Celiac Guest Reviews';
-  const description = hotels.length
-    ? `${hotels.length} hotels in ${countryCount} countries where guests wrote about safe gluten-free or celiac food: ${topCountries} and more. Real review excerpts, no marketing copy.`
-    : 'Hotels where guests wrote about safe gluten-free or celiac food, from real review excerpts, grouped by country.';
+  // Guest reports, not promises: no "safe" / "celiac-safe" anywhere here.
+  const title = positive.length
+    ? `Gluten-Free Hotels: ${positive.length} Hotels Where Guests Reported Gluten-Free Options`
+    : 'Gluten-Free Hotels: Options Reported in Real Guest Reviews';
+  const description = positive.length
+    ? `${positive.length} hotels in ${countryCount} countries where guests described the gluten-free options they were given: ${topCountries} and more. Real review excerpts; confirm celiac needs with the hotel.`
+    : 'Hotels where guests described the gluten-free options they were given, from real review excerpts, grouped by country.';
 
-  const jsonLd = hotels.length ? [
+  const jsonLd = positive.length ? [
     {
       '@context': 'https://schema.org',
       '@type': 'ItemList',
-      name: 'Hotels with real gluten-free guest reviews',
-      numberOfItems: hotels.length,
+      name: 'Hotels where guests reported gluten-free options',
+      numberOfItems: positive.length,
       itemListElement: byCountry.flatMap(([, list]) => list).slice(0, 100).map((h, i) => ({
         '@type': 'ListItem',
         position: i + 1,
@@ -194,21 +231,24 @@ const GlutenFreeHotels = () => {
             <Link to="/gluten-free/" className="hover:underline">Gluten-Free &amp; Celiac</Link> / Gluten-free hotels
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-3 text-blue-800">
-            Gluten-Free Hotels With Real Celiac Guest Reviews
+            Gluten-Free Hotels: Options Reported by Real Guests
           </h1>
           <p className="text-gray-600 max-w-3xl">
-            Every hotel on this page is listed because a guest wrote, in a public Google review, that the hotel served
-            them safe gluten-free food: a gluten-free breakfast section, a separate toaster, a chef who cooked for a
-            celiac guest. We quote the guest's own words and link to the full guide with the rest of the evidence.
+            Every hotel in the main list is here because a guest's public Google review describes a gluten-free option
+            the hotel gave them: a gluten-free breakfast section, gluten-free bread, a chef who cooked for a guest with
+            celiac disease. A gluten keyword, a tag or a guest's wish is not enough. Reviews that also warn about
+            cross-contamination are listed separately, with the warning in full. These are guest reports, not safety
+            guarantees: we quote the guest's own words and link to the full guide.
           </p>
 
-          {hotels.length > 0 && (
+          {positive.length > 0 && (
             <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50 p-4 max-w-3xl" data-quick-answer>
               <p className="font-semibold text-blue-900 mb-1">Quick answer</p>
               <p className="text-gray-700">
-                We found <strong>{hotels.length} hotels in {countryCount} countries</strong> with positive guest reviews
-                about gluten-free or celiac-safe food. The most options are in {topCountries}. Gluten-free service can
-                change with staff and menus, so tell the hotel about celiac disease when you book and again at check-in.
+                We found <strong>{positive.length} hotels in {countryCount} countries</strong> where guests described
+                gluten-free options in their reviews. The most are in {topCountries}. One guest's experience is not a
+                guarantee: kitchens, staff and menus change, so tell the hotel about celiac disease when you book and
+                again at check-in.
               </p>
             </div>
           )}
@@ -227,7 +267,7 @@ const GlutenFreeHotels = () => {
 
       <section className="py-8 md:py-12 container mx-auto px-4 max-w-5xl">
         {isLoading && <p className="text-gray-500">Loading hotels…</p>}
-        {!isLoading && hotels.length === 0 && (
+        {!isLoading && positive.length === 0 && (
           <p className="text-gray-500">
             New hotel guides are published regularly. Meanwhile, browse all <Link to="/gluten-free/" className="underline">gluten-free guides</Link>.
           </p>
@@ -257,14 +297,7 @@ const GlutenFreeHotels = () => {
                         Check prices on Booking.com
                       </a>
                     </div>
-                    <blockquote className="mt-3 border-l-4 border-green-500 pl-3 text-gray-700 italic">
-                      “{h.quote}”
-                    </blockquote>
-                    <p className="mt-1 text-xs text-gray-500">
-                      Guest review excerpt{h.sourceUrl ? (
-                        <> from <a href={h.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">Google Maps</a></>
-                      ) : null}
-                    </p>
+                    <GuestQuote h={h} border="border-green-500" />
                     <p className="mt-2 text-sm">
                       <Link to={h.guidePath} className="text-blue-700 hover:underline">
                         See all reviewed hotels in our {h.guideCity} guide →
@@ -276,6 +309,47 @@ const GlutenFreeHotels = () => {
             </ul>
           </div>
         ))}
+
+        {mixed.length > 0 && (
+          <div id="mixed-reports" className="mb-10 scroll-mt-20" data-mixed-reports>
+            <h2 className="text-2xl font-semibold mb-2 text-gray-800">Mixed guest reports: read the warning first</h2>
+            <p className="text-gray-600 mb-4 max-w-3xl">
+              A guest described a gluten-free option at these hotels, but the same review also warns about a problem.
+              They are not in the list above.
+            </p>
+            <ul className="space-y-4">
+              {mixed.map((h) => {
+                const target = bookingUrlForHotel(h.name, h.address || `${h.city}, ${h.country}`, h.bookingUrl);
+                const href = withBookingAffiliate(target, 'gluten-free-hotels');
+                return (
+                  <li key={h.id} className="rounded-lg border border-amber-300 bg-white p-4" data-verdict="mixed">
+                    <h3 className="text-lg font-semibold text-gray-900">{h.name}</h3>
+                    <p className="text-sm text-gray-500">{h.city}{h.country !== 'Other destinations' && h.city !== h.country ? `, ${h.country}` : ''}</p>
+                    <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="note">
+                      <p className="font-semibold">⚠️ Guest warning</p>
+                      {h.warnings.map((w) => <p key={w} className="mt-1">“{w}”</p>)}
+                    </div>
+                    <GuestQuote h={h} border="border-amber-400" label="Full guest review excerpt" />
+                    <p className="mt-2 text-sm">
+                      <Link to={h.guidePath} className="text-blue-700 hover:underline">
+                        See all reviewed hotels in our {h.guideCity} guide →
+                      </Link>
+                    </p>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel={outboundRel(href)}
+                      onClick={() => trackHotelBookingClick(h.name, target)}
+                      className="mt-3 inline-flex items-center justify-center rounded-md border border-blue-700 px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50"
+                    >
+                      Check prices on Booking.com
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         <div className="mt-8 rounded-lg border bg-white p-5">
           <h2 className="text-xl font-semibold mb-2 text-gray-800">Before you book</h2>

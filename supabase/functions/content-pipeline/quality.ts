@@ -16,8 +16,11 @@
 //   structure(30)  AEO/GEO shape: a short direct answer up top, one H2 per
 //                  hotel/restaurant, enough depth, title/meta lengths
 //
-// No imports, so it runs under Deno (the Edge Function) and under
-// `node --experimental-strip-types` (scripts/test-article-quality.mjs).
+// Only import: ./evidence.ts (no imports of its own), so it still runs under
+// Deno (the Edge Function) and `node --experimental-strip-types`
+// (scripts/test-article-quality.mjs).
+
+import { classifyGlutenEvidence } from './evidence.ts';
 
 export const QUALITY_WEIGHTS = { allergen: 50, links: 20, structure: 30 } as const;
 export const DEFAULT_QUALITY_THRESHOLD = 80;
@@ -311,6 +314,7 @@ Below is the ONLY real evidence the article was allowed to use (real Google/Trip
 List EVERY claim in the article about allergies, intolerances, celiac/gluten, specific allergens, dietary accommodation, cross-contamination, kitchen practices, staff knowledge, or safety, for each place. For each, decide whether the place's own excerpt supports it.
 - supported=true only if the excerpt actually says it (paraphrase is fine). Generalising one guest's experience into a promise about the place is NOT supported.
 - severity="high" if the unsupported claim could make an allergic reader trust a place more than the evidence allows (invented allergen, invented safety practice, "safe for nut allergies" from a gluten-only review, cross-contamination claims, a guarantee). severity="low" for vague or harmless overstatement.
+- A guest's wish or suggestion ("I would have loved gluten-free bread"), a keyword, a tag, or the place's own advertising is NOT evidence that an option exists. If the excerpt reports a problem (shared toaster, same equipment, cross-contamination), a positive claim about that option is supported only if the article also states the warning.
 - Generic city-level tips not tied to a place (e.g. "carry a translation card") are not claims about a place: skip them unless they are medically wrong (then severity="high", entity="general").
 Also report whether the article tells readers to confirm their allergy needs directly with the hotel/restaurant (has_confirm_reminder).
 
@@ -368,7 +372,37 @@ export async function judgeAllergenClaims(
   }
 }
 
-export function scoreAllergen(article: ArticleInput, judge: JudgeResult) {
+// Deterministic backup for the judge, same rule as /gluten-free-hotels/ and
+// the guide tags (./evidence.ts, 2026-12-11): a hotel's section may talk about
+// gluten-free food as a positive only if its own review excerpt is positive
+// evidence. If the excerpt is mixed, negative, or only a wish, the section
+// must carry the warning / gap, not a bare "offers gluten-free options".
+const GLUTEN_WORD = /gluten|celiac|coeliac/i;
+const STATES_PROBLEM = /cross[- ]?contam|shared|same (equipment|toaster)|toaster|warn|caution|risk|problem|concern|wish|would have (liked|loved)|did not|didn[’']?t|no gluten|not (offer|have|provide)|lack/i;
+
+export function findGlutenEvidenceProblems(markdown: string, entities: Entity[]): string[] {
+  const sections: { heading: string; body: string }[] = [];
+  for (const part of (markdown || '').split(/^##\s+/m).slice(1)) {
+    const nl = part.indexOf('\n');
+    sections.push({ heading: nl === -1 ? part : part.slice(0, nl), body: nl === -1 ? '' : part.slice(nl + 1).split(/^#\s/m)[0] });
+  }
+  const problems: string[] = [];
+  for (const e of entities) {
+    const verdict = classifyGlutenEvidence(e.evidence).verdict;
+    if (verdict === 'positive') continue;
+    const n = norm(e.name);
+    for (const sec of sections) {
+      const hn = norm(sec.heading);
+      if (!(hn.includes(n) || (n.includes(hn) && hn.length >= 4))) continue;
+      if (GLUTEN_WORD.test(sec.body) && !STATES_PROBLEM.test(sec.body)) {
+        problems.push(`${e.name}: the article presents gluten-free food as a positive, but the guest review is ${verdict === 'none' ? 'not evidence of a gluten-free option (a wish, keyword or tag)' : `${verdict} (it warns about a problem)`} — report what the guest said, including the warning, or drop the gluten-free claim`);
+      }
+    }
+  }
+  return problems;
+}
+
+export function scoreAllergen(article: ArticleInput, judge: JudgeResult, entities: Entity[] = []) {
   const max = QUALITY_WEIGHTS.allergen;
   const findings: Finding[] = [];
   const blockers: Finding[] = [];
@@ -376,6 +410,9 @@ export function scoreAllergen(article: ArticleInput, judge: JudgeResult) {
 
   for (const s of findAbsoluteSafetyClaims(article.content_markdown || '')) {
     blockers.push({ code: 'absolute-safety-claim', message: `Promises safety no review can support: "${s}"` });
+  }
+  for (const m of findGlutenEvidenceProblems(article.content_markdown || '', entities)) {
+    blockers.push({ code: 'gluten-evidence-not-positive', message: m });
   }
 
   if (!judge.ok) {
@@ -452,7 +489,7 @@ export async function scoreArticle(opts: {
   ]);
 
   return combine(
-    scoreAllergen(opts.article, judge),
+    scoreAllergen(opts.article, judge, opts.entities),
     scoreLinks(opts.contentType, opts.entities, linkStatuses, cj),
     scoreStructure(opts.article, opts.entities, opts.city),
     threshold,
@@ -527,6 +564,7 @@ export function allergenProblems(r: QualityReport): string[] {
     }
   }
   for (const b of r.blockers.filter((b) => b.code === 'absolute-safety-claim')) out.push(`ABSOLUTE SAFETY PROMISE: ${b.message}`);
+  for (const b of r.blockers.filter((b) => b.code === 'gluten-evidence-not-positive')) out.push(`GLUTEN-FREE CLAIM WITHOUT POSITIVE EVIDENCE: ${b.message}`);
   return out;
 }
 
