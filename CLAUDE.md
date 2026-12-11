@@ -70,7 +70,11 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `scripts/pinterest-feed.mjs` builds `/pinterest-feed.xml` at deploy time
   for Pinterest's own RSS auto-publish (no API tier needed); the owner
   connects it once in Pinterest settings. Don't enable `PINTEREST_ENABLED`
-  while the feed is connected (double pins).
+  while the feed is connected (double pins). Since 2026-12-11 each feed
+  item is a vertical 2:3 pin image rendered at build time
+  (`scripts/pin-image.mjs` -> `dist/pins/<slug>.jpg`) with a keyword-rich
+  description; older guides are released 8/day (see `scheduledPins()`).
+  Pinterest pins each guid once: to re-pin a guide, it needs a new guid.
 - **Pre-publish quality gate** (`content-pipeline/quality.ts`, 2026-12-09):
   every new article is scored (allergen claims vs. the real review excerpts
   via an LLM fact-check, links/affiliate, AI-search structure). Under

@@ -139,6 +139,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: `posted_to_pinterest_at` column on `seo_articles`; `publishToPinterest` (content-pipeline) now marks it + logs success explicitly; new `pinterest-poster` Edge Function + daily GitHub Action sweeps the backlog oldest-first in small batches.
   - DoD: New articles get pinned and tracked on publish; the daily sweep gradually clears already-published articles that predate the integration. Blocked on Pinterest's own Trial-vs-Standard app access — pin creation in production requires Standard access, applied for separately.
 
+- [x] Pinterest: vertical keyword-rich pins
+  - RATIONALE: The first 136 RSS pins were landscape photos with no text and plain descriptions; Pinterest favours 2:3 images with a text overlay and keyword-rich titles/descriptions.
+  - HOW-TO: `scripts/pin-image.mjs` renders `dist/pins/<slug>.jpg` at build; `scripts/pinterest-feed.mjs` emits one `#pin-vertical` item per guide (new guides on publish, older ones 8/day newest first, 7-day window) with keywords from `focus_keyword`/`related_keywords` and allergens found in the article text.
+  - DoD: The live feed shows vertical `/pins/` images; the "Allergy friendly travel guides" board gains ~8 vertical pins a day until all older guides have one, then one per new guide.
+
 - [x] Pinterest via RSS auto-publish (works around the Trial-access block)
   - RATIONALE: The API path has pinned 0 of 154 guides: Trial access refuses production pins (code 29) and Standard access needs a slow review. Pinterest's own RSS auto-publish needs no API tier.
   - HOW-TO: `scripts/pinterest-feed.mjs` writes `dist/pinterest-feed.xml` at build time (from `prerender.mjs`), one item per published guide with a social-safe https hero image. Owner connects it once in Pinterest Settings → Create Pins in bulk → Connect RSS feed. Keep `PINTEREST_ENABLED` off while it's connected.
