@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      feed_check:
+        description: 'Read-only: list boards and count pins linking to the site (checks the RSS auto-publish); creates nothing'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   run-pinterest-poster:
@@ -42,6 +47,9 @@ jobs:
           BODY_JSON='{}'
           if [ "${{ inputs.sandbox_test }}" = "true" ]; then
             BODY_JSON='{"sandboxTest": true}'
+          fi
+          if [ "${{ inputs.feed_check }}" = "true" ]; then
+            BODY_JSON='{"feedCheck": true}'
           fi
 
           RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/pinterest-poster" \
