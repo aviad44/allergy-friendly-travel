@@ -60,27 +60,101 @@ export function pinnableArticles(articles) {
     !isGooglePlacesPhotoUrl(a.hero_image_url));
 }
 
-export function buildPinterestFeed(articles, now = new Date()) {
-  const items = pinnableArticles(articles)
-    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
-    .map((a) => {
-      const url = articleUrl(a);
-      const title = oneLine(a.title).slice(0, 100);
-      const description = oneLine(a.meta_description || a.title).slice(0, 500);
-      const img = xml(a.hero_image_url);
-      const pub = rfc822(a.published_at);
-      return [
-        '    <item>',
-        `      <title>${xml(title)}</title>`,
-        `      <link>${xml(url)}</link>`,
-        `      <guid isPermaLink="true">${xml(url)}</guid>`,
-        `      <description>${xml(description)}</description>`,
-        pub ? `      <pubDate>${pub}</pubDate>` : null,
-        `      <enclosure url="${img}" length="0" type="${imageType(a.hero_image_url)}"/>`,
-        `      <media:content url="${img}" medium="image"/>`,
-        '    </item>',
-      ].filter(Boolean).join('\n');
-    });
+// ---- Vertical, keyword-rich pins (2026-12-11) ------------------------------
+// The first RSS batch pinned every guide with its landscape hero photo and no
+// text. Each guide now gets a NEW item (new guid, so Pinterest pins it again)
+// with a vertical 2:3 image that carries the title (scripts/pin-image.mjs)
+// and a keyword-rich description. Pinterest pins a guid only once, so:
+// - guides published from VERTICAL_LAUNCH on get their vertical pin the day
+//   they publish;
+// - older guides (already pinned once) are released PER_DAY a day, newest
+//   first, so 150 fresh pins of the same site don't land in one day;
+// - the feed only carries items released in the last WINDOW_DAYS (older ones
+//   are already pinned, and the build only renders images for what's in it).
+export const VERTICAL_LAUNCH = '2026-12-11T00:00:00Z';
+export const PER_DAY = 8;
+export const WINDOW_DAYS = 7;
+const DAY = 86400000;
+
+export const pinGuid = (a) => `${articleUrl(a)}#pin-vertical`;
+
+export function scheduledPins(articles, now = new Date()) {
+  const launch = Date.parse(VERTICAL_LAUNCH);
+  const list = pinnableArticles(articles);
+  const older = list
+    .filter((a) => !(Date.parse(a.published_at) >= launch))
+    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
+  const releases = [
+    ...list.filter((a) => Date.parse(a.published_at) >= launch).map((a) => ({ a, at: Date.parse(a.published_at) })),
+    ...older.map((a, i) => ({ a, at: launch + Math.floor(i / PER_DAY) * DAY })),
+  ];
+  const t = now.getTime();
+  return releases
+    .filter((r) => r.at <= t && r.at > t - WINDOW_DAYS * DAY)
+    .sort((x, y) => y.at - x.at)
+    .map((r) => ({ ...r.a, pin_release_at: new Date(r.at).toISOString() }));
+}
+
+// Allergens this guide's own text talks about (never guessed).
+const ALLERGENS = [
+  { label: 'Gluten-free', re: /gluten|celiac|coeliac/i },
+  { label: 'Nut allergy', re: /\b(peanut|tree[- ]nut|nut[- ]free|nut allerg|nuts)\b/i },
+  { label: 'Dairy-free', re: /dairy|lactose/i },
+  { label: 'Egg allergy', re: /\begg[- ]free|egg allerg/i },
+  { label: 'Shellfish', re: /shellfish|crustacean/i },
+  { label: 'Vegan', re: /\bvegan\b/i },
+];
+
+export function allergenLabels(a) {
+  const text = `${a.title || ''} ${a.meta_description || ''} ${a.content_markdown || ''}`;
+  return ALLERGENS.filter((x) => x.re.test(text)).map((x) => x.label);
+}
+
+export function pinTitle(a) {
+  const t = oneLine(a.title);
+  const withKw = /allerg|gluten|celiac|coeliac/i.test(t) ? t : `${t}: Food Allergy Guide`;
+  return withKw.slice(0, 100);
+}
+
+export function pinDescription(a) {
+  const kind = a.content_type === 'restaurant' ? 'restaurants' : 'hotels';
+  const labels = allergenLabels(a).map((l) => l.toLowerCase());
+  const kws = [a.focus_keyword, ...(Array.isArray(a.related_keywords) ? a.related_keywords : [])]
+    .map(oneLine).filter(Boolean);
+  const uniq = [...new Set(kws.map((k) => k.toLowerCase()))].map((k) => kws.find((x) => x.toLowerCase() === k));
+  const parts = [
+    oneLine(a.meta_description || a.title),
+    `Allergy-friendly ${kind} picked from real guest reviews${labels.length ? `, covering ${labels.join(', ')}` : ''}.`,
+    uniq.length ? `Save this for trip planning: ${uniq.join(', ')}.` : 'Save this for your food allergy trip planning.',
+  ];
+  const tags = ['#foodallergytravel', labels.includes('gluten-free') ? '#glutenfreetravel' : '#allergyfriendly', '#travelwithallergies'];
+  let out = parts.join(' ');
+  if (out.length + 1 + tags.join(' ').length <= 500) out += ` ${tags.join(' ')}`;
+  return out.slice(0, 500);
+}
+
+// renderedSlugs: guides whose vertical image was written to dist/pins/. A
+// guide whose image failed falls back to its hero photo, so the feed never
+// points at a missing file.
+export function buildPinterestFeed(articles, now = new Date(), renderedSlugs = new Set()) {
+  const items = scheduledPins(articles, now).map((a) => {
+    const url = articleUrl(a);
+    const vertical = renderedSlugs.has(a.slug);
+    const imgUrl = vertical ? `${SITE}/pins/${a.slug}.jpg` : a.hero_image_url;
+    const img = xml(imgUrl);
+    const pub = rfc822(a.pin_release_at);
+    return [
+      '    <item>',
+      `      <title>${xml(pinTitle(a))}</title>`,
+      `      <link>${xml(url)}</link>`,
+      `      <guid isPermaLink="false">${xml(pinGuid(a))}</guid>`,
+      `      <description>${xml(pinDescription(a))}</description>`,
+      pub ? `      <pubDate>${pub}</pubDate>` : null,
+      `      <enclosure url="${img}" length="0" type="${vertical ? 'image/jpeg' : imageType(imgUrl)}"/>`,
+      `      <media:content url="${img}" medium="image"${vertical ? ' width="1000" height="1500"' : ''}/>`,
+      '    </item>',
+    ].filter(Boolean).join('\n');
+  });
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
