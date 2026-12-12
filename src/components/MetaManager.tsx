@@ -53,7 +53,7 @@ const routeMeta: Record<string, RouteMeta> = {
   "/get-the-badge": {
     title: "Get the Allergy Free Travel Badge | For Hotels",
     description:
-      "Free food allergy questionnaire for hotels. Answer 16 questions about your kitchen, labeling and staff training and get a badge you can show on your website.",
+      "Free food allergy questionnaire for hotels. Answer 8 short questions about your kitchen, buffet labels and staff training and get a badge you can show on your website.",
     image: DEFAULT_SOCIAL_IMAGE,
     type: "website",
   },

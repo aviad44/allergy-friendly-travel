@@ -8,24 +8,21 @@
 export type Answer = "yes" | "partial" | "no";
 export type AllergenSupport = "full" | "on_request" | "not_supported";
 
-/** id -> points for a "yes" ("partial" = half, "no" = 0). Sums to 100. */
+/**
+ * id -> points for a "yes" ("partial" = half, "no" = 0). Sums to 100.
+ * 8 questions (cut from 16 on 2026-12-12 at the owner's request): only what
+ * matters most for an allergic guest's safety, so a busy hotel can answer in
+ * about 3 minutes.
+ */
 export const QUESTION_POINTS: Record<string, number> = {
-  policy_written: 5,
-  ask_at_booking: 5,
-  named_contact: 5,
-  info_published: 5,
-  separate_prep: 10,
-  separate_fryer: 5,
-  ingredient_records: 10,
-  safe_meal_all_outlets: 5,
-  buffet_labels: 10,
-  breakfast_separate: 5,
-  gluten_free_bread: 5,
-  kitchen_training: 10,
-  staff_training: 5,
-  emergency_procedure: 5,
-  allergen_matrix: 5,
-  external_certification: 5,
+  ask_at_booking: 10,
+  separate_prep: 15,
+  separate_fryer: 10,
+  ingredient_records: 15,
+  buffet_labels: 15,
+  kitchen_training: 15,
+  emergency_procedure: 10,
+  allergen_matrix: 10,
 };
 
 /**

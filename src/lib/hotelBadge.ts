@@ -13,22 +13,14 @@ export interface BadgeQuestion {
 }
 
 export const BADGE_QUESTIONS: BadgeQuestion[] = [
-  { id: "policy_written", section: "Policy", text: "Do you have a written food allergy policy?" },
-  { id: "ask_at_booking", section: "Policy", text: "Do you ask guests about allergies at booking or check-in?" },
-  { id: "named_contact", section: "Policy", text: "Is there a named staff member guests can contact about allergies?" },
-  { id: "info_published", section: "Policy", text: "Is allergen information published on your website or menus?" },
-  { id: "separate_prep", section: "Kitchen", text: "Do you use a separate preparation area or dedicated utensils for allergy meals?" },
-  { id: "separate_fryer", section: "Kitchen", text: "Do you have a separate fryer for allergen-free items?" },
-  { id: "ingredient_records", section: "Kitchen", text: "Do you keep ingredient and allergen records for every dish served?" },
-  { id: "safe_meal_all_outlets", section: "Kitchen", text: "Can a guest order an allergy-safe meal in every restaurant on site?" },
-  { id: "buffet_labels", section: "Buffet and labeling", text: "Are buffet items labeled with the 14 main allergens?" },
-  { id: "breakfast_separate", section: "Buffet and labeling", text: "Are allergen-free breakfast items served or packed separately?" },
-  { id: "gluten_free_bread", section: "Buffet and labeling", text: "Do you offer sealed gluten-free bread or toaster bags?" },
-  { id: "kitchen_training", section: "Training", text: "Were kitchen staff trained on food allergies in the last 12 months?" },
-  { id: "staff_training", section: "Training", text: "Were restaurant and front-desk staff trained?" },
-  { id: "emergency_procedure", section: "Training", text: "Do staff know the emergency procedure for an allergic reaction?" },
-  { id: "allergen_matrix", section: "Evidence", text: "Do you have an allergen menu or allergen matrix you can share?" },
-  { id: "external_certification", section: "Evidence", text: "Do you hold an external allergy certification (for example Allergy UK or FARECheck)?" },
+  { id: "ask_at_booking", section: "Guests", text: "Do you ask guests about food allergies at booking or check-in?" },
+  { id: "separate_prep", section: "Kitchen", text: "Do you prepare allergy meals in a separate area or with dedicated utensils?" },
+  { id: "separate_fryer", section: "Kitchen", text: "Do you have a separate fryer for allergen-free food?" },
+  { id: "ingredient_records", section: "Kitchen", text: "Do you keep ingredient and allergen records for every dish you serve?" },
+  { id: "buffet_labels", section: "Buffet", text: "Are buffet dishes labeled with the allergens they contain?" },
+  { id: "allergen_matrix", section: "Buffet", text: "Do you have an allergen menu or allergen chart guests can ask for?" },
+  { id: "kitchen_training", section: "Staff", text: "Were kitchen staff trained on food allergies in the last 12 months?" },
+  { id: "emergency_procedure", section: "Staff", text: "Do staff know what to do if a guest has an allergic reaction?" },
 ];
 
 export const BADGE_ALLERGENS: { id: string; label: string }[] = [
