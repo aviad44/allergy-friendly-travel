@@ -63,6 +63,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## SEO
 
+- [ ] Get every published guide indexed: no noindex from failed data loads, all guides inspected, weekly manual request list (2026-12-12)
+  - RATIONALE: 19 guides "Excluded by noindex" in fresh Google crawls (detail pages rendered NotFound on any request error), 43 guides never inspected (tracker starved by its own newest-first order), guides with no internal links. Owner asked for follow-up on all articles and a list to request indexing by hand.
+  - HOW-TO: `src/utils/guideData.ts` (`loadPublishedGuide`, `pickRelatedGuides`), `GuideLoadFailed`/`RelatedGuides` components, `scripts/prerender.mjs` `LOAD_FAILED_RE`, `seo-geo-agent` `trackIndexing()` order + `buildRequestList()`, migration `20261212130000`.
+  - DoD: merged and deployed; migration applied; `seo-geo-agent` redeployed; within a week every published guide has a `seo_index_status` row; after the owner requests indexing for the 19 noindex pages, Search Console stops reporting noindex for them (check `seo_index_status` 1-3 weeks later); the Monday run's summary lists the ready-to-request URLs.
+
 - [x] Organic boost: `/gluten-free-hotels/` money page, near-page-1 titles, Facebook hotel-guide deep link, striking-distance data (2026-12-10)
   - RATIONALE: Owner wants visible organic results without being involved. Search Console page x query data showed unmet "gluten free hotels" demand (positions 40-70), and pages near page 1 with low CTR (EpiPens 1.5% at position 7, homepage for "allergy friendly hotels" at ~8). Facebook brought visits but almost no Booking clicks.
   - HOW-TO: `src/pages/GlutenFreeHotels.tsx` (route + sitemap + hub/footer links), `MetaManager.tsx` titles, `destination-flying-with-epipens.ts` FAQ, `social-poster` `hotelGuideForCity()`, `weekly-content-plan` `gscPageQueries()` -> `inputs.striking_distance`.

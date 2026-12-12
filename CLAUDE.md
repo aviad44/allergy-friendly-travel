@@ -109,8 +109,12 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   after publishing, `mode=weekly` on the Monday reports run after
   `gsc-report`): site-file checks, recent-article audit, Google indexing
   follow-up per article via the read-only URL Inspection API
-  (`seo_index_status`), full traffic-ranked crawl weekly; full JSON per run in
-  `seo_audit_runs`. Content changes are suggestions only; the one automatic
+  (`seo_index_status`; never-inspected guides first, 50/day), full traffic-ranked crawl weekly
+  plus `requestIndexing` (not-indexed guides whose live page is ready, for the owner to
+  request by hand in Search Console); full JSON per run in
+  `seo_audit_runs`. Guide pages must never render noindex on a failed data load
+  (`loadPublishedGuide()` in `src/utils/guideData.ts`; that bug deindexed 19 guides, 2026-12-12).
+  Content changes are suggestions only; the one automatic
   fix is build-time: `scripts/llms-txt.mjs` lists every published guide in
   `/llms.txt`. IndexNow is inert until the `INDEXNOW_KEY` secret equals the
   key in `public/<key>.txt`. Interactive playbook: `.claude/agents/seo-geo-agent.md`.
