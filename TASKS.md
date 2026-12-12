@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Christmas 2026 push for the Christmas-market guides (2026-12-12)
+  - RATIONALE: 7 seasonal guides were thin, unlinked and mostly not indexed two weeks before Christmas; seasonal content needs lead time on Pinterest.
+  - HOW-TO: content refreshed in `seo_articles` (quality-gate scored); merge the PR so the build ships the Pinterest campaign, redeploy `social-poster`; owner requests indexing in Search Console for the refreshed URLs.
+  - DoD: 9 Christmas guides + hub live with the 2026 content; vertical pins in the feed on 13-14 Dec; `content_plan_weekly.boosts` shows one `seasonal: true` entry per day 13-19 Dec; `seo_index_status` shows the guides indexed.
+
 - [ ] Retire Tripadvisor before the owner cancels the API plan (2026-12-12)
   - RATIONALE: ~$20/month for ratings on ~215 hotel cards but only ~9 review quotes site-wide; Google supplies ~2,400 review excerpts. Owner decided to cancel.
   - HOW-TO: merge the PR, redeploy `content-pipeline`, `hotel-search`, `restaurants-search`, `tripadvisor-reviews`, `discover-city-tripadvisor` (verify each deployed body matches the repo), then the owner deletes the `TRIPADVISOR_API_KEY` Supabase secret and cancels the plan.

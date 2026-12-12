@@ -184,6 +184,19 @@ async function fetchDestinationPhoto(city: string, unsplashKey?: string, pixabay
 // The URL keeps its trailing slash (the host 301s slashless paths, see
 // CLAUDE.md) so the tagged landing page is the canonical one.
 const SOCIAL_UTM_MEDIUM = 'social';
+// Seasonal campaign: UTC date -> slug re-promoted that day (see the handler).
+// Christmas 2026: the Christmas-market / holiday-season guides, refreshed for
+// 2026, one a day in the run-up to Christmas. Past dates are inert.
+export const SEASONAL_BOOSTS: Record<string, string> = {
+  '2026-12-13': 'vienna-christmas-markets-allergy-friendly-hotels',
+  '2026-12-14': 'new-york-holiday-season-allergy-friendly-hotels',
+  '2026-12-15': 'cologne-christmas-markets-allergy-friendly-hotels',
+  '2026-12-16': 'montreal-christmas-market-allergy-friendly-hotel',
+  '2026-12-17': 'strasbourg-christmas-market-allergy-friendly-hotel',
+  '2026-12-18': 'innsbruck-christmas-markets-allergy-friendly-hotels',
+  '2026-12-19': 'boston-holiday-season-allergy-friendly-hotel',
+};
+
 function trackedArticleUrl(articleUrl: string, platform: 'facebook' | 'instagram', campaign: 'social_post' | 'social_boost', date = new Date()): string {
   const params = new URLSearchParams({
     utm_source: platform,
@@ -645,7 +658,7 @@ serve(async (req) => {
       const isoDow = new Date().getUTCDay() || 7;
       const today = new Date().toISOString().slice(0, 10);
       const boosts: any[] = Array.isArray(plan?.boosts) ? plan!.boosts : [];
-      const alreadyToday = boosts.some((b) => String(b?.at || '').slice(0, 10) === today);
+      const alreadyToday = boosts.some((b) => !b?.seasonal && String(b?.at || '').slice(0, 10) === today);
       if (plan && (plan.boost_days || []).includes(isoDow) && !alreadyToday) {
         const done = new Set(boosts.map((b) => b?.slug));
         const next = ((plan.promote || []) as any[]).find((p) => p?.slug && !done.has(p.slug));
@@ -664,6 +677,31 @@ serve(async (req) => {
       }
     } catch (e) {
       console.log('Weekly plan boost skipped:', e instanceof Error ? e.message : String(e));
+    }
+
+    // Seasonal campaign (2026-12-12, owner request): one fixed re-promotion
+    // per date in SEASONAL_BOOSTS, on top of the backlog post and the plan's
+    // boost. Recorded in the plan's boosts with seasonal: true so a second run
+    // the same day doesn't post it again. Same off switch as plan boosts.
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const seasonalSlug = SEASONAL_BOOSTS[today];
+      const boosts: any[] = Array.isArray(plan?.boosts) ? plan!.boosts : [];
+      const doneToday = boosts.some((b) => b?.seasonal && String(b?.at || '').slice(0, 10) === today);
+      if (seasonalSlug && plan && !doneToday) {
+        const { data: seasonalArticle } = await supabase
+          .from('seo_articles')
+          .select(ARTICLE_COLUMNS)
+          .eq('status', 'published')
+          .eq('slug', seasonalSlug)
+          .maybeSingle();
+        if (seasonalArticle && !articles.some((a) => a.id === seasonalArticle.id)) {
+          articles.push({ ...seasonalArticle, __boost: true, __seasonal: true });
+          boostPlan = boostPlan || { id: plan.id, boosts };
+        }
+      }
+    } catch (e) {
+      console.log('Seasonal boost skipped:', e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -890,7 +928,7 @@ serve(async (req) => {
     const anySuccess = Object.keys(results).length > 0;
     if (isBoost && anySuccess && boostPlan) {
       boostPlan.boosts = [...boostPlan.boosts, {
-        slug: article.slug, at: new Date().toISOString(),
+        slug: article.slug, at: new Date().toISOString(), ...(article.__seasonal ? { seasonal: true } : {}),
         facebook: results.facebook || null, instagram: results.instagram || null,
         utm_campaign: utmCampaign, utm_content: new Date().toISOString().slice(0, 10),
       }];
