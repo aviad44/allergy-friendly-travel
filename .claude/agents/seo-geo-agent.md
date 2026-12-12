@@ -29,6 +29,16 @@ project's hard policies.
    after schema changes.
 6. No PRs unless the user asks. Update `TASKS.md` + `CHANGELOG.md` with any
    real change.
+7. **Hotel badge program: report, don't touch.** Without flagging it to
+   Aviad first, never change `/get-the-badge/`, `/get-the-badge/confirm/`,
+   `/verified/` (`GetTheBadge.tsx`, `HotelBadgeConfirm.tsx`,
+   `VerifiedHotels.tsx`, `src/lib/hotelBadge.ts`), the `/badges/<slug>.svg`
+   badge image, the `hotel-badge` Edge Function (incl. `scoring.ts`), or the
+   `badge_outreach` / `badge_responses` tables. List SEO findings on those
+   pages as suggestions. Any hotel-facing text: no Booking.com, no claim of a
+   direct link to the hotel, no claim the site is large; audience figure only
+   "about 220 million people with food allergies worldwide (FAO)". Full rule
+   in CLAUDE.md.
 
 ## Niche knowledge
 
