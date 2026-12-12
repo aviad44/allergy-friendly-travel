@@ -196,6 +196,15 @@
   to = "/404.html"
   status = 404
 
+# Hotel badge images. Hotels embed /badges/<slug>.svg on their own sites; the
+# SVG is drawn by the hotel-badge Edge Function so an expired badge stops
+# showing as valid without anyone touching the hotel's page.
+[[redirects]]
+  from = "/badges/:slug"
+  to = "https://embuxlxugjkjgsusrmlx.supabase.co/functions/v1/hotel-badge?svg=:slug"
+  status = 200
+  force = true
+
 # Default handling for regular users - MUST come after all specific redirects
 [[redirects]]
   from = "/*"

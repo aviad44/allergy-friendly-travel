@@ -22,6 +22,8 @@ const STATIC_PATHS = [
   { path: '/news/airline-food-allergy-policies-2026', changefreq: 'weekly', priority: '0.8' },
   { path: '/news/southwest-pistachio-snack-allergy-backlash-2026', changefreq: 'weekly', priority: '0.8' },
   { path: '/allergy-translation-card', changefreq: 'monthly', priority: '0.8' },
+  { path: '/verified', changefreq: 'weekly', priority: '0.7' },
+  { path: '/get-the-badge', changefreq: 'monthly', priority: '0.6' },
   { path: '/destinations/london', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/cyprus', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/crete', changefreq: 'monthly', priority: '0.8' },

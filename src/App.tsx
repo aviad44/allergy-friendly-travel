@@ -47,6 +47,9 @@ const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
+const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
+const HotelBadgeConfirm = lazy(() => import('@/pages/HotelBadgeConfirm'));
+const VerifiedHotels = lazy(() => import('@/pages/VerifiedHotels'));
 // import MenuScanner from "./pages/MenuScanner"; // Temporarily disabled
 
 const RouteLoader = () => (
@@ -120,6 +123,10 @@ const AppContent = () => {
                 deliberately not in STATIC_PATHS (sitemap/prerender). */}
             <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
             <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
+            {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
+            <Route path="/get-the-badge" element={<GetTheBadge />} />
+            <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
+            <Route path="/verified" element={<VerifiedHotels />} />
             {/* Instagram "link in bio" page: noindex, not in STATIC_PATHS. */}
             <Route path="/latest" element={<LatestGuides />} />
             {/* <Route path="/menu-scanner" element={<MenuScanner />} /> */}
