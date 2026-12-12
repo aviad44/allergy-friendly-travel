@@ -22,6 +22,7 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 - [ ] Hotel badge program: questionnaire live, outreach to hotels next (2026-12-12)
   - RATIONALE: hotels that show our badge on their own site link back to `/verified/`, which carries Booking.com links; the site had 0 hotels verified by the hotels themselves.
   - HOW-TO: merge the PR, deploy `hotel-badge` (verify_jwt false), optionally set `BADGE_EMAIL_FROM`. Owner reviews level-3 and non-domain-email submissions (`badge_responses.status = 'awaiting_review'`). Next phase: find contact addresses for the 720 hotels with a website, weekly draft batch in `badge_outreach`, sent only after the owner approves each batch.
+  - STATUS 2026-12-12: merged and deployed. Batch 1 (20 hotels) approved by the owner; `badge-outreach` sends 5 a day at 08:00 UTC from 2026-12-12, follow-up after 7 days. "no thanks" replies arrive at contact@ and need marking `opted_out` by hand. Next: batch 2 drafts for the owner's approval; update the owner's Google Sheet copy (no Sheets connector here; `badge_tracking` view is current).
   - DoD: a test submission from a hotel-domain address gets a confirmation email, the badge image loads at `/badges/<slug>.svg`, and the hotel shows on `/verified/` with a working Booking.com link.
 
 - [ ] Christmas 2026 push for the Christmas-market guides (2026-12-12)

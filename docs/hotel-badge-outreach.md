@@ -1,8 +1,27 @@
 # Hotel badge outreach: approved email wording
 
-Owner-approved wording for the hotel invitations (2026-12-12). Nothing here is
-sent automatically: every batch waits for the owner's approval. No recipient
+Owner-approved wording for the hotel invitations (2026-12-12). Only rows the
+owner approved (`badge_outreach.status = 'approved'`) are sent. No recipient
 addresses belong in this file.
+
+## How sending works
+
+- Edge Function `badge-outreach` (verify_jwt false), called once a day at
+  08:00 UTC by the pg_cron job `badge-outreach-daily`
+  (`public.trigger_badge_outreach()`, key in Vault `badge_outreach_key`).
+- From: `The Allergy Free Travel team <hotels@news.allergy-free-travel.com>`.
+  Signed by the site team, not by the owner (owner's request).
+- Reply-To: `contact@allergy-free-travel.com` (root domain, ImprovMX forwards
+  it; `news.` has no MX and can't receive mail).
+- At most 5 new invitations a UTC day (owner-approved pacing; raising it is
+  the owner's decision). One follow-up 7+ days later, at most 5 a day, only
+  if the hotel hasn't opted out and no questionnaire came from its invite.
+- Opt-out: a "no thanks" reply reaches the owner's inbox; mark that row
+  `status = 'opted_out'`, `opted_out_at = now()`. The List-Unsubscribe link
+  shows a confirmation button on GET and opts out only on POST (RFC 8058
+  one-click POST or the button): mail security scanners open every link in
+  a message seconds after delivery, and on the first batch a GET opt-out
+  wrongly opted out 4 of 5 hotels (reverted).
 
 Rules for this copy:
 - Every claim must be true. Don't call the site large, and don't promise traffic.
@@ -36,8 +55,7 @@ It's free and takes about 3 minutes: 8 yes/partly/no questions about your kitche
 
 We're starting with a small group of hotels in each destination.
 
-Aviad
-Allergy Free Travel
+The Allergy Free Travel team
 
 If you'd rather not hear from us, reply "no thanks" and we won't write again.
 
@@ -51,7 +69,6 @@ The free badge questionnaire for {Hotel} is still open. It takes about 3 minutes
 
 {Questionnaire link}
 
-Aviad
-Allergy Free Travel
+The Allergy Free Travel team
 
 If you'd rather not hear from us, reply "no thanks" and we won't write again.
