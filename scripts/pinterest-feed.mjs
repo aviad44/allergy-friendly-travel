@@ -78,14 +78,43 @@ const DAY = 86400000;
 
 export const pinGuid = (a) => `${articleUrl(a)}#pin-vertical`;
 
-export function scheduledPins(articles, now = new Date()) {
+// Seasonal campaigns (2026-12-12, owner request): guides whose vertical pin
+// should go out on a fixed date instead of waiting for their turn in the
+// older-guide queue. Seasonal content needs lead time on Pinterest, and the
+// Christmas-market guides (published 2026-10-01) were queued for 19-20 Dec.
+// Each slug is released once, at `at`, and taken out of the regular queue.
+export const PIN_CAMPAIGNS = [
+  {
+    at: '2026-12-13T00:00:00Z',
+    slugs: [
+      'vienna-christmas-markets-allergy-friendly-hotels',
+      'strasbourg-christmas-market-allergy-friendly-hotel',
+      'cologne-christmas-markets-allergy-friendly-hotels',
+      'innsbruck-christmas-markets-allergy-friendly-hotels',
+    ],
+  },
+  {
+    at: '2026-12-14T00:00:00Z',
+    slugs: [
+      'montreal-christmas-market-allergy-friendly-hotel',
+      'new-york-holiday-season-allergy-friendly-hotels',
+      'boston-holiday-season-allergy-friendly-hotel',
+    ],
+  },
+];
+
+export function scheduledPins(articles, now = new Date(), campaigns = PIN_CAMPAIGNS) {
   const launch = Date.parse(VERTICAL_LAUNCH);
   const list = pinnableArticles(articles);
+  const campaignAt = new Map();
+  for (const c of campaigns) for (const s of c.slugs) if (!campaignAt.has(s)) campaignAt.set(s, Date.parse(c.at));
+  const isNew = (a) => Date.parse(a.published_at) >= launch;
   const older = list
-    .filter((a) => !(Date.parse(a.published_at) >= launch))
+    .filter((a) => !isNew(a) && !campaignAt.has(a.slug))
     .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
   const releases = [
-    ...list.filter((a) => Date.parse(a.published_at) >= launch).map((a) => ({ a, at: Date.parse(a.published_at) })),
+    ...list.filter(isNew).map((a) => ({ a, at: Date.parse(a.published_at) })),
+    ...list.filter((a) => !isNew(a) && campaignAt.has(a.slug)).map((a) => ({ a, at: campaignAt.get(a.slug) })),
     ...older.map((a, i) => ({ a, at: launch + Math.floor(i / PER_DAY) * DAY })),
   ];
   const t = now.getTime();
