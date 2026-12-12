@@ -3,7 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { ArticleMarkdown } from "@/components/ArticleMarkdown";
 import { supabase } from "@/integrations/supabase/client";
 import { MetaManager } from "@/components/MetaManager";
-import { TripadvisorEnrichedHotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
+import { HotelCard } from "@/components/hotels/HotelCard";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
@@ -236,14 +236,13 @@ const RestaurantDetail = () => {
               </h2>
               <div className="grid gap-6 sm:gap-8 md:gap-10">
                 {restaurants.map((restaurant) => (
-                  <TripadvisorEnrichedHotelCard
+                  <HotelCard
                     key={restaurant.id}
                     name={restaurant.name}
                     address={restaurant.address || ''}
                     features={restaurant.features}
                     quote={restaurant.quote}
                     bookingUrl={restaurant.bookingUrl || '#'}
-                    city={destinationCity || undefined}
                     category="restaurant"
                   />
                 ))}

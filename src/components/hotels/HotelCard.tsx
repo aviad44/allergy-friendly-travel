@@ -15,11 +15,6 @@ export interface HotelCardProps {
   quote?: string;
   bookingUrl: string;
   imageUrl?: string;
-  /** Real Tripadvisor rating/review data (see TripadvisorEnrichedHotelCard) — omitted when not found. */
-  tripadvisorRating?: number;
-  tripadvisorReviewCount?: number;
-  tripadvisorUrl?: string;
-  tripadvisorQuote?: { text: string; author: string; url: string };
   /** Restaurants reuse this card but link to their own website — Booking.com doesn't list restaurants. */
   category?: 'hotel' | 'restaurant';
 }
@@ -43,10 +38,6 @@ export const HotelCard = ({
   description,
   quote,
   bookingUrl,
-  tripadvisorRating,
-  tripadvisorReviewCount,
-  tripadvisorUrl,
-  tripadvisorQuote,
   category = 'hotel',
 }: HotelCardProps) => {
   // Re-render the Booking.com link when the visitor picks stay dates.
@@ -120,34 +111,9 @@ export const HotelCard = ({
           <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>
         )}
 
-        {tripadvisorRating && (
-          <a
-            href={tripadvisorUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs hover:underline w-fit"
-          >
-            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400 shrink-0" />
-            <span className="font-medium text-primary/90">{tripadvisorRating.toFixed(1)} on Tripadvisor</span>
-            {tripadvisorReviewCount && (
-              <span className="text-muted-foreground">({tripadvisorReviewCount.toLocaleString()} reviews)</span>
-            )}
-          </a>
-        )}
-
         {quote ? (
           <blockquote className="bg-primary/5 rounded-lg p-3 relative mt-1 border-l-2 border-primary/30">
             <p className="text-xs text-primary/90 relative z-10 italic line-clamp-3">"{quote}"</p>
-          </blockquote>
-        ) : tripadvisorQuote ? (
-          <blockquote className="bg-primary/5 rounded-lg p-3 relative mt-1 border-l-2 border-primary/30">
-            <p className="text-xs text-primary/90 relative z-10 italic line-clamp-3">"{tripadvisorQuote.text}"</p>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              — {tripadvisorQuote.author},{" "}
-              <a href={tripadvisorQuote.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                Tripadvisor
-              </a>
-            </p>
           </blockquote>
         ) : (
           <div className="bg-primary/5 rounded-lg p-3 relative mt-1">

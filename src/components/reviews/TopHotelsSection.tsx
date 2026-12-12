@@ -1,6 +1,6 @@
 
 import { Hotel } from "@/types/definitions";
-import { TripadvisorEnrichedHotelCard as HotelCard } from "@/components/hotels/TripadvisorEnrichedHotelCard";
+import { HotelCard } from "@/components/hotels/HotelCard";
 import { Star } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
@@ -40,7 +40,6 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHot
             <div key={hotel.id || index} className="min-w-0">
               <HotelCard
                 category="hotel"
-                city={destinationName}
                 name={hotel.name}
                 address={hotel.address || hotel.location}
                 features={hotel.features || hotel.amenities}
