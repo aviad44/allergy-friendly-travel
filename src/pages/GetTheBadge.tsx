@@ -127,7 +127,7 @@ export default function GetTheBadge() {
         </h1>
         <p className="text-lg text-muted-foreground">
           Answer 8 questions about how your hotel handles food allergies. It takes about 3 minutes and it's free. You can also forward it to your kitchen or F&amp;B manager.
-          Hotels that qualify get a badge for their website and a listing on our page of allergy-friendly hotels.
+          Hotels that qualify get a badge for their website and a listing on our page of badged hotels, where allergy travelers look for a safe place to stay.
         </p>
       </header>
 
