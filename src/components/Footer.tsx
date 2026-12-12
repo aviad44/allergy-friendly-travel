@@ -54,6 +54,14 @@ export const Footer = () => {
                   Allergy Translation Card
                 </Link>
               </li>
+              <li>
+                <Link
+                  to="/get-the-badge/"
+                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Run a hotel? Get the badge
+                </Link>
+              </li>
             </ul>
           </div>
 
