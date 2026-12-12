@@ -110,7 +110,7 @@ export default function VerifiedHotels() {
       <aside className="mt-12 rounded-xl bg-muted/50 p-6">
         <h2 className="text-xl font-semibold mb-2">Run a hotel?</h2>
         <p className="text-muted-foreground mb-3">
-          Answer our free 10-minute questionnaire and show allergy travelers how you look after them.
+          Answer our free 5-minute questionnaire and show allergy travelers how you look after them.
         </p>
         <Link to="/get-the-badge/" className="font-medium text-primary underline">Get the badge</Link>
       </aside>
