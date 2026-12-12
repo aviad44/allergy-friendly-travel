@@ -7,6 +7,9 @@ import { TopHotelsSection } from "@/components/reviews/TopHotelsSection";
 import { Hotel } from "@/types/definitions";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
+import { loadPublishedGuide, loadRelatedGuides, type RelatedGuide } from "@/utils/guideData";
+import { GuideLoadFailed } from "@/components/GuideLoadFailed";
+import { RelatedGuides } from "@/components/RelatedGuides";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
@@ -68,19 +71,15 @@ function allergenTag(allergen: string, excerpt: string): string | null {
   return ALLERGEN_FEATURE_LABELS[allergen] || `${allergen} options`;
 }
 
-interface RelatedArticle {
-  slug: string;
-  title: string;
-}
-
 const ArticleDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [hotels, setHotels] = useState<Hotel[]>([]);
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
-  const [relatedArticles, setRelatedArticles] = useState<RelatedArticle[]>([]);
+  const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -88,32 +87,31 @@ const ArticleDetail = () => {
     const fetchArticle = async () => {
       setIsLoading(true);
       markPrerenderNotReady();
-      const { data, error } = await supabase
-        .from('seo_articles')
-        .select('title, slug, meta_description, content_markdown, hotel_ids, published_at, updated_at, hero_image_url, hero_image_credit')
-        .eq('slug', slug)
-        .eq('status', 'published')
-        .eq('content_type', 'hotel')
-        .single();
+      setNotFound(false);
+      setLoadFailed(false);
+      const result = await loadPublishedGuide<Article>(
+        slug, 'hotel',
+        'title, slug, meta_description, content_markdown, hotel_ids, published_at, updated_at, hero_image_url, hero_image_credit',
+      );
 
-      if (error || !data) {
+      if (result.state === 'missing') {
         setNotFound(true);
         setIsLoading(false);
         markPrerenderReady();
         return;
       }
+      if (result.state === 'error') {
+        // Not "ready": prerender must not snapshot this (see GuideLoadFailed).
+        console.error('Guide failed to load:', result.message);
+        setLoadFailed(true);
+        setIsLoading(false);
+        return;
+      }
+      const data = result.data;
 
       setArticle(data);
 
-      const { data: related } = await supabase
-        .from('seo_articles')
-        .select('slug, title')
-        .eq('status', 'published')
-        .eq('content_type', 'hotel')
-        .neq('slug', slug)
-        .order('published_at', { ascending: false })
-        .limit(3);
-      if (related) setRelatedArticles(related);
+      const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
 
       if (data.hotel_ids && data.hotel_ids.length > 0) {
         const [{ data: hotelRows }, { data: sourceRows }, { data: allergyRows }] = await Promise.all([
@@ -169,6 +167,7 @@ const ArticleDetail = () => {
         }
       }
 
+      setRelatedGuides(await relatedPromise);
       setIsLoading(false);
       markPrerenderReady();
     };
@@ -177,6 +176,7 @@ const ArticleDetail = () => {
   }, [slug]);
 
   if (notFound) return <NotFound />;
+  if (loadFailed) return <GuideLoadFailed backTo="/destinations/" backLabel="All destination guides" />;
   if (isLoading || !article) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
   }
@@ -290,20 +290,7 @@ const ArticleDetail = () => {
             <NewsletterSignup source="article" />
           </div>
 
-          {relatedArticles.length > 0 && (
-            <div className="border-t pt-8 mb-6">
-              <h2 className="text-lg font-semibold text-blue-800 mb-4">More Guides</h2>
-              <ul className="space-y-2">
-                {relatedArticles.map((a) => (
-                  <li key={a.slug}>
-                    <Link to={`/destinations/${a.slug}/`} className="text-blue-600 hover:text-blue-800">
-                      {a.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <RelatedGuides guides={relatedGuides} />
 
           <p className="text-sm text-gray-600">
             Looking for a specific destination?{" "}

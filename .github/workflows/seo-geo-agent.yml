@@ -93,6 +93,11 @@ jobs:
               out.write("**Newly indexed by Google:**\n" + "".join(f"- {u}\n" for u in idx["newlyIndexed"]) + "\n")
           if idx.get("slowToIndex"):
               out.write("**Not indexed 14+ days after publishing:**\n" + "".join(f"- {x['url']} ({x['days']} days, {x.get('coverageState') or '?'})\n" for x in idx["slowToIndex"]) + "\n")
+          req = r.get("requestIndexing") or {}
+          if req.get("ready"):
+              out.write(f"**Ready for \"Request indexing\" in Search Console ({len(req['ready'])}, oldest first; about 10 a day):**\n" + "".join(f"- {x['url']}\n" for x in req["ready"]) + "\n")
+          if req.get("needsFix"):
+              out.write("**Not indexed, fix the page before requesting:**\n" + "".join(f"- {x['url']} ({x['problem']})\n" for x in req["needsFix"]) + "\n")
           issues = [i for i in r.get("siteIssues", []) if i.get("severity") != "info"]
           if issues:
               out.write("**Site-level issues:**\n" + "".join(f"- [{i['severity']}/{i['engine']}] {i['message']}\n" for i in issues) + "\n")
