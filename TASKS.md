@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Retire Tripadvisor before the owner cancels the API plan (2026-12-12)
+  - RATIONALE: ~$20/month for ratings on ~215 hotel cards but only ~9 review quotes site-wide; Google supplies ~2,400 review excerpts. Owner decided to cancel.
+  - HOW-TO: merge the PR, redeploy `content-pipeline`, `hotel-search`, `restaurants-search`, `tripadvisor-reviews`, `discover-city-tripadvisor` (verify each deployed body matches the repo), then the owner deletes the `TRIPADVISOR_API_KEY` Supabase secret and cancels the plan.
+  - DoD: no new `tripadvisor_cache` rows after the redeploy; guide pages show no "on Tripadvisor" text; daily content-pipeline run still succeeds (Google-only discovery).
+
 - [ ] Start the Site Agent daily run on time, not when GitHub's cron gets to it (2026-12-11)
   - RATIONALE: GitHub's 14:47 UTC cron started 7-15 hours late every day in December 2026 and skipped 2026-12-10 entirely (no article, no FB/IG post that day; a Tuesday newsletter step was missed because the run landed on Wednesday).
   - HOW-TO: Supabase `pg_cron` job `site-agent-daily` → `public.trigger_site_agent()` → GitHub `workflow_dispatch` with `scheduled_run=true` (migration `20261211060000`). Owner adds Vault secret `github_site_agent_token` (fine-grained PAT, this repo only, Actions: read and write). GitHub cron stays as a backup; the plan step skips a second daily run for the same day.
