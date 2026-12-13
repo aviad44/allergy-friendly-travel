@@ -50,12 +50,11 @@ const Privacy = () => {
             opt-out record so we don't email you again; contact us to have it erased entirely.
           </p>
           <p className="mb-6">
-            <strong>Trip planning requests.</strong> If you request a personal trip plan, we store your name, email
-            address, destination, dates, the number and ages of travelers, the allergies you tell us about and your
-            notes, with your consent, only to reply to that request, prepare and deliver your plan, and send one
-            follow-up email after your trip. On the full plan we may describe the allergy to hotels or restaurants
-            when we ask them about it, without your name or email. Payments are handled by the payment provider named
-            on the payment page; we don't see or store card details. Contact us to have your request deleted.
+            <strong>Trip planning requests.</strong> If you request a Rome Celiac Shortlist, we store your name, email
+            address, the city, your dates, where you plan to stay, your hotel budget and the number of travelers, with
+            your consent, only to reply to that request, prepare and deliver your shortlist, and send one follow-up email
+            after your trip. We don't send these details to analytics tools. Payments are handled by the payment provider
+            named on the payment page; we don't see or store card details. Contact us to have your request deleted.
           </p>
 
           <h3 className="font-display text-xl font-semibold mb-3 text-blue-700">3. Use of AI (GPT-Based Tools)</h3>

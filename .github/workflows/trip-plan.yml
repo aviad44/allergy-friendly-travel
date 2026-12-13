@@ -1,15 +1,18 @@
-name: Trip plan (owner actions for the paid trip-planning service)
+name: Trip plan (owner actions for the Rome Celiac Shortlist pilot)
 
 # Manual only (no schedule): the owner moves a /trip-planning/ request through
 # its steps. See docs/trip-planning-service.md.
-#   list      open requests and their evidence coverage (job summary)
-#   quote     email the traveler the payment link (TRIP_PLAN_PAYMENT_URL_* secret,
-#             or the payment_url input)
-#   decline   polite "we don't have enough evidence", nothing charged (reason optional)
+#   list      pilot funnel: requests, from the Rome guide, eligible, links sent,
+#             paid, delivered, minutes spent (counts only)
+#   quote     email the $19 payment link; refused unless the match check passes
+#             again today (3 hotels + 6 restaurants with supporting reports),
+#             the request is Rome, and fewer than 3 orders are paid
+#   decline   reply without a payment link
 #   mark_paid after the payment arrived (payment_ref = the provider's order id)
-#   draft     build the shortlist from our own data; emails the owner a preview
-#   deliver   email the traveler the private plan link (refuses while [DRAFT] is left)
-#   followup  one "how did it go?" email to every plan whose trip has ended
+#   draft     build the shortlist from our data; emails the owner a preview
+#   deliver   email the traveler the private link (refuses while [DRAFT] is left)
+#   log_time  add the minutes you spent on review / prep / correspondence
+#   followup  one "how did it go?" email to every shortlist whose trip has ended
 
 on:
   workflow_dispatch:
@@ -17,22 +20,30 @@ on:
       action:
         description: "What to do"
         type: choice
-        options: [list, quote, decline, mark_paid, draft, deliver, followup]
+        options: [list, quote, decline, mark_paid, draft, deliver, log_time, followup]
         required: true
       id:
         description: "Request id (from the notification email or 'list'); not needed for list/followup"
         type: string
         required: false
       payment_url:
-        description: "quote only: payment link, if not using the TRIP_PLAN_PAYMENT_URL_* secret"
-        type: string
-        required: false
-      reason:
-        description: "decline only: optional sentence for the traveler"
+        description: "quote only: payment link, if not using the TRIP_PLAN_PAYMENT_URL secret"
         type: string
         required: false
       payment_ref:
         description: "mark_paid only: order id from the payment provider"
+        type: string
+        required: false
+      minutes_review:
+        description: "log_time only: minutes checking the request"
+        type: string
+        required: false
+      minutes_prep:
+        description: "log_time only: minutes preparing the shortlist"
+        type: string
+        required: false
+      minutes_correspondence:
+        description: "log_time only: minutes on emails with the traveler"
         type: string
         required: false
 
@@ -56,20 +67,27 @@ jobs:
           ACTION: ${{ inputs.action }}
           REQ_ID: ${{ inputs.id }}
           PAYMENT_URL: ${{ inputs.payment_url }}
-          REASON: ${{ inputs.reason }}
           PAYMENT_REF: ${{ inputs.payment_ref }}
+          M_REVIEW: ${{ inputs.minutes_review }}
+          M_PREP: ${{ inputs.minutes_prep }}
+          M_CORR: ${{ inputs.minutes_correspondence }}
         run: |
           if [ -n "$REQ_ID" ] && ! printf '%s' "$REQ_ID" | grep -qiE '^[0-9a-f-]{36}$'; then
             echo "::error::Invalid id"; exit 1
           fi
           SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
           SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          for M in "$M_REVIEW" "$M_PREP" "$M_CORR"; do
+            if [ -n "$M" ] && ! printf '%s' "$M" | grep -qE '^[0-9]{1,3}$'; then echo "::error::Minutes must be a whole number"; exit 1; fi
+          done
           BODY=$(jq -n --arg action "$ACTION" --arg id "$REQ_ID" --arg payment_url "$PAYMENT_URL" \
-            --arg reason "$REASON" --arg payment_ref "$PAYMENT_REF" \
+            --arg payment_ref "$PAYMENT_REF" --arg mr "$M_REVIEW" --arg mp "$M_PREP" --arg mc "$M_CORR" \
             '{action: $action} + (if $id != "" then {id: $id} else {} end)
               + (if $payment_url != "" then {payment_url: $payment_url} else {} end)
-              + (if $reason != "" then {reason: $reason} else {} end)
-              + (if $payment_ref != "" then {payment_ref: $payment_ref} else {} end)')
+              + (if $payment_ref != "" then {payment_ref: $payment_ref} else {} end)
+              + (if $mr != "" then {minutes_review: ($mr|tonumber)} else {} end)
+              + (if $mp != "" then {minutes_prep: ($mp|tonumber)} else {} end)
+              + (if $mc != "" then {minutes_correspondence: ($mc|tonumber)} else {} end)')
           RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/trip-plan" \
             -H "Content-Type: application/json" \
             -H "apikey: $SUPABASE_ANON_KEY" \

@@ -172,8 +172,10 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   Settings). No MCP tool can set these directly — ask the user to add them
   via the dashboard.
 - **Paid trip-planning service** (`/trip-planning/`, `trip-plan` function,
-  `trip_plan_requests`, 2026-12-13, `docs/trip-planning-service.md`): requests are
-  reviewed by the owner before any payment; plans contain only real stored review
+  `trip_plan_requests`, 2026-12-13, `docs/trip-planning-service.md`): currently a
+  pilot (Rome Celiac Shortlist, $19, stops after 3 paid orders; match check =
+  3 hotels + 6 restaurants with positive reviews, `trip-plan/pilot.ts`; tests in
+  `scripts/test-trip-pilot.mjs`). Requests are reviewed by the owner before any payment; plans contain only real stored review
   quotes, word for word. Owner actions run from Actions -> "Trip plan"; the repo
   is public, so those actions must never return personal or health details.
 - **Governance docs**: `TASKS.md` (checkbox tasks, each with

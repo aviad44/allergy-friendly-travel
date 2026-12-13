@@ -51,16 +51,16 @@ const routeMeta: Record<string, RouteMeta> = {
     canonical: `${BASE_URL}/`,
   },
   "/trip-planning": {
-    title: "Personal Trip Planning for Food Allergies | Allergy-Free Travel",
+    title: "Rome Celiac Shortlist: $19 Pilot | Allergy-Free Travel",
     description:
-      "A trip plan built around your food allergy: hotels and restaurants where real guests with the same allergy had a good experience, a day-by-day plan, and you pay only once we confirm we can help.",
+      "For families planning Rome with celiac disease: 3 hotels and 6+ restaurants with the real guest reports behind each, what they don't confirm, and what to ask. Asking is free.",
     image: DEFAULT_SOCIAL_IMAGE,
     type: "website",
   },
   "/trip-planning/sample-rome": {
-    title: "Sample Trip Plan: 5 Days in Rome with a Celiac Child",
+    title: "Sample: Rome Celiac Shortlist | Allergy-Free Travel",
     description:
-      "An example of our personal allergy trip plan: gluten-free friendly hotels and restaurants in Rome, each with real guest-review quotes, plus a day-by-day plan and Italian phrases.",
+      "A sample of our Rome celiac shortlist: hotels and restaurants with real guest-review quotes, what each report doesn't confirm, warnings and questions to ask before booking.",
     image: DEFAULT_SOCIAL_IMAGE,
     type: "article",
   },

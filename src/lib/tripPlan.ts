@@ -1,72 +1,44 @@
 import { supabase } from "@/integrations/supabase/client";
 
-// Paid personal trip-planning service (/trip-planning/). The page collects a
-// request; nothing is charged on the site. The owner reviews each request
-// (our data has to actually cover that city + allergy) and only then emails a
-// payment link. See docs/trip-planning-service.md for the whole flow.
+// Trip-planning pilot: the "Rome Celiac Shortlist" (/trip-planning/). The page
+// collects a request; nothing is charged on the site. The match check runs on
+// our own data, and the owner decides by hand whether to email a payment link.
+// See docs/trip-planning-service.md for the whole flow.
 //
 // TripPlan is the shape of a finished plan. The sample on
 // /trip-planning/sample-rome/ and every delivered plan (trip_plan_requests.plan,
 // shown at /trip-planning/plan/?token=...) render through the same component,
 // so the sample is exactly what a paying traveler receives.
 
-export type PackageId = "essentials" | "complete";
+/** The one pilot offer. Mirrors PILOT in supabase/functions/trip-plan/pilot.ts. */
+export const TRIP_PILOT = {
+  name: "Rome Celiac Shortlist",
+  priceUsd: 19,
+  maxPaidOrders: 3,
+  hotels: 3,
+  restaurants: 6,
+} as const;
 
-export interface TripPackage {
-  id: PackageId;
-  name: string;
-  priceUsd: number;
-  turnaround: string;
-  includes: string[];
-}
-
-/** Launch prices (owner asked for cheaper ones, 2026-12-13). Change them here, in PRICES_USD in
- * supabase/functions/trip-plan/index.ts, and in the payment provider. */
-export const TRIP_PACKAGES: TripPackage[] = [
-  {
-    id: "essentials",
-    name: "Allergy check",
-    priceUsd: 19,
-    turnaround: "within 3 working days",
-    includes: [
-      "3 hotels with real guest-review evidence for your allergy, with the quotes and links",
-      "6 or more restaurants near where you'll stay, with the same evidence",
-      "Allergy card in the local language and emergency numbers for the country",
-      "A short list of what to ask each place before you book",
-    ],
-  },
-  {
-    id: "complete",
-    name: "Full trip plan",
-    priceUsd: 49,
-    turnaround: "within 5 working days",
-    includes: [
-      "Everything in the Allergy check",
-      "A day-by-day plan: sights, and where to eat near each one",
-      "We email up to 3 of the hotels or restaurants about your allergy and share their written answers",
-      "One round of changes, and answers to your questions by email until you travel",
-    ],
-  },
+export const LODGING_AREA_OPTIONS: { id: string; label: string }[] = [
+  { id: "", label: "Not decided yet" },
+  { id: "centro", label: "Historic center (Pantheon, Navona, Trevi)" },
+  { id: "termini_monti", label: "Termini / Monti" },
+  { id: "vatican_prati", label: "Vatican / Prati" },
+  { id: "trastevere", label: "Trastevere" },
 ];
 
-export const TRIP_ALLERGENS: { id: string; label: string }[] = [
-  { id: "gluten", label: "Gluten / celiac" },
-  { id: "peanuts", label: "Peanuts" },
-  { id: "tree nuts", label: "Tree nuts" },
-  { id: "dairy", label: "Dairy / milk" },
-  { id: "eggs", label: "Eggs" },
-  { id: "fish", label: "Fish" },
-  { id: "shellfish", label: "Shellfish" },
-  { id: "sesame", label: "Sesame" },
-  { id: "soy", label: "Soy" },
-  { id: "other", label: "Other (tell us below)" },
+export const BUDGET_OPTIONS: { id: string; label: string }[] = [
+  { id: "", label: "No preference" },
+  { id: "under_150", label: "Under $150 a night" },
+  { id: "150_300", label: "$150 to $300 a night" },
+  { id: "over_300", label: "Over $300 a night" },
 ];
 
 export const TRIP_PLAN_DISCLAIMER =
-  "This plan is research, not medical advice and not a guarantee. It is based on what real guests wrote in " +
-  "public reviews and, where noted, on what venues told us. Kitchens, staff and menus change. Always tell " +
-  "every hotel and restaurant about your allergy, confirm with them before you book and again when you order, " +
-  "and carry your medication.";
+  "This is research, not medical advice and not a guarantee. It is based on what real guests wrote in public " +
+  "reviews. A positive review does not mean a place is safe or free of cross-contact, and kitchens, staff and " +
+  "menus change. Always tell every hotel and restaurant about celiac disease, confirm with them before you book " +
+  "and again when you order.";
 
 export interface EvidenceQuote {
   text: string;
@@ -82,6 +54,10 @@ export interface PlanPlace {
   /** Why it's on the list: only what the quotes and our data support. */
   why: string;
   quotes: EvidenceQuote[];
+  /** Sentences from other reviews of the same place that warn or contradict (shown in full). */
+  warnings?: EvidenceQuote[];
+  /** What the report does NOT confirm. */
+  notConfirmed?: string;
   /** Hotels: Booking.com URL (rendered through withBookingAffiliate). */
   bookingUrl?: string;
   mapsUrl?: string;
@@ -105,6 +81,8 @@ export interface TripPlan {
   hotels: PlanPlace[];
   restaurants: PlanPlace[];
   days: PlanDay[];
+  /** false = the days are shown only as an example of a fuller plan (not part of the $19 shortlist). */
+  daysIncluded?: boolean;
   beforeYouGo: string[];
   phrases: { english: string; local: string }[];
   emergency: { label: string; value: string }[];

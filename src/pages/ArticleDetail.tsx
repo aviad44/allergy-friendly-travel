@@ -10,6 +10,7 @@ import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderRead
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
+import { RomePilotPromo } from "@/components/tripPlan/RomePilotPromo";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -277,6 +278,13 @@ const ArticleDetail = () => {
           <div className="prose prose-blue max-w-none mb-10 border-t pt-8">
             <ArticleMarkdown markdown={article.content_markdown || ''} />
           </div>
+
+          {/* Rome Celiac Shortlist pilot: its only link on the site (docs/trip-planning-service.md). */}
+          {slug === "rome" && (
+            <div className="mb-10">
+              <RomePilotPromo />
+            </div>
+          )}
 
           <div className="mb-10">
             <AllergyCardPromo />

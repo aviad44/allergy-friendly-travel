@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CalendarDays, Hotel, MapPin, Phone, Printer, Quote, UtensilsCrossed, Languages, ListChecks, MessageSquare } from "lucide-react";
+import { AlertTriangle, CalendarDays, Hotel, MapPin, Phone, Printer, Quote, UtensilsCrossed, Languages, ListChecks, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { outboundRel, withBookingAffiliate } from "@/utils/bookingAffiliate";
 import { TRIP_PLAN_DISCLAIMER, type PlanPlace, type TripPlan } from "@/lib/tripPlan";
@@ -33,6 +33,33 @@ function PlaceCard({ place, kind, placement }: { place: PlanPlace; kind: "hotel"
           </footer>
         </blockquote>
       ))}
+      {place.notConfirmed && (
+        <p className="mt-3 text-sm">
+          <span className="font-medium">What this report doesn't confirm: </span>
+          <span className="text-muted-foreground">{place.notConfirmed}</span>
+        </p>
+      )}
+      {place.warnings && (
+        <div className="mt-3 text-sm">
+          <p className="flex items-center gap-1 font-medium">
+            <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" /> Warnings from other guests
+          </p>
+          {place.warnings.length === 0 ? (
+            <p className="text-muted-foreground">None in the reviews we have for this place.</p>
+          ) : (
+            <ul className="mt-1 space-y-1">
+              {place.warnings.map((w, i) => (
+                <li key={i} className="rounded border border-amber-200 bg-amber-50 px-3 py-1">
+                  "{w.text}"{" "}
+                  <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">
+                    {w.source}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {place.askBeforeBooking && place.askBeforeBooking.length > 0 && (
         <div className="mt-3 text-sm">
           <p className="font-medium">Ask them before you book:</p>
@@ -140,10 +167,15 @@ export function TripPlanView({ plan, placement }: { plan: TripPlan; placement: s
       )}
 
       {plan.days.length > 0 && (
-        <section>
+        <section className={plan.daysIncluded === false ? "rounded-xl border-2 border-dashed border-gray-300 p-5" : undefined}>
           <h2 className="mb-4 flex items-center gap-2 text-2xl font-semibold">
             <CalendarDays className="h-6 w-6 text-teal-600" aria-hidden="true" /> Day by day
           </h2>
+          {plan.daysIncluded === false && (
+            <p className="mb-4 rounded-lg bg-gray-100 p-3 text-sm font-medium">
+              Not included in the $19 shortlist. This day-by-day plan only shows what a fuller plan could look like.
+            </p>
+          )}
           <ol className="space-y-4">
             {plan.days.map((d) => (
               <li key={d.day} className="rounded-xl border p-5 break-inside-avoid">

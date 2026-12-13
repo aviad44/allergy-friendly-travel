@@ -1,5 +1,13 @@
 import type { TripPlan } from "@/lib/tripPlan";
 
+// Same questions the shortlist draft suggests for every restaurant
+// (RESTAURANT_QUESTIONS in supabase/functions/trip-plan/pilot.ts).
+const RESTAURANT_QUESTIONS = [
+  "Are gluten-free dishes prepared in a separate area, with separate pans and fresh water for pasta?",
+  "Is the fryer used only for gluten-free food?",
+  "Has the kitchen had celiac training, for example from AIC (the Italian Celiac Association)?",
+];
+
 // Sample plan shown on /trip-planning/sample-rome/.
 //
 // The FAMILY is illustrative (it's an example of a request, not a customer,
@@ -19,18 +27,17 @@ import type { TripPlan } from "@/lib/tripPlan";
 const G = "Google review";
 
 export const ROME_SAMPLE_PLAN: TripPlan = {
-  title: "5 days in Rome with a celiac child",
+  title: "Rome with a celiac child: sample shortlist",
   destination: "Rome",
   country: "Italy",
   travelers: "Example request: 2 adults and 2 children (8 and 11). Their 11-year-old daughter has celiac disease.",
   dates: "5 days, 4 nights (example dates: April)",
   allergens: ["Gluten (celiac disease, strict, no cross-contact)"],
   summary:
-    "Our Rome data is strong for celiac travelers: guests describe several places that are " +
-    "entirely gluten free or keep a separate gluten-free kitchen area, and an AIC-certified restaurant (AIC is the " +
-    "Italian Celiac Association). The plan below keeps you near Termini/Monti, where two of the hotels with the best " +
-    "breakfast evidence are, and picks lunch and dinner near each day's sights so a hungry child is never far from a " +
-    "gluten-free option that other celiac guests have praised.",
+    "In our Google review data, Rome has more celiac reports than most cities: guests describe places that are " +
+    "entirely gluten free, a restaurant with a dedicated gluten-free part of the kitchen, and one a guest calls " +
+    "AIC-certified (AIC is the Italian Celiac Association). These are guest reports, not confirmations: under each " +
+    "place you'll see what the report doesn't confirm, any warnings from other guests, and what to ask before you book.",
   hotels: [
     {
       name: "The Liberty Boutique Hotel",
@@ -49,6 +56,8 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
       ],
       bookingUrl: "https://www.booking.com/searchresults.html?ss=The%20Liberty%20Boutique%20Hotel%20Rome",
       mapsUrl: "https://maps.google.com/?cid=6413246421804018524",
+      warnings: [],
+      notConfirmed: "It doesn't confirm how gluten-free food is stored or toasted at breakfast, or that the restaurant the staff called avoids cross-contact. The stored excerpt is cut off, so we don't have the end of the sentence.",
       askBeforeBooking: [
         "Is gluten-free bread and food at breakfast packaged or kept apart from the regular buffet?",
         "Can a family room for 4 be arranged?",
@@ -71,6 +80,8 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
       ],
       bookingUrl: "https://www.booking.com/searchresults.html?ss=Hotel%20Virgilio%20Rome",
       mapsUrl: "https://maps.google.com/?cid=11168036173616272748",
+      warnings: [],
+      notConfirmed: "It doesn't confirm that hot dishes are kept apart from bread and pastries. The bakery \"around the corner\" is a separate business this review says nothing more about.",
       askBeforeBooking: ["Are the scrambled eggs and hot dishes prepared away from bread and pastries?"],
     },
     {
@@ -87,6 +98,8 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
       ],
       bookingUrl: "https://www.booking.com/searchresults.html?ss=Palazzo%20Roma%20Rome",
       mapsUrl: "https://maps.google.com/?cid=13147560155232501714",
+      warnings: [],
+      notConfirmed: "The guest's mother eats gluten free; the review doesn't say she has celiac disease. It doesn't confirm separate preparation or no cross-contact.",
       askBeforeBooking: ["Do you need notice before arrival to prepare gluten-free breakfast?"],
     },
   ],
@@ -104,6 +117,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=3902665995480825492",
+      warnings: [],
+      notConfirmed: "\"AIC-certified\" is how the guest describes it; we haven't checked it with AIC. It doesn't confirm that every dish on the gluten-free menu is prepared separately.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "Cimarra 4 Pizzeria & Cocktail Bar",
@@ -119,6 +135,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=8194742849997844296",
+      warnings: [],
+      notConfirmed: "It doesn't confirm separate ovens or fryers, or that the dedicated kitchen area is still in use today.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "I Vitelloni San Giovanni",
@@ -134,6 +153,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=5898144418076696266",
+      warnings: [],
+      notConfirmed: "It doesn't say how the gluten-free menu is prepared, or whether there is a separate kitchen area.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "Mama Eat - Roma Vaticano",
@@ -149,6 +171,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=16521493081128847687",
+      warnings: [],
+      notConfirmed: "\"Pays extra attention\" is one guest's impression. It doesn't confirm separate ovens or fryers, or no cross-contact. The stored excerpt is cut off.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "La Soffitta Renovatio",
@@ -164,6 +189,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=17250464558834970674",
+      warnings: [],
+      notConfirmed: "A flag on the plate marks a gluten-free dish; it doesn't confirm a separate kitchen or no cross-contact. The stored excerpt is cut off.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "Pantha Rei",
@@ -179,6 +207,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=14887105477926097392",
+      warnings: [],
+      notConfirmed: "Many gluten-free dishes doesn't mean separate preparation. It doesn't confirm no cross-contact.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "New Food Gluten Free - Ponte Sisto",
@@ -194,6 +225,9 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=4883200954813566570",
+      warnings: [],
+      notConfirmed: "\"100% gluten free\" is the guest's description. Check that nothing with gluten is served there today.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
     {
       name: "Il Tulipano Nero",
@@ -209,8 +243,13 @@ export const ROME_SAMPLE_PLAN: TripPlan = {
         },
       ],
       mapsUrl: "https://maps.google.com/?cid=856489424353093803",
+      warnings: [],
+      notConfirmed: "\"Can be made gluten free\" means regular dishes adapted in the same kitchen, so ask how they avoid cross-contact.",
+      askBeforeBooking: RESTAURANT_QUESTIONS,
     },
   ],
+  // Shown only as an example of a fuller plan: NOT part of the $19 shortlist.
+  daysIncluded: false,
   days: [
     {
       day: 1,
