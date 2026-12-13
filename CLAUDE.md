@@ -48,6 +48,24 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   page's canonical doesn't match its real location — this is a real,
   proven guard (already caught one regression in production).
 
+- **The hotel badge program is hands-off for automated SEO/content work**
+  (PR #109, 2026-12-12, `docs/hotel-badge-outreach.md`). Daily/weekly SEO,
+  GEO and content runs (the `seo-geo-agent` playbook, `content-pipeline`,
+  `weekly-content-plan`, scheduled report tasks) must not change any of these
+  without flagging it to Aviad first and getting his go-ahead: the
+  questionnaire page `/get-the-badge/` (`src/pages/GetTheBadge.tsx`,
+  `src/pages/HotelBadgeConfirm.tsx`), the badged-hotels page `/verified/`
+  (`src/pages/VerifiedHotels.tsx`), `src/lib/hotelBadge.ts`, the badge image
+  (`/badges/<slug>.svg` redirect in `netlify.toml`, drawn by the function), the
+  `hotel-badge` Edge Function (`index.ts`, `scoring.ts`: score thresholds and
+  levels), and the `badge_outreach` / `badge_responses` tables (never insert,
+  update, delete or email from them). An SEO finding on those pages goes in
+  the report as a suggestion, like any content change. **Hotel-facing text**
+  (outreach emails, the questionnaire, badge wording) must never mention
+  Booking.com, never claim a direct link to the hotel, never claim the site is
+  large, and uses only the audience figure "about 220 million people with food
+  allergies worldwide (FAO)".
+
 ## Where things live
 
 - **Edge Functions** (`supabase/functions/*`): `hotel-search`,
