@@ -20,12 +20,13 @@ export interface TripPackage {
   includes: string[];
 }
 
-/** Launch prices, suggestions only: change them here (and in the payment provider). */
+/** Launch prices (owner asked for cheaper ones, 2026-12-13). Change them here, in PRICES_USD in
+ * supabase/functions/trip-plan/index.ts, and in the payment provider. */
 export const TRIP_PACKAGES: TripPackage[] = [
   {
     id: "essentials",
     name: "Allergy check",
-    priceUsd: 49,
+    priceUsd: 19,
     turnaround: "within 3 working days",
     includes: [
       "3 hotels with real guest-review evidence for your allergy, with the quotes and links",
@@ -37,7 +38,7 @@ export const TRIP_PACKAGES: TripPackage[] = [
   {
     id: "complete",
     name: "Full trip plan",
-    priceUsd: 129,
+    priceUsd: 49,
     turnaround: "within 5 working days",
     includes: [
       "Everything in the Allergy check",

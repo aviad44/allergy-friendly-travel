@@ -12,10 +12,10 @@ a month earn more than the affiliate links do today.
 | `/trip-planning/sample-rome/` | Sample plan (5 days in Rome, celiac child). The family is an example; every place and quote is real. |
 | `/trip-planning/plan/?token=...` | A delivered plan, private link, noindex. Same component as the sample, with a "Save as PDF" button. |
 
-Packages (suggested launch prices, change in `src/lib/tripPlan.ts` and in `PRICES_USD` in the function):
+Packages (launch prices, lowered at the owner's request on 2026-12-13; change in `src/lib/tripPlan.ts` and in `PRICES_USD` in the function):
 
-- **Allergy check, $49**: 3 hotels + 6 or more restaurants with real review evidence, allergy card, emergency numbers, what to ask each place. 3 working days.
-- **Full trip plan, $129**: all of the above + day-by-day plan + we email up to 3 venues about the allergy and quote their answers + one round of changes + email questions until the trip. 5 working days.
+- **Allergy check, $19**: 3 hotels + 6 or more restaurants with real review evidence, allergy card, emergency numbers, what to ask each place. 3 working days.
+- **Full trip plan, $49**: all of the above + day-by-day plan + we email up to 3 venues about the allergy and quote their answers + one round of changes + email questions until the trip. 5 working days.
 
 ## The flow
 
@@ -68,7 +68,7 @@ Easiest: ask Claude in this project, "fill in the draft for trip request <id>". 
 ## What the owner needs to set up
 
 1. **Payment provider.** Stripe isn't available to businesses based in Israel (Israel isn't on stripe.com/global, checked 2026-12-13), and Lemon Squeezy stopped taking new sellers and shuts down on 2027-03-31. Options:
-   - **PayPal** (simplest; works with an Israeli account): two PayPal payment links ($49, $129). Most travelers abroad have PayPal or can pay by card through it.
+   - **PayPal** (simplest; works with an Israeli account): two PayPal payment links ($19, $49). Most travelers abroad have PayPal or can pay by card through it.
    - **An Israeli payment page that also issues the receipt** (e.g. Morning / Green Invoice or Grow payment pages): card payments plus an automatic kabala/heshbonit for your osek, in USD. Check the fees and USD support with the provider.
    Either way, the site never handles cards. Put the links in Supabase Edge Function secrets:
    `TRIP_PLAN_PAYMENT_URL_ESSENTIALS`, `TRIP_PLAN_PAYMENT_URL_COMPLETE` (or paste a link in the workflow's `payment_url` input each time).

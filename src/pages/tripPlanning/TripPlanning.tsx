@@ -153,7 +153,7 @@ export default function TripPlanning() {
                     <span className="text-lg font-semibold">{p.name}</span>
                     <span className="text-2xl font-bold">${p.priceUsd}</span>
                   </span>
-                  <span className="block text-sm text-muted-foreground">Per trip, delivered {p.turnaround} after payment</span>
+                  <span className="block text-sm text-muted-foreground">Launch price, per trip. Delivered {p.turnaround} after payment</span>
                   <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
                     {p.includes.map((i) => (
                       <li key={i}>{i}</li>

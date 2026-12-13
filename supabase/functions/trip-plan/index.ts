@@ -51,7 +51,7 @@ const SITE_URL = "https://www.allergy-free-travel.com";
 /** Our own ceiling on public submissions. Raising it is a deliberate decision. */
 const MAX_SUBMISSIONS_PER_HOUR = 10;
 const EMAIL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const PRICES_USD: Record<string, number> = { essentials: 49, complete: 129 };
+const PRICES_USD: Record<string, number> = { essentials: 19, complete: 49 };
 const DRAFT = "[DRAFT]";
 
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
