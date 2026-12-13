@@ -27,9 +27,17 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   third-party "expected cost" UI.** **Standing budget policy, set by the
   user 2026-11-29 and meant to outlive any single session (institutionalized
   here rather than as a one-off chat instruction):**
-  1. The **total** Google budget across every Google-calling function is
-     **₪100/month** — not a per-function sum, one shared ceiling read from
-     the same `search_log` total by every function below.
+  1. The Google budget is read as one shared total across every
+     Google-calling function, from the same `search_log` total — not
+     summed per-function. Live-search functions and article-generation/
+     discovery functions each have their own ceiling checked against that
+     one total (see the split below); live search's ceiling was raised
+     ₪100→₪120/month on 2026-12-13 (explicit user request, "תעלה את
+     התקרה ב-20 שח, רק לחיפוש") after a weekly health check found total
+     spend had actually crossed live search's own 90% trip point — the
+     outcome rule 2 says must never happen silently. Treat ₪120 (search) /
+     ₪50 (articles) as current until a function's own comment says
+     otherwise — each raise/lower is logged there with the date and quote.
   2. **Live visitor search must always have budget to run.** A visitor
      failing to search because of this ceiling is never an acceptable
      outcome.
@@ -38,13 +46,14 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
      any ceiling unilaterally; always tell the user first (litigated
      extensively in this project's history).
 
-  Mechanically, this is enforced by giving live-search functions the full
-  ₪100 and giving article-generation/one-off-discovery tools a lower ₪50
-  sub-ceiling that trips first against that same shared total — so the
-  ₪50–₪100 range is reserved exclusively for search:
-  - **Full ₪100/month** (`MONTHLY_BUDGET_ILS` in each): `hotel-search`,
-    `restaurants-search` — the two live-visitor-search endpoints.
-  - **₪50/month** (half of the above, sacrificed first):
+  Mechanically, this is enforced by giving live-search functions the
+  higher ceiling and giving article-generation/one-off-discovery tools a
+  lower ₪50 sub-ceiling that trips first against that same shared total —
+  so the gap between them is reserved exclusively for search:
+  - **₪120/month** (`MONTHLY_BUDGET_ILS` in each, as of 2026-12-13):
+    `hotel-search`, `restaurants-search` — the two live-visitor-search
+    endpoints.
+  - **₪50/month** (sacrificed first):
     `content-pipeline`'s Google-discovery path, `discover-city`,
     `verify-quote`.
   - `COST_PER_CALL_ILS = 0.0342` in all five, calibrated from a real GCP

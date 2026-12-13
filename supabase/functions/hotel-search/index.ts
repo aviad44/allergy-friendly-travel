@@ -425,8 +425,20 @@ async function fetchDetails(placeId: string, apiKey: string): Promise<any | null
 // is left some month for new articles, that is accepted and expected —
 // flag it to the user rather than raising anything unilaterally. See
 // CLAUDE.md's cost-ceiling policy section for the full writeup; this is
-// now the standing rule, not a one-off adjustment.
-const MONTHLY_BUDGET_ILS = 100;
+// the standing rule, not a one-off adjustment.
+//
+// Raised ₪100→₪120/month 2026-12-13, explicit user request ("תעלה את
+// התקרה ב-20 שח, רק לחיפוש") — the weekly health check that same day found
+// total Google spend at ₪91.31, past the 90%-of-₪100=₪90 trip point, so
+// live visitor search (this file + restaurants-search) was actually
+// blocked — exactly the outcome the standing policy says must never
+// happen silently. Per the user's explicit instruction, this raise is
+// scoped to search's own ceiling only — content-pipeline/discover-city/
+// verify-quote's ₪50 sub-ceiling is untouched, so article generation is
+// still sacrificed first; this just gives search itself more headroom
+// (up to ₪108 before its own 90% trip point) within the same shared
+// search_log total.
+const MONTHLY_BUDGET_ILS = 120;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 

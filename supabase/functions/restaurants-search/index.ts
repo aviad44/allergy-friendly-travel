@@ -387,7 +387,14 @@ async function fetchReviews(placeId: string, apiKey: string): Promise<any | null
 // ₪100/month; live search (this file + hotel-search) must always have
 // room to run, and article generation/discovery uses a lower ₪50
 // sub-ceiling that trips first, reserving the rest for search.
-const MONTHLY_BUDGET_ILS = 100;
+//
+// Raised ₪100→₪120/month 2026-12-13, explicit user request — see
+// hotel-search/index.ts's copy of this constant for the full writeup
+// (live search had actually hit the ₪90 trip point that week — the one
+// outcome the standing policy says must never happen silently). Scoped to
+// search's own ceiling only, per the user's instruction; content-pipeline/
+// discover-city/verify-quote's ₪50 sub-ceiling is untouched.
+const MONTHLY_BUDGET_ILS = 120;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342; // calibrated from real billing, see comment above
 
