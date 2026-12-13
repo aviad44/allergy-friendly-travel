@@ -178,10 +178,12 @@
 
 /* Print styles for allergy card */
 @media print {
-  body * {
+  /* Scoped with :has() so these rules only apply on the allergy card page
+     (unscoped, they blanked every other printed page, e.g. trip plans). */
+  body:has(#allergy-card) * {
     visibility: hidden;
   }
-  #allergy-card, #allergy-card * {
+  body:has(#allergy-card) #allergy-card, body:has(#allergy-card) #allergy-card * {
     visibility: visible;
   }
   #allergy-card {
@@ -189,6 +191,25 @@
     left: 0;
     top: 0;
     width: 100%;
+  }
+}
+
+/* Trip plans (/trip-planning/...): "Save as PDF" prints only the plan. */
+@media print {
+  body:has(#trip-plan) * {
+    visibility: hidden;
+  }
+  body:has(#trip-plan) #trip-plan, body:has(#trip-plan) #trip-plan * {
+    visibility: visible;
+  }
+  #trip-plan {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  #trip-plan a {
+    text-decoration: none;
   }
 }
 

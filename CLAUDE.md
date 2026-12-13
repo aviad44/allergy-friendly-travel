@@ -171,6 +171,11 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `GA4_PROPERTY_ID` (the GA4 property's numeric ID, GA4 Admin → Property
   Settings). No MCP tool can set these directly — ask the user to add them
   via the dashboard.
+- **Paid trip-planning service** (`/trip-planning/`, `trip-plan` function,
+  `trip_plan_requests`, 2026-12-13, `docs/trip-planning-service.md`): requests are
+  reviewed by the owner before any payment; plans contain only real stored review
+  quotes, word for word. Owner actions run from Actions -> "Trip plan"; the repo
+  is public, so those actions must never return personal or health details.
 - **Governance docs**: `TASKS.md` (checkbox tasks, each with
   RATIONALE/HOW-TO/DoD), `CHANGELOG.md` (dated entries) — update both
   alongside any real change, per `.github/pull_request_template.md`.

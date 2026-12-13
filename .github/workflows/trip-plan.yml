@@ -1,0 +1,85 @@
+name: Trip plan (owner actions for the paid trip-planning service)
+
+# Manual only (no schedule): the owner moves a /trip-planning/ request through
+# its steps. See docs/trip-planning-service.md.
+#   list      open requests and their evidence coverage (job summary)
+#   quote     email the traveler the payment link (TRIP_PLAN_PAYMENT_URL_* secret,
+#             or the payment_url input)
+#   decline   polite "we don't have enough evidence", nothing charged (reason optional)
+#   mark_paid after the payment arrived (payment_ref = the provider's order id)
+#   draft     build the shortlist from our own data; emails the owner a preview
+#   deliver   email the traveler the private plan link (refuses while [DRAFT] is left)
+#   followup  one "how did it go?" email to every plan whose trip has ended
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        type: choice
+        options: [list, quote, decline, mark_paid, draft, deliver, followup]
+        required: true
+      id:
+        description: "Request id (from the notification email or 'list'); not needed for list/followup"
+        type: string
+        required: false
+      payment_url:
+        description: "quote only: payment link, if not using the TRIP_PLAN_PAYMENT_URL_* secret"
+        type: string
+        required: false
+      reason:
+        description: "decline only: optional sentence for the traveler"
+        type: string
+        required: false
+      payment_ref:
+        description: "mark_paid only: order id from the payment provider"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trip-plan
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call trip-plan
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          ACTION: ${{ inputs.action }}
+          REQ_ID: ${{ inputs.id }}
+          PAYMENT_URL: ${{ inputs.payment_url }}
+          REASON: ${{ inputs.reason }}
+          PAYMENT_REF: ${{ inputs.payment_ref }}
+        run: |
+          if [ -n "$REQ_ID" ] && ! printf '%s' "$REQ_ID" | grep -qiE '^[0-9a-f-]{36}$'; then
+            echo "::error::Invalid id"; exit 1
+          fi
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          BODY=$(jq -n --arg action "$ACTION" --arg id "$REQ_ID" --arg payment_url "$PAYMENT_URL" \
+            --arg reason "$REASON" --arg payment_ref "$PAYMENT_REF" \
+            '{action: $action} + (if $id != "" then {id: $id} else {} end)
+              + (if $payment_url != "" then {payment_url: $payment_url} else {} end)
+              + (if $reason != "" then {reason: $reason} else {} end)
+              + (if $payment_ref != "" then {payment_ref: $payment_ref} else {} end)')
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/trip-plan" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "$BODY")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          OUT=$(echo "$RESPONSE" | sed '$d')
+          # The repo is public, so this summary is public: the function never
+          # returns names, emails, destinations, allergies or plan links.
+          { echo "## Trip plan: $ACTION"; echo '```json'; echo "$OUT" | jq . ; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "HTTP $HTTP_CODE"
+          [ "$HTTP_CODE" -lt 400 ]

@@ -24,6 +24,8 @@ const STATIC_PATHS = [
   { path: '/allergy-translation-card', changefreq: 'monthly', priority: '0.8' },
   { path: '/verified', changefreq: 'weekly', priority: '0.7' },
   { path: '/get-the-badge', changefreq: 'monthly', priority: '0.6' },
+  { path: '/trip-planning', changefreq: 'monthly', priority: '0.7' },
+  { path: '/trip-planning/sample-rome', changefreq: 'monthly', priority: '0.6' },
   { path: '/destinations/london', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/cyprus', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/crete', changefreq: 'monthly', priority: '0.8' },
