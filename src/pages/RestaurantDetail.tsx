@@ -48,12 +48,19 @@ const ALLERGEN_FEATURE_LABELS: Record<string, string> = {
   sesame: "Sesame-aware kitchen",
   vegan: "🌱 Vegan options",
   vegetarian: "🌱 Vegetarian options",
+  // Set by hand, only after checking the place's own website or menu listing
+  // says the whole food menu is plant-based (see supabase/manual/
+  // 20261213_osaka_vegan_pilot.sql). Never set by content-pipeline, which
+  // only ever writes guest-review allergens, so a re-discovery can't
+  // overwrite it.
+  vegan_verified: "🌱 100% vegan menu (checked on its own site)",
 };
 
 interface RestaurantCard {
   id: string;
   name: string;
   address?: string;
+  fullyVegan: boolean;
   features: string[];
   quote?: string;
   bookingUrl?: string;
@@ -110,7 +117,10 @@ const RestaurantDetail = () => {
         if (restaurantRows) {
           const merged: RestaurantCard[] = (restaurantRows as RestaurantRow[]).map((restaurant) => {
             const source = sourceRows?.find((s) => s.restaurant_id === restaurant.id);
-            const allergens = (allergyRows || []).filter((a) => a.restaurant_id === restaurant.id);
+            let allergens = (allergyRows || []).filter((a) => a.restaurant_id === restaurant.id);
+            const fullyVegan = allergens.some((a) => a.allergen_type === 'vegan_verified');
+            // The checked "100% vegan" tag replaces the weaker review-based one.
+            if (fullyVegan) allergens = allergens.filter((a) => a.allergen_type !== 'vegan');
 
             const features = allergens.length > 0
               ? allergens.map((a) => ALLERGEN_FEATURE_LABELS[a.allergen_type] || `${a.allergen_type} options`)
@@ -123,6 +133,7 @@ const RestaurantDetail = () => {
               id: restaurant.id,
               name: restaurant.name,
               address: restaurant.address || undefined,
+              fullyVegan,
               features,
               quote: source?.raw_text || source?.snippet || undefined,
               bookingUrl: restaurant.booking_url || restaurant.website_url || undefined,
@@ -140,6 +151,8 @@ const RestaurantDetail = () => {
 
     fetchArticle();
   }, [slug]);
+
+  const fullyVeganNames = restaurants.filter((r) => r.fullyVegan).map((r) => r.name);
 
   if (notFound) return <NotFound />;
   if (isLoading || !article) {
@@ -234,6 +247,18 @@ const RestaurantDetail = () => {
               <h2 className="text-xl sm:text-2xl md:text-3xl font-display font-semibold">
                 Top Allergy-Friendly Restaurants in {destinationCity || article.title}
               </h2>
+              {fullyVeganNames.length > 0 && (
+                <aside className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+                  <p className="font-semibold mb-1">
+                    🌱 Fully vegan{destinationCity ? ` in ${destinationCity}` : ''}: {fullyVeganNames.join(', ')}
+                  </p>
+                  <p>
+                    We checked each place's own website or menu listing, which says the whole food menu is
+                    plant-based. Menus change, so confirm with the restaurant, especially about cross-contact
+                    if you also have a food allergy.
+                  </p>
+                </aside>
+              )}
               <div className="grid gap-6 sm:gap-8 md:gap-10">
                 {restaurants.map((restaurant) => (
                   <HotelCard

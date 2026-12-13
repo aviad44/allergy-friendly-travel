@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Osaka vegan pilot: measure whether a checked vegan tag brings traffic (2026-12-13)
+  - RATIONALE: vegans are a large audience and ~200 listed restaurants mention vegan food, but the site's search shows little vegan demand so far (7 of ~1,250 searches) and the one vegan hotel guide drew 7 clicks in 11 weeks. Test on one guide before building more.
+  - HOW-TO: merge the PR, run `supabase/manual/20261213_osaka_vegan_pilot.sql` by hand (tags first; the title/description step is optional), trigger a deploy so the prerendered page updates, then request indexing for `/restaurants/food-allergy-osaka-guide/`.
+  - DoD: 4 and 8 weeks after go-live, compare the guide's weekly Search Console impressions and clicks with its baseline (about 25 impressions a week, 8 clicks in 11 weeks) and with the site-wide trend. Expand to Munich, Tel Aviv, Los Angeles and Kyoto only if the guide's impressions grew clearly faster than the site's.
+
 - [ ] Hotel badge program: questionnaire live, outreach to hotels next (2026-12-12)
   - RATIONALE: hotels that show our badge on their own site link back to `/verified/`, which carries Booking.com links; the site had 0 hotels verified by the hotels themselves.
   - HOW-TO: merge the PR, deploy `hotel-badge` (verify_jwt false), optionally set `BADGE_EMAIL_FROM`. Owner reviews level-3 and non-domain-email submissions (`badge_responses.status = 'awaiting_review'`). Next phase: find contact addresses for the 720 hotels with a website, weekly draft batch in `badge_outreach`, sent only after the owner approves each batch.
