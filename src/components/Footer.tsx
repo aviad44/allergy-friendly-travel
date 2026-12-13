@@ -56,6 +56,14 @@ export const Footer = () => {
               </li>
               <li>
                 <Link
+                  to="/trip-planning/"
+                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Personal trip planning
+                </Link>
+              </li>
+              <li>
+                <Link
                   to="/get-the-badge/"
                   className="text-sm text-muted-foreground hover:text-primary transition-colors"
                 >

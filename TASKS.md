@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Paid personal trip-planning service: sample plan + request flow (2026-12-13)
+  - RATIONALE: at ~30 visitors/day, affiliate income is small; a few paid plans a month ($19 / $49 launch prices) earn more. Owner asked for an example and the whole flow.
+  - HOW-TO: see `docs/trip-planning-service.md`. Owner: choose a payment provider (PayPal or an Israeli payment page; Stripe isn't available in Israel) and add `TRIP_PLAN_PAYMENT_URL_ESSENTIALS`, `TRIP_PLAN_PAYMENT_URL_COMPLETE`, `TRIP_PLAN_OWNER_EMAIL`. Migration applied and `trip-plan` deployed on 2026-12-13 (owner approved); redeploy it if the function changes before merge.
+  - DoD: a test request on `/trip-planning/` reaches the owner's inbox with a coverage verdict; quote -> mark_paid -> draft -> deliver works end to end on that test row; the delivered link renders and saves as PDF.
+
 - [ ] Hotel badge program: questionnaire live, outreach to hotels next (2026-12-12)
   - RATIONALE: hotels that show our badge on their own site link back to `/verified/`, which carries Booking.com links; the site had 0 hotels verified by the hotels themselves.
   - HOW-TO: merge the PR, deploy `hotel-badge` (verify_jwt false), optionally set `BADGE_EMAIL_FROM`. Owner reviews level-3 and non-domain-email submissions (`badge_responses.status = 'awaiting_review'`). Next phase: find contact addresses for the 720 hotels with a website, weekly draft batch in `badge_outreach`, sent only after the owner approves each batch.

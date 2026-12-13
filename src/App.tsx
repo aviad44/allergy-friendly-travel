@@ -47,6 +47,9 @@ const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
+const TripPlanning = lazy(() => import('@/pages/tripPlanning/TripPlanning'));
+const TripPlanSample = lazy(() => import('@/pages/tripPlanning/TripPlanSample'));
+const TripPlanDelivered = lazy(() => import('@/pages/tripPlanning/TripPlanDelivered'));
 const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
 const HotelBadgeConfirm = lazy(() => import('@/pages/HotelBadgeConfirm'));
 const VerifiedHotels = lazy(() => import('@/pages/VerifiedHotels'));
@@ -127,6 +130,11 @@ const AppContent = () => {
             <Route path="/get-the-badge" element={<GetTheBadge />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
             <Route path="/verified" element={<VerifiedHotels />} />
+            {/* Paid trip-planning service: landing + request form, public sample,
+                and the private delivered-plan page (noindex, not in STATIC_PATHS). */}
+            <Route path="/trip-planning" element={<TripPlanning />} />
+            <Route path="/trip-planning/sample-rome" element={<TripPlanSample />} />
+            <Route path="/trip-planning/plan" element={<TripPlanDelivered />} />
             {/* Instagram "link in bio" page: noindex, not in STATIC_PATHS. */}
             <Route path="/latest" element={<LatestGuides />} />
             {/* <Route path="/menu-scanner" element={<MenuScanner />} /> */}
