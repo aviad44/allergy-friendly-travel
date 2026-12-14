@@ -1,0 +1,128 @@
+name: Weekly database backup
+
+# Takes a full copy of the Supabase database every week, encrypts it, and keeps
+# it as a workflow artifact for 90 days (about 13 weekly copies), so the site's
+# data survives even if the Supabase project is lost. Read-only on the database.
+#
+# THIS REPO IS PUBLIC. Nothing unencrypted leaves the runner: the dump is
+# encrypted with a passphrase before upload, the plain dump is deleted, and no
+# row data is ever printed to the log. Never change this to upload or commit
+# the plain dump.
+#
+# Needs two GitHub Actions secrets (repo Settings -> Secrets and variables ->
+# Actions), added by the owner:
+#   SUPABASE_DB_URL    Supabase dashboard -> Connect -> "Session pooler"
+#                      connection string (IPv4; GitHub runners can't reach the
+#                      direct db.<ref>.supabase.co address), with the database
+#                      password filled in.
+#   BACKUP_PASSPHRASE  a long passphrase of your choice. Keep a copy somewhere
+#                      safe: without it the backups can't be opened.
+# Until both exist, the run fails with a clear "not configured" message.
+#
+# Restore steps: docs/database-backup.md
+
+on:
+  schedule:
+    - cron: '23 3 * * 0'   # Sundays ~03:23 UTC (GitHub may start it late; fine for a weekly backup)
+  workflow_dispatch: {}    # manual run from the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump, encrypt and store
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Check secrets are configured
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          missing=""
+          [ -z "$SUPABASE_DB_URL" ] && missing="$missing SUPABASE_DB_URL"
+          [ -z "$BACKUP_PASSPHRASE" ] && missing="$missing BACKUP_PASSPHRASE"
+          if [ -n "$missing" ]; then
+            echo "::error::Backup not configured: add the GitHub Actions secret(s):$missing (see the comment at the top of db-backup.yml)"
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE is shorter than 16 characters; use a longer one"
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client (pg_dump must be at least the server's version)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          STAMP=$(date -u +%Y-%m-%d)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          # public: the site's data; reports: report views; supabase_migrations: migration history.
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --format=custom --compress=9 \
+            --schema=public --schema=reports --schema=supabase_migrations \
+            --no-owner \
+            --file="$RUNNER_TEMP/db-$STAMP.dump"
+          # Sanity check: list the archive's contents (object names only, no row data).
+          TABLES=$(/usr/lib/postgresql/17/bin/pg_restore --list "$RUNNER_TEMP/db-$STAMP.dump" | grep -c ' TABLE DATA ' || true)
+          echo "TABLES=$TABLES" >> "$GITHUB_ENV"
+          echo "Tables with data in the dump: $TABLES"
+          if [ "$TABLES" -lt 20 ]; then
+            echo "::error::Only $TABLES tables in the dump; expected about 32. Not storing it."
+            exit 1
+          fi
+
+      - name: Encrypt, check, and delete the plain dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PASSFILE="$RUNNER_TEMP/passphrase"
+          printf '%s' "$BACKUP_PASSPHRASE" > "$PASSFILE"
+          mkdir -p "$RUNNER_TEMP/out"
+          OUT="$RUNNER_TEMP/out/db-$STAMP.dump.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" \
+            --symmetric --cipher-algo AES256 --output "$OUT" "$RUNNER_TEMP/db-$STAMP.dump"
+          # Prove the encrypted file opens again before trusting it.
+          ORIG=$(sha256sum "$RUNNER_TEMP/db-$STAMP.dump" | cut -d' ' -f1)
+          BACK=$(gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$PASSFILE" --decrypt "$OUT" | sha256sum | cut -d' ' -f1)
+          rm -f "$PASSFILE" "$RUNNER_TEMP/db-$STAMP.dump"
+          if [ "$ORIG" != "$BACK" ]; then
+            echo "::error::Decrypt check failed; not storing the backup"
+            exit 1
+          fi
+          SIZE=$(du -h "$OUT" | cut -f1)
+          {
+            echo "### Database backup $STAMP"
+            echo "- Tables with data: $TABLES"
+            echo "- Encrypted file: db-$STAMP.dump.gpg ($SIZE), artifact kept 90 days"
+            echo "- SHA-256 of the decrypted dump: $ORIG"
+            echo "- Decrypt check: passed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Store the encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.STAMP }}
+          path: ${{ runner.temp }}/out/*.gpg
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
