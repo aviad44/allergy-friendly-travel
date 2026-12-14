@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Weekly encrypted database backup outside Supabase (2026-12-14)
+  - RATIONALE: all collected data (hotels, restaurants, evidence, articles) lived only in Supabase, with no copy the owner controls.
+  - HOW-TO: owner adds GitHub Actions secrets `SUPABASE_DB_URL` (Supabase -> Connect -> Session pooler URI with the DB password) and `BACKUP_PASSPHRASE` (16+ chars, kept in a password manager), then runs "Weekly database backup" once by hand. Restore steps: `docs/database-backup.md`.
+  - DoD: a manual run succeeds with about 32 tables in its summary and a `db-backup-<date>` artifact, and the following Sunday's scheduled run succeeds too.
+
 - [ ] Osaka vegan pilot: measure whether a checked vegan tag brings traffic (2026-12-13)
   - RATIONALE: vegans are a large audience and ~200 listed restaurants mention vegan food, but the site's search shows little vegan demand so far (7 of ~1,250 searches) and the one vegan hotel guide drew 7 clicks in 11 weeks. Test on one guide before building more.
   - HOW-TO: merge the PR, run `supabase/manual/20261213_osaka_vegan_pilot.sql` by hand (tags first; the title/description step is optional), trigger a deploy so the prerendered page updates, then request indexing for `/restaurants/food-allergy-osaka-guide/`.
