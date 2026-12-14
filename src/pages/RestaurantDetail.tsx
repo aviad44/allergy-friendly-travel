@@ -67,7 +67,7 @@ const RestaurantDetail = () => {
   const [article, setArticle] = useState<Article | null>(null);
   const [restaurants, setRestaurants] = useState<RestaurantCard[]>([]);
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
@@ -80,6 +80,7 @@ const RestaurantDetail = () => {
       markPrerenderNotReady();
       setNotFound(false);
       setLoadFailed(false);
+      setArticle(null);
       const result = await loadPublishedGuide<Article>(
         slug, 'restaurant',
         'title, slug, meta_description, content_markdown, restaurant_ids, published_at, updated_at, hero_image_url, hero_image_credit',
@@ -158,7 +159,13 @@ const RestaurantDetail = () => {
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;
-  if (isLoading || !article) {
+  // Render the article as soon as its own row is in; the venue cards and
+  // "More Guides" fill in after. Each client render starts from scratch
+  // (createRoot, not hydrate), so waiting for every request kept a generic
+  // "Loading…" page on screen longer, and that identical shell is what Google
+  // groups as duplicates ("Google chose different canonical than user").
+  // Prerender still waits for markPrerenderReady(), so static HTML is complete.
+  if (!article) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
   }
 
