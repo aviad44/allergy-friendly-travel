@@ -110,12 +110,17 @@ async function submitIndexNow(urls: string[]): Promise<{ status: string; submitt
 
 // Follows each published article until Google reports it indexed, using the
 // read-only URL Inspection API (quota: 2,000 inspections/day per property;
-// we use at most ~60). Already-indexed pages are skipped, except the weekly
+// we use at most ~80). Already-indexed pages are skipped, except the weekly
 // run re-checks the ones checked longest ago to catch pages dropping out.
 // Missing credentials make this "skipped", never a failed run.
+//
+// Order (fixed 2026-12-12): never-inspected articles first, then the ones
+// inspected longest ago. It used to be "newest published first, max 25", and
+// the ~50 known not-indexed guides (re-inspected every day) filled those 25
+// slots, so 43 of 158 published guides had never been inspected at all.
 // deno-lint-ignore no-explicit-any
 async function trackIndexing(supabase: any, articles: { url: string; publishedAt: string | null }[], mode: 'daily' | 'weekly') {
-  const empty = { status: '', inspected: 0, indexed: 0, notIndexed: [] as Inspection[], slowToIndex: [] as { url: string; days: number; coverageState?: string }[], dropped: [] as string[], newlyIndexed: [] as string[] };
+  const empty = { status: '', inspected: 0, indexed: 0, notIndexed: [] as Inspection[], slowToIndex: [] as { url: string; days: number; coverageState?: string }[], dropped: [] as string[], newlyIndexed: [] as string[], neverInspected: 0 };
   const creds = Deno.env.get('GOOGLE_SEARCH_CONSOLE_CREDENTIALS');
   if (!creds) return { ...empty, status: 'skipped (GOOGLE_SEARCH_CONSOLE_CREDENTIALS not set)' };
 
@@ -127,14 +132,20 @@ async function trackIndexing(supabase: any, articles: { url: string; publishedAt
     const k = known.get(u);
     return !!k && Date.now() - new Date(k.last_checked_at).getTime() < 20 * 3_600_000;
   };
+  const neverInspected = articles.filter((a) => !known.has(a.url));
   const notYetIndexed = articles
     .filter((a) => known.get(a.url)?.verdict !== 'PASS' && !recentlyChecked(a.url))
-    .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''))
-    .slice(0, mode === 'daily' ? 25 : 40);
+    .sort((a, b) => {
+      const ka = known.get(a.url), kb = known.get(b.url);
+      if (!ka !== !kb) return ka ? 1 : -1;                              // never inspected first
+      if (ka && kb) return ka.last_checked_at.localeCompare(kb.last_checked_at); // then oldest check
+      return (b.publishedAt || '').localeCompare(a.publishedAt || '');  // newest among the new
+    })
+    .slice(0, mode === 'daily' ? 50 : 60);
   const recheck = mode === 'weekly'
     ? articles.filter((a) => known.get(a.url)?.verdict === 'PASS' && !recentlyChecked(a.url))
       .sort((a, b) => (known.get(a.url)!.last_checked_at).localeCompare(known.get(b.url)!.last_checked_at))
-      .slice(0, 20)
+      .slice(0, 25)
     : [];
   const targets = [...notYetIndexed, ...recheck];
   if (targets.length === 0) return { ...empty, status: 'nothing to check' };
@@ -146,9 +157,9 @@ async function trackIndexing(supabase: any, articles: { url: string; publishedAt
     return { ...empty, status: `error: ${err instanceof Error ? err.message : String(err)}` };
   }
 
-  const results = await mapLimit(targets, 4, (a) => inspectUrl(token, a.url));
+  const results = await mapLimit(targets, 5, (a) => inspectUrl(token, a.url));
   const now = new Date().toISOString();
-  const out = { ...empty };
+  const out = { ...empty, neverInspected: neverInspected.length };
   const upserts = [];
   for (let i = 0; i < results.length; i++) {
     const r = results[i];
@@ -170,12 +181,59 @@ async function trackIndexing(supabase: any, articles: { url: string; publishedAt
       url: r.url, verdict: r.verdict, coverage_state: r.coverageState || null, published_at: a.publishedAt,
       first_indexed_at: pass ? (prev?.first_indexed_at || now) : (prev?.first_indexed_at || null),
       last_checked_at: now,
+      last_crawl_time: r.lastCrawlTime || null,
+      google_canonical: r.googleCanonical || null,
     });
   }
-  if (upserts.length) await supabase.from('seo_index_status').upsert(upserts, { onConflict: 'url' });
+  if (upserts.length) {
+    const { error } = await supabase.from('seo_index_status').upsert(upserts, { onConflict: 'url' });
+    // Until migration 20261212130000 adds last_crawl_time/google_canonical,
+    // save the verdicts without them rather than losing the whole run.
+    if (error && /last_crawl_time|google_canonical/.test(error.message)) {
+      await supabase.from('seo_index_status').upsert(
+        upserts.map(({ last_crawl_time: _c, google_canonical: _g, ...u }) => u), { onConflict: 'url' });
+    }
+  }
   const errors = results.length - out.inspected;
-  out.status = `${out.indexed}/${out.inspected} inspected indexed, ${out.newlyIndexed.length} newly indexed, ${out.slowToIndex.length} not indexed after 14+ days${errors ? `, ${errors} inspection error(s)` : ''}`;
+  out.status = `${out.indexed}/${out.inspected} inspected indexed, ${out.newlyIndexed.length} newly indexed, ${out.slowToIndex.length} not indexed after 14+ days, ${neverInspected.length} never inspected before this run${errors ? `, ${errors} inspection error(s)` : ''}`;
   return out;
+}
+
+export interface RequestCandidate { url: string; coverageState: string | null; publishedAt: string | null; lastCrawlTime: string | null }
+
+// The weekly "request indexing" list for the owner. Google's Indexing API is
+// not allowed for these pages, so "Request indexing" in Search Console has to
+// be clicked by hand (Search Console allows roughly 10 a day). The list holds
+// every published guide Google has not indexed whose LIVE page is ready: HTTP
+// 200, no noindex, canonical pointing at itself. Pages that fail that check
+// are listed separately as needing a fix first, not a request.
+// deno-lint-ignore no-explicit-any
+async function buildRequestList(supabase: any, articles: { url: string; publishedAt: string | null }[]) {
+  const published = new Map(articles.map((a) => [a.url, a.publishedAt]));
+  const { data: rows } = await supabase.from('seo_index_status')
+    .select('*').limit(5000);
+  const tracked = new Set((rows || []).map((r: { url: string }) => r.url));
+  const candidates = (rows || []).filter((r: { url: string; verdict: string }) => r.verdict !== 'PASS' && published.has(r.url));
+  const checks = await mapLimit(candidates, CONCURRENCY, async (r: { url: string; coverage_state: string | null; last_crawl_time: string | null }) => {
+    let problem: string | null = null;
+    try {
+      const res = await fetchText(r.url, 'manual');
+      if (res.status !== 200) problem = `HTTP ${res.status}`;
+      else {
+        const audit = auditPageHtml(r.url, res.text, res.status);
+        const blocking = audit.issues.filter((i) => ['noindex', 'canonical-mismatch', 'canonical-missing', 'canonical-multiple'].includes(i.code));
+        if (blocking.length) problem = blocking.map((i) => i.code).join(', ');
+      }
+    } catch (err) {
+      problem = `fetch failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    return { url: r.url, coverageState: r.coverage_state, publishedAt: published.get(r.url) || null, lastCrawlTime: r.last_crawl_time ?? null, problem };
+  });
+  // Oldest published first: they have waited longest.
+  const byAge = (a: RequestCandidate, b: RequestCandidate) => (a.publishedAt || '').localeCompare(b.publishedAt || '');
+  const ready: RequestCandidate[] = checks.filter((c) => !c.problem).map(({ problem: _p, ...c }) => c).sort(byAge);
+  const needsFix = checks.filter((c) => c.problem).map((c) => ({ url: c.url, coverageState: c.coverageState, problem: c.problem as string }));
+  return { ready, needsFix, notYetInspected: articles.filter((a) => !tracked.has(a.url)).length };
 }
 
 // Is Google reading our sitemap? Missing credentials or an API error make
@@ -318,6 +376,12 @@ serve(async (req) => {
       siteIssues.push({ severity: 'critical', code: 'page-dropped-from-index', engine: 'google', message: `${indexing.dropped.length} page(s) were indexed before and are not any more: ${indexing.dropped.slice(0, 3).join(', ')}` });
     }
 
+    // Weekly: the list of not-indexed guides that are ready for a manual
+    // "Request indexing" in Search Console (after this run's inspections).
+    const requestIndexing = mode === 'weekly' && !indexing.status.startsWith('skipped') && !indexing.status.startsWith('error')
+      ? await buildRequestList(supabase, articles)
+      : null;
+
     const fixes = rankFixes(pages, impressions);
     const avgScore = pages.length ? Math.round(pages.reduce((s, p) => s + p.score, 0) / pages.length) : 0;
     const count = (sev: string) => fixes.filter((f) => f.severity === sev).length + siteIssues.filter((i) => i.severity === sev).length;
@@ -329,7 +393,8 @@ serve(async (req) => {
     const summary = `[${mode}] Audited ${pages.length} page(s)${mode === 'daily' ? ` (${recent.length} new/updated in ${days}d)` : `/${entries.length} sitemap URLs`}, avg score ${avgScore}/100. `
       + `Issue types — critical: ${count('critical')}, warning: ${count('warning')}, info: ${count('info')}. `
       + `Top fix: ${fixes[0] ? `${fixes[0].code} (${fixes[0].pagesAffected} pages)` : 'none'}. `
-      + `Indexing: ${indexing.status}. Sitemap in GSC: ${gscSitemaps.status}. IndexNow: ${indexNow.status}.`;
+      + `Indexing: ${indexing.status}. Sitemap in GSC: ${gscSitemaps.status}. IndexNow: ${indexNow.status}.`
+      + (requestIndexing ? ` Request indexing: ${requestIndexing.ready.length} ready, ${requestIndexing.needsFix.length} need a fix first.` : '');
 
     const result = {
       mode,
@@ -342,6 +407,7 @@ serve(async (req) => {
       topFixes: fixes.slice(0, 25),
       worstPages: [...pages].sort((a, b) => a.score - b.score).slice(0, 10).map((p) => ({ url: p.url, score: p.score, issues: p.issues.map((i) => i.code) })),
       indexing,
+      requestIndexing,
       gscSitemaps: { status: gscSitemaps.status, sitemaps: gscSitemaps.sitemaps },
       indexNow,
     };

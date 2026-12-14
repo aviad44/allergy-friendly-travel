@@ -49,6 +49,9 @@ const THIRD_PARTY_SCRIPT_RE = new RegExp(
 
 const GUIDE_ROUTE_RE = /^\/(destinations|restaurants)\/[^/]+\/?$/;
 const NOINDEX_RE = /<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/i;
+// GuideLoadFailed (src/components/GuideLoadFailed.tsx): the guide's data
+// could not be loaded at build time. Never save that as the page.
+const LOAD_FAILED_RE = /data-guide-load-failed="true"/;
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://embuxlxugjkjgsusrmlx.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -189,6 +192,9 @@ async function renderRoute(browser, route, attempt = 1) {
     // meta, indexable) and the browser renders the real page.
     if (GUIDE_ROUTE_RE.test(route) && NOINDEX_RE.test(html)) {
       throw new Error('rendered with robots noindex (article data probably failed to load)');
+    }
+    if (GUIDE_ROUTE_RE.test(route) && LOAD_FAILED_RE.test(html)) {
+      throw new Error('rendered the "could not load" state (article data failed to load)');
     }
 
     const outDir = route === '/' ? DIST : path.join(DIST, route);
