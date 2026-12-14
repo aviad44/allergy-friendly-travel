@@ -37,6 +37,7 @@ interface HotelRow {
   name: string;
   address: string | null;
   city: string | null;
+  country: string | null;
   website_url: string | null;
   booking_url: string | null;
   allergy_score: number | null;
@@ -76,6 +77,7 @@ const ArticleDetail = () => {
   const [article, setArticle] = useState<Article | null>(null);
   const [hotels, setHotels] = useState<Hotel[]>([]);
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
+  const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
   const [, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -118,7 +120,7 @@ const ArticleDetail = () => {
         const [{ data: hotelRows }, { data: sourceRows }, { data: allergyRows }] = await Promise.all([
           supabase
             .from('hotels')
-            .select('id, name, address, city, website_url, booking_url, allergy_score')
+            .select('id, name, address, city, country, website_url, booking_url, allergy_score')
             .in('id', data.hotel_ids),
           supabase
             .from('hotel_sources')
@@ -165,6 +167,8 @@ const ArticleDetail = () => {
           setHotels(mergedHotels);
           const firstCity = (hotelRows as HotelRow[]).find((h) => h.city)?.city;
           if (firstCity) setDestinationCity(firstCity);
+          const firstCountry = (hotelRows as HotelRow[]).find((r) => r.country)?.country;
+          if (firstCountry) setDestinationCountry(firstCountry);
         }
       }
 
@@ -286,7 +290,7 @@ const ArticleDetail = () => {
           </div>
 
           <div className="mb-10">
-            <AllergyCardPromo />
+            <AllergyCardPromo country={destinationCountry} />
           </div>
 
           <div className="mb-10 empty:hidden">

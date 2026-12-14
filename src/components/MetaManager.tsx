@@ -124,6 +124,12 @@ const routeMeta: Record<string, RouteMeta> = {
       "Create multilingual allergy translation cards to communicate dietary needs while traveling.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
+  "/allergy-translation-card/thai-peanut-allergy": {
+    title: "Thai Peanut Allergy Card: Free Printable Card in Thai",
+    description:
+      "Free printable peanut allergy card in Thai, with key phrases, Thai dishes that often contain peanuts, and what to say in an emergency. No sign-up.",
+    image: DEFAULT_SOCIAL_IMAGE,
+  },
   "/menu-scanner": {
     title: "Menu Allergen Scanner | Allergy-Free Travel",
     description:

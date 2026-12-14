@@ -30,6 +30,7 @@ const SearchResults = lazy(() => import('@/pages/SearchResults'));
 const Sitemap = lazy(() => import('@/pages/Sitemap'));
 const Terms = lazy(() => import('@/pages/Terms'));
 const AllergyTranslationCard = lazy(() => import('@/pages/AllergyTranslationCard'));
+const ThaiPeanutAllergyCard = lazy(() => import('@/pages/ThaiPeanutAllergyCard'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const CruiseLines = lazy(() => import('@/pages/destinations/CruiseLines'));
 const Airlines = lazy(() => import('./pages/destinations/Airlines'));
@@ -108,6 +109,7 @@ const AppContent = () => {
             <Route path="/sitemap" element={<Sitemap />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/allergy-translation-card" element={<AllergyTranslationCard />} />
+            <Route path="/allergy-translation-card/thai-peanut-allergy" element={<ThaiPeanutAllergyCard />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/destinations/cruise-lines" element={<CruiseLines />} />
             <Route path="/destinations/airlines" element={<Airlines />} />

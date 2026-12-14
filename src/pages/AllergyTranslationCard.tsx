@@ -373,6 +373,20 @@ const AllergyTranslationCard = () => {
           </p>
         </section>
 
+        {/* READY-MADE CARDS — fixed, language-specific card pages. Add a
+            link here for each new one (first: Thai peanut, 2026-12-14). */}
+        <section aria-labelledby="ready-made-cards" className="mb-8">
+          <h2 id="ready-made-cards" className="text-2xl font-semibold mb-4 text-center">
+            Ready-made allergy cards
+          </h2>
+          <div className="grid md:grid-cols-2 gap-4">
+            <Link to="/allergy-translation-card/thai-peanut-allergy/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+              <h3 className="font-semibold text-primary mb-2">🇹🇭 Thai peanut allergy card</h3>
+              <p className="text-sm text-gray-600">A printable card in Thai, peanut allergy phrases, and Thai dishes that often contain peanuts</p>
+            </Link>
+          </div>
+        </section>
+
         {/* RELATED RESOURCES */}
         <nav aria-label="Related travel resources" className="mb-8">
           <h3 className="text-xl font-semibold mb-4 text-center">🔗 More Allergy Travel Resources</h3>
