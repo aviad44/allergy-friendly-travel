@@ -53,6 +53,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content quality
 
+- [x] Shorten the "Quick answer" on every guide (2026-12-14)
+  - RATIONALE: Owner feedback: the boxed quick answer with five venue names filled a whole phone screen and repeated the list below. Kept (shortened, not removed) for AI-answer/featured-snippet value.
+  - HOW-TO: `src/components/QuickAnswer.tsx` (one plain sentence: count + city + confirm caveat); `content-pipeline` prompts ask for a 1-2 sentence opener under 50 words without the full name list; the 2 ski guides with their own Markdown quick answer shortened in `seo_articles`.
+  - DoD: live guide pages show a one-line quick answer with no box; `content-pipeline` redeployed; next new article's opener is 1-2 sentences.
 - [x] Re-audit all published guides with the quality fact-check (2026-12-10)
   - RATIONALE: The pre-publish gate (2026-12-09) only checks new articles; ~154 older guides were never fact-checked (Austin shipped 13 invented links).
   - HOW-TO: Actions → "Article audit" (`dry_run=false`) → Edge Function `article-audit`. Sentence-level edits only, re-checked before saving; never unpublishes; results in `article_quality_checks` (`audit_*`).

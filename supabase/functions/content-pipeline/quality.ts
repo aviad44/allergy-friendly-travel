@@ -521,7 +521,7 @@ Rules:
 - Every claim about allergies, allergens, gluten/celiac, kitchen practices, staff or safety must be supported by that place's own review excerpt below. If it isn't, remove or soften it to exactly what the excerpt says. Never add a new claim.
 - Name only these places: ${entities.map((e) => e.name).join('; ')}. Do not quote reviewer names.
 - No links or URLs anywhere. No safety promises ("100% safe", "guaranteed", "risk-free").
-- Start with a 2-3 sentence opening paragraph (under 80 words) that names ${city}. One "## " heading per place containing its exact name. Include a tip to confirm allergy needs directly with the place before booking or visiting. 500-800 words.
+- Start with a 1-2 sentence opening paragraph (under 50 words) that names ${city}; do not list every venue name in it. One "## " heading per place containing its exact name. Include a tip to confirm allergy needs directly with the place before booking or visiting. 500-800 words.
 
 PROBLEMS:
 ${problems || '- (score under threshold)'}

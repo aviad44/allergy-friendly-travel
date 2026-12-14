@@ -49,11 +49,14 @@ What does help, across engines:
   removes us from ChatGPT answers), `GPTBot` = training only,
   `ChatGPT-User` = user-triggered fetch (robots.txt may not apply). A training
   opt-out is not a search opt-out. Our policy: allow all of them.
-- **Answer-first structure.** One short paragraph (under ~80 words) right
-  under the H1 that names the city and answers the question; one H2 per
-  venue with its exact name; lists/tables for comparisons. The site renders a
-  data-only "Quick answer" box on every guide (`src/components/QuickAnswer.tsx`)
-  and the pipeline prompt asks for an answer-first opener.
+- **Answer-first structure.** One short paragraph (1-2 sentences, under ~50
+  words) right under the H1 that names the city and answers the question,
+  without listing every venue; one H2 per venue with its exact name;
+  lists/tables for comparisons. The site renders a data-only one-line quick
+  answer (count + city, plain body text, no box, no name list) on every guide
+  (`src/components/QuickAnswer.tsx`) and the pipeline prompt asks for a short
+  answer-first opener. The owner found the old boxed version with five names
+  too long on mobile (2026-12-14).
 - **Visible trust signals:** byline with a machine-readable `<time>`,
   methodology statement, outbound links to primary sources on news/rules
   pages, the "confirm with the venue" caveat.
