@@ -23,8 +23,16 @@
 //     hotel website's own domain, the hotel clicked the confirmation link, and
 //     the level is 1 or 2. Level 3, or any other address, waits for review.
 //   - This function never emails anyone except the address typed into the
-//     form, and only the one confirmation email per submission. Outreach to
-//     hotels is a separate step that only runs on the owner's approval.
+//     form, and only the one confirmation email per submission, plus a short
+//     alert to the site owner (below). Outreach to hotels is a separate step
+//     that only runs on the owner's approval.
+//
+// Owner alerts (2026-12-15, at the owner's request): when a hotel submits,
+// and again when it confirms, one plain-text email goes to the owner's
+// address. The address is never in this repo: it is the Vault secret
+// `badge_owner_email`, read through the service-role-only RPC
+// `badge_owner_email()`. If it is missing or the send fails, the alert is
+// skipped and logged; the hotel's own flow is never affected.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
@@ -150,6 +158,35 @@ function confirmationEmail(hotelName: string, confirmUrl: string) {
   return { subject, text, html };
 }
 
+type Db = ReturnType<typeof createClient>;
+
+/** Best effort. Never throws, never blocks the hotel's submission or confirmation. */
+async function notifyOwner(db: Db, subject: string, text: string): Promise<boolean> {
+  try {
+    const apiKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("BADGE_EMAIL_FROM") || Deno.env.get("NEWSLETTER_FROM");
+    const { data: to, error } = await db.rpc("badge_owner_email");
+    if (!apiKey || !from || error || typeof to !== "string" || !EMAIL_RE.test(to)) {
+      console.error("hotel-badge owner alert skipped: not configured", error?.message ?? "");
+      return false;
+    }
+    const res = await new Resend(apiKey).emails.send({ from, to: [to], subject, text });
+    if ("error" in res && res.error) throw new Error(JSON.stringify(res.error));
+    return true;
+  } catch (e) {
+    console.error("hotel-badge owner alert failed:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+function levelLabel(level: number | null): string {
+  return level ? `${level} (${LEVEL_NAMES[level]})` : "0 (no badge)";
+}
+
+function place(city: string | null, country: string | null): string {
+  return [city, country].filter(Boolean).join(", ") || "not given";
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeadersFor(req) });
 
@@ -245,7 +282,7 @@ serve(async (req) => {
     if (!UUID_RE.test(token)) return json(req, { ok: false, code: "invalid_token" }, 400);
     const { data: row, error } = await db
       .from("badge_responses")
-      .select("id, hotel_id, outreach_id, status, level, score, email_domain_match, allergens, confirmation_sent_at, badge_slug, hotel_name")
+      .select("id, hotel_id, outreach_id, status, level, score, email_domain_match, allergens, confirmation_sent_at, badge_slug, hotel_name, city, country, website_url, contact_name, contact_role, contact_email, evidence_url")
       .eq("confirm_token", token)
       .maybeSingle();
     if (error) return json(req, { ok: false, code: "server_error" }, 500);
@@ -306,6 +343,32 @@ serve(async (req) => {
         if (infoErr) console.error("hotel-badge allergy info insert failed:", infoErr.message);
       }
     }
+
+    const statusLine: Record<string, string> = {
+      issued: "Badge issued automatically and live on /verified/.",
+      awaiting_review: row.level === 3
+        ? "Waiting for your review: level 3 always needs a human check of the evidence."
+        : "Waiting for your review: the contact email is not on the hotel's own domain.",
+      no_badge: "No badge: the answers scored below level 1. Nothing is published.",
+    };
+    const contact = [row.contact_name, row.contact_role].filter(Boolean).join(", ");
+    await notifyOwner(
+      db,
+      `Hotel badge: ${row.hotel_name} confirmed (${status === "awaiting_review" ? "needs your review" : status.replace("_", " ")})`,
+      `${row.hotel_name} confirmed the Allergy Free Travel badge questionnaire.\n\n` +
+        `Hotel: ${row.hotel_name}\n` +
+        `Place: ${place(row.city, row.country)}\n` +
+        `Website: ${row.website_url ?? "not given"}\n` +
+        `Score: ${row.score}/100\n` +
+        `Level: ${levelLabel(row.level)}\n` +
+        `Status: ${status}\n` +
+        `Contact email on the hotel's domain: ${row.email_domain_match ? "yes" : "no"}\n` +
+        `Contact: ${contact || "no name given"}, ${row.contact_email}\n` +
+        (row.evidence_url ? `Evidence link: ${row.evidence_url}\n` : "") +
+        `Came from our outreach email: ${row.outreach_id ? "yes" : "no"}\n\n` +
+        `${statusLine[status]}\n` +
+        (status === "issued" && update.badge_slug ? `Badge: ${SITE_URL}/badges/${update.badge_slug}.svg\n` : ""),
+    );
 
     return json(req, {
       ok: true,
@@ -436,7 +499,37 @@ serve(async (req) => {
       return json(req, { ok: false, code: "send_failed" }, 502);
     }
 
+    await notifyOwner(
+      db,
+      `Hotel badge: ${hotelName} submitted the questionnaire`,
+      `${hotelName} submitted the Allergy Free Travel badge questionnaire. It is not confirmed yet: ` +
+        `the hotel still has to click the link we emailed them (valid 7 days). You'll get a second email if they do.\n\n` +
+        `Hotel: ${hotelName}\n` +
+        `Place: ${place(str(body.city, 120), str(body.country, 120))}\n` +
+        `Website: ${website}\n` +
+        `Score: ${result.score}/100\n` +
+        `Level: ${levelLabel(result.level)}\n` +
+        `Contact email on the hotel's domain: ${emailOnDomain(email, domain) ? "yes" : "no"}\n` +
+        `Came from our outreach email: ${outreachId ? "yes" : "no"}\n`,
+    );
+
     return json(req, { ok: true, email_domain_match: emailOnDomain(email, domain) });
+  }
+
+  // ------------------------------------------------------ owner alert test
+  // Sends one [TEST] alert to the owner. Needs the same Vault key as
+  // badge-outreach (checked by badge_outreach_key_ok), so it isn't public.
+  if (action === "test_owner_alert") {
+    const { data: keyOk, error: keyErr } = await db.rpc("badge_outreach_key_ok", { k: String(body.key ?? "") });
+    if (keyErr || keyOk !== true) return json(req, { ok: false, code: "unauthorized" }, 401);
+    const sent = await notifyOwner(
+      db,
+      "[TEST] Hotel badge: alert check",
+      "[TEST] This is a test of the hotel badge alerts. From now on you get an email here when a hotel " +
+        "submits the badge questionnaire, and another when it confirms (with score, level, status and " +
+        "whether your review is needed). No hotel received this email.\n",
+    );
+    return json(req, { ok: sent });
   }
 
   return json(req, { ok: false, code: "invalid_action" }, 400);
