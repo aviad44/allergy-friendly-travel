@@ -34,6 +34,7 @@ Gluten/celiac disease, dairy/lactose intolerance, tree nuts, peanuts, eggs, soy,
 
 ## Tools
 - [Allergy translation card generator](https://www.allergy-free-travel.com/allergy-translation-card/) — create a printable card explaining your food allergies in the local language.
+- [Thai peanut allergy card](https://www.allergy-free-travel.com/allergy-translation-card/thai-peanut-allergy/) — ready-made printable card in Thai, peanut allergy phrases, and Thai dishes that often contain peanuts.
 
 ## Reference
 - [Frequently asked questions](https://www.allergy-free-travel.com/faq/)
