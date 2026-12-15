@@ -31,8 +31,8 @@ export const parisContent: DestinationContent = {
     rows: [
       ["I have a food allergy", "J'ai une allergie alimentaire"],
       ["Gluten-free", "Sans gluten"],
-      ["Dairy-free", "Sans lactose"],
-      ["Nut-free", "Sans noix"],
+      ["Dairy-free", "Sans lait ni produits laitiers"],
+      ["Nut-free", "Sans fruits à coque"],
       ["I cannot eat", "Je ne peux pas manger"]
     ]
   }

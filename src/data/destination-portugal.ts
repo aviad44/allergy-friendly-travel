@@ -43,7 +43,7 @@ export const portugalContent: DestinationContent = {
     rows: [
       ["I have a food allergy", "Tenho uma alergia alimentar"],
       ["Gluten-free", "Sem glúten"],
-      ["Dairy-free", "Sem lactose / Sem leite"],
+      ["Dairy-free", "Sem leite nem laticínios"],
       ["Nut-free", "Sem frutos secos"],
       ["Is this safe for me to eat?", "É seguro para eu comer?"]
     ]
