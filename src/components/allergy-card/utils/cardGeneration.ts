@@ -2,6 +2,20 @@ import { getAllergyIcon } from './allergyIcons';
 import { toast } from "sonner";
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { AUTO_TRANSLATION_NOTE, NOT_TRANSLATED_NOTE } from './translationService';
+
+/**
+ * Splits the translated card text into the card itself and the notes about
+ * typed-in allergens (see translationService), so the downloaded PDF/PNG can
+ * show those notes as their own clearly visible box.
+ */
+const splitTranslationNotes = (translatedText: string): { body: string; notes: string[] } => {
+  const noteLines = [AUTO_TRANSLATION_NOTE, NOT_TRANSLATED_NOTE];
+  const lines = translatedText.split('\n');
+  const notes = lines.filter(line => noteLines.includes(line.trim()));
+  const body = lines.filter(line => !noteLines.includes(line.trim())).join('\n').trimEnd();
+  return { body, notes };
+};
 
 /**
  * Generates the text content for an allergy card
@@ -197,8 +211,12 @@ const createDownloadCard = (allergies: string[], translatedText: string | null):
     `;
     translationDiv.appendChild(translationTitle);
 
+    const { body, notes } = splitTranslationNotes(translatedText);
+
+    // textContent + pre-wrap (not innerHTML): the text includes allergens the
+    // visitor typed and a machine translation, which must never be parsed as HTML.
     const translationTextEl = document.createElement('div');
-    translationTextEl.innerHTML = translatedText.replace(/\n/g, '<br>');
+    translationTextEl.textContent = body;
     translationTextEl.style.cssText = `
       color: #1e40af;
       font-size: 16px;
@@ -210,6 +228,27 @@ const createDownloadCard = (allergies: string[], translatedText: string | null):
     translationDiv.appendChild(translationTextEl);
 
     cardDiv.appendChild(translationDiv);
+
+    // Typed-in allergens are machine-translated: this note has to be on the
+    // file itself, since the file is what gets shown in a restaurant.
+    if (notes.length > 0) {
+      const notesDiv = document.createElement('div');
+      notesDiv.textContent = notes.join('\n');
+      notesDiv.style.cssText = `
+        background-color: #fef2f2;
+        border: 2px solid #dc2626;
+        border-radius: 8px;
+        color: #991b1b;
+        font-size: 15px;
+        font-weight: bold;
+        line-height: 1.5;
+        padding: 12px 16px;
+        margin-top: 16px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      `;
+      cardDiv.appendChild(notesDiv);
+    }
   }
 
   return cardDiv;

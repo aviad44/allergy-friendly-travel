@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Translation card: iPhone check of the auto-translation note in the downloaded files (2026-12-15)
+  - RATIONALE: typed-in allergens are machine-translated; the card now marks them (original word in brackets plus "Automatic translation, please verify before use"), and the PDF/PNG are what people show in restaurants. The files are drawn in the browser (html2canvas + jsPDF), so they can't be checked from the build.
+  - HOW-TO: on an iPhone, open the card page, make one card with a list allergen only (e.g. Peanuts, Spanish) and one with a typed-in word (e.g. "dough", Spanish), download PDF and PNG for each and open the files themselves.
+  - DoD: the list-only card has no note; the typed-in card shows "masa* (dough)" (or similar) and the red note box in both files; "Medical Grade" no longer appears on the page.
+
 - [ ] Translation card: native-speaker check of the corrected translations (2026-12-15)
   - RATIONALE: the 28 card languages were written without native review; a 2026-12-15 review found 38 wrong or risky translations (e.g. "Shellfish" covering only crustaceans or only molluscs in 14 languages, Greek peanuts that also read as pistachios). Those are fixed, but nobody fluent has read the result.
   - HOW-TO: when a native speaker is available (hotel staff, a friend, a paid check), have them read the generated card for the top destinations first (Greek, Italian, Japanese, Thai, Spanish), then the rest.
