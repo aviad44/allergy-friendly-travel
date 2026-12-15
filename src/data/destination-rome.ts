@@ -60,8 +60,8 @@ export const romeContent: DestinationContent = {
       ["I have a food allergy", "Ho un'allergia alimentare"],
       ["I cannot eat...", "Non posso mangiare..."],
       ["Gluten-free", "Senza glutine"],
-      ["Dairy-free", "Senza lattosio"],
-      ["Nut-free", "Senza frutta secca"],
+      ["Dairy-free", "Senza latte e latticini"],
+      ["Nut-free", "Senza frutta a guscio"],
       ["Is this safe for me to eat?", "È sicuro per me mangiare questo?"],
       ["Does this contain...?", "Questo contiene...?"],
       ["I need a doctor", "Ho bisogno di un medico"]

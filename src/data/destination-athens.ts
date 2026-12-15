@@ -65,7 +65,7 @@ const athensFaqs: FAQ[] = [
   },
   {
     question: "How do I communicate my gluten allergy in Greek?",
-    answer: "The phrase 'I have celiac disease, I cannot eat gluten' in Greek is 'Έχω κοιλιοκάκη, δεν μπορώ να φάω γλουτένη' (Écho kiliokkaki, den boró na fáo glouténi). We recommend downloading a Greek celiac card or using a translation app."
+    answer: "The phrase 'I have celiac disease, I cannot eat gluten' in Greek is 'Έχω κοιλιοκάκη, δεν μπορώ να φάω γλουτένη' (Écho koiliokáki, den boró na fáo glouténi). We recommend downloading a Greek celiac card or using a translation app."
   },
   {
     question: "Are there any supermarkets in Athens that sell gluten-free products?",

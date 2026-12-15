@@ -31,8 +31,8 @@ export const glutenFreeEuropeContent: DestinationContent = {
   languageTable: {
     headers: ["English", "Italian", "Spanish", "French", "German", "Dutch"],
     rows: [
-      ["I have celiac disease", "Ho la celiachia", "Tengo enfermedad celíaca", "J'ai la maladie cœliaque", "Ich habe Zöliakie", "Ik heb coeliakie"],
-      ["I cannot eat gluten", "Non posso mangiare glutine", "No puedo comer gluten", "Je ne peux pas manger de gluten", "Ich kann kein Gluten essen", "Ik kan geen gluten eten"],
+      ["I have celiac disease", "Ho la celiachia", "Soy celíaco/a", "J'ai la maladie cœliaque", "Ich habe Zöliakie", "Ik heb coeliakie"],
+      ["I cannot eat gluten", "Non posso mangiare il glutine", "No puedo comer gluten", "Je ne peux pas manger de gluten", "Ich kann kein Gluten essen", "Ik kan geen gluten eten"],
       ["Is this gluten-free?", "È senza glutine?", "¿Es sin gluten?", "Est-ce sans gluten?", "Ist das glutenfrei?", "Is dit glutenvrij?"],
       ["Cross-contamination", "Contaminazione incrociata", "Contaminación cruzada", "Contamination croisée", "Kreuzkontamination", "Kruisbesmetting"],
       ["Separate preparation", "Preparazione separata", "Preparación separada", "Préparation séparée", "Separate Zubereitung", "Aparte bereiding"],

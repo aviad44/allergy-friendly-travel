@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Translation card: native-speaker check of the corrected translations (2026-12-15)
+  - RATIONALE: the 28 card languages were written without native review; a 2026-12-15 review found 38 wrong or risky translations (e.g. "Shellfish" covering only crustaceans or only molluscs in 14 languages, Greek peanuts that also read as pistachios). Those are fixed, but nobody fluent has read the result.
+  - HOW-TO: when a native speaker is available (hotel staff, a friend, a paid check), have them read the generated card for the top destinations first (Greek, Italian, Japanese, Thai, Spanish), then the rest.
+  - DoD: each language marked checked, with any corrections applied in `translations.ts`.
+
 - [ ] Weekly encrypted database backup outside Supabase (2026-12-14)
   - RATIONALE: all collected data (hotels, restaurants, evidence, articles) lived only in Supabase, with no copy the owner controls.
   - HOW-TO: owner adds GitHub Actions secrets `SUPABASE_DB_URL` (Supabase -> Connect -> Session pooler URI with the DB password) and `BACKUP_PASSPHRASE` (16+ chars, kept in a password manager), then runs "Weekly database backup" once by hand. Restore steps: `docs/database-backup.md`.

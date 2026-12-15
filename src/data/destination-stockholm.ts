@@ -78,7 +78,7 @@ const languageTable: LanguageTable = {
     ["I'm allergic to dairy", "Jag är allergisk mot mjölkprodukter"],
     ["Does this contain nuts?", "Innehåller detta nötter?"],
     ["Is this gluten-free?", "Är detta glutenfritt?"],
-    ["Please clean the preparation area", "Snälla rengör förberedelseområdet"],
+    ["Please clean the preparation area", "Kan ni rengöra arbetsytan och redskapen?"],
     ["I need an ambulance", "Jag behöver en ambulans"]
   ]
 };

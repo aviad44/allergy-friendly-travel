@@ -32,9 +32,9 @@ export const abuDhabiContent: DestinationContent = {
   languageTable: {
     headers: ["English", "Arabic"],
     rows: [
-      ["I have a food allergy", "عندي حساسية من الطعام (Eindi hsasyt mn altaeam)"],
-      ["Gluten-free", "خالي من الغلوتين (Khali min alghlutin)"],
-      ["Is this safe to eat?", "هل هذا آمن للأكل؟ (Hal hdha amn lilakal?)"]
+      ["I have a food allergy", "عندي حساسية من الطعام (Indi hasasiya min al-ta'am)"],
+      ["Gluten-free", "خالي من الغلوتين (Khali min al-gluten)"],
+      ["Is this safe to eat?", "هل هذا آمن للأكل؟ (Hal hadha amin lil-akl?)"]
     ]
   }
 };
