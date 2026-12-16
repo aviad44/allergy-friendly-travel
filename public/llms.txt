@@ -9,11 +9,11 @@ Every hotel and restaurant listed is discovered via Google Places, then kept onl
 Hotel recommendations by city/region, each including real guest reviews that mention specific food allergies (gluten, dairy, nuts, shellfish, etc.), practical safety tips, and links to book directly. Includes both hand-curated destination pages and new guides published regularly by an automated pipeline, grounded only in real, verified hotel reviews — no AI-invented hotels or quotes.
 
 - [All destinations](https://www.allergy-free-travel.com/destinations/)
-- [Paris](https://www.allergy-free-travel.com/destinations/paris/)
+- [Paris restaurants](https://www.allergy-free-travel.com/restaurants/navigating-food-allergies-in-paris/)
 - [London](https://www.allergy-free-travel.com/destinations/london/)
 - [Rome](https://www.allergy-free-travel.com/destinations/rome/)
-- [New York](https://www.allergy-free-travel.com/destinations/new-york/)
-- [Tokyo](https://www.allergy-free-travel.com/destinations/tokyo/)
+- [New York holiday season hotels](https://www.allergy-free-travel.com/destinations/new-york-holiday-season-allergy-friendly-hotels/)
+- [Tokyo](https://www.allergy-free-travel.com/destinations/exploring-tokyo-food-allergies/)
 - [Top allergy-friendly hotel chains worldwide](https://www.allergy-free-travel.com/destinations/hotel-chains/)
 - [Best cruise lines for food allergies](https://www.allergy-free-travel.com/destinations/cruise-lines/)
 - [Flying with EpiPens: airport and airline rules](https://www.allergy-free-travel.com/destinations/flying-with-epipens/)

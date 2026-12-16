@@ -13,7 +13,7 @@ const BASE_URL = process.env.PREVIEW_URL
 const routes = [
   '/',
   '/destinations',
-  '/destinations/paris',
+  '/destinations/london/',
   '/destinations/london',
   '/destinations/rome',
 ];
