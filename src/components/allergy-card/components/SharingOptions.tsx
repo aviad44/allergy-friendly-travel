@@ -36,6 +36,15 @@ export const SharingOptions: React.FC<SharingOptionsProps> = ({
     toast.success('Email draft created!');
   };
 
+  // The card text includes allergens the visitor typed and a machine
+  // translation, so escape it before writing it into the print page.
+  const toPrintHtml = (text: string) =>
+    text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+
   const printCard = () => {
     const printWindow = window.open('', '_blank');
     if (printWindow) {
@@ -56,8 +65,8 @@ export const SharingOptions: React.FC<SharingOptionsProps> = ({
           </head>
           <body>
             <div class="card">
-              <div class="content">${cardContent.replace(/\n/g, '<br>')}</div>
-              ${translatedContent ? `<div class="translated">${translatedContent.replace(/\n/g, '<br>')}</div>` : ''}
+              <div class="content">${toPrintHtml(cardContent)}</div>
+              ${translatedContent ? `<div class="translated">${toPrintHtml(translatedContent)}</div>` : ''}
             </div>
           </body>
         </html>

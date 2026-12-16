@@ -53,7 +53,7 @@ export function Step2ChooseLanguages({ form }: Step2ChooseLanguagesProps) {
         <CardHeader>
           <CardTitle className="text-blue-800">Translation Tips</CardTitle>
           <CardDescription className="text-blue-700">
-            Our translation system provides accurate allergy information in multiple languages
+            Your allergy list and card sentences, in the language you choose
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -63,12 +63,12 @@ export function Step2ChooseLanguages({ form }: Step2ChooseLanguagesProps) {
               <p>We support major world languages including European, Asian, and Middle Eastern languages.</p>
             </div>
             <div>
-              <h4 className="font-medium mb-2">✅ Medical Accuracy</h4>
-              <p>All translations are medically reviewed to ensure accuracy for allergy communication.</p>
+              <h4 className="font-medium mb-2">✍️ Check Your Card</h4>
+              <p>Allergens from our list use fixed wording. Allergens you type in yourself are machine-translated and marked on the card. When you can, ask a local speaker to read it back.</p>
             </div>
             <div>
               <h4 className="font-medium mb-2">🔄 Instant Translation</h4>
-              <p>Get your translated allergy card instantly without waiting for external services.</p>
+              <p>Allergens from our list are translated instantly; typed-in ones take a moment longer.</p>
             </div>
             <div>
               <h4 className="font-medium mb-2">📱 Travel Ready</h4>

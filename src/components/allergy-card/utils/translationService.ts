@@ -96,14 +96,24 @@ Thank you for your assistance in this important health matter.`;
 // allergy) doesn't re-request a translation we already fetched this session.
 const customWordTranslationCache = new Map<string, string>();
 
+// Notes printed on the card (screen, copy/share, print, PDF and PNG all use
+// the same translated text) next to allergens the visitor typed in
+// themselves. Those words are not in the fixed dictionary in
+// translations.ts: they are machine-translated live by the translate-card
+// edge function (OpenAI), so the card must not present them as checked.
+// English on purpose: we can't vouch for a hand-written note in 28 languages
+// any more than for the machine translation itself.
+export const AUTO_TRANSLATION_NOTE = '* Automatic translation, please verify before use. The original word is shown in brackets.';
+export const NOT_TRANSLATED_NOTE = '† Could not be translated automatically; shown as typed.';
+
 /**
  * Translates a single word/phrase that isn't one of our ~26 preset allergens
  * (e.g. a custom allergy someone typed in, like "butter" or "dough") by
  * calling the translate-card edge function, which is backed by OpenAI.
- * Best-effort: any failure just falls back to the original English word so
- * one bad lookup never blocks the rest of the card from being generated.
+ * Best-effort: returns null on any failure so the caller can show the word
+ * as typed (and say so on the card) without blocking the rest of the card.
  */
-const translateCustomWord = async (word: string, targetLanguageCode: string): Promise<string> => {
+const translateCustomWord = async (word: string, targetLanguageCode: string): Promise<string | null> => {
   const cacheKey = `${targetLanguageCode}:${word.toLowerCase()}`;
   const cached = customWordTranslationCache.get(cacheKey);
   if (cached) return cached;
@@ -121,7 +131,7 @@ const translateCustomWord = async (word: string, targetLanguageCode: string): Pr
   } catch (err) {
     console.error('Custom allergy translation failed for', word, err);
   }
-  return word;
+  return null;
 };
 
 /**
@@ -134,16 +144,34 @@ const generateTranslatedCardText = async (allergies: string[], targetLanguageCod
   }
 
   const knownTranslations = allergyTranslations[targetLanguageCode];
+  let hasAutoTranslated = false;
+  let hasUntranslated = false;
 
   // Translate each allergy: use the static dictionary for our preset list
-  // (fast, free), and fall back to a live translation for anything a user
-  // typed in themselves that isn't in that list.
+  // (fast, free, fixed wording), and fall back to a live machine translation for
+  // anything a user typed in themselves that isn't in that list. Those get
+  // a marker and the original word, explained by a note under the card.
   const formattedAllergies = (await Promise.all(allergies.map(async (allergy) => {
-    const translated = knownTranslations?.[allergy]
-      || (targetLanguageCode === 'en' ? allergy : await translateCustomWord(allergy, targetLanguageCode));
     const icon = getAllergyIcon(allergy);
-    return icon ? `${icon} ${translated}` : translated;
+    const withIcon = (text: string) => (icon ? `${icon} ${text}` : text);
+
+    const known = knownTranslations?.[allergy];
+    if (known) return withIcon(known);
+    if (targetLanguageCode === 'en') return withIcon(allergy);
+
+    const translated = await translateCustomWord(allergy, targetLanguageCode);
+    if (translated && translated.toLowerCase() !== allergy.toLowerCase()) {
+      hasAutoTranslated = true;
+      return withIcon(`${translated}* (${allergy})`);
+    }
+    hasUntranslated = true;
+    return withIcon(`${allergy}†`);
   }))).join(", ");
+
+  const notes = [
+    hasAutoTranslated ? AUTO_TRANSLATION_NOTE : null,
+    hasUntranslated ? NOT_TRANSLATED_NOTE : null,
+  ].filter(Boolean).join('\n');
 
   // Construct the full translated text
   return `⚠️ ${translationData.title} ⚠️
@@ -153,7 +181,7 @@ ${formattedAllergies}
 
 ${translationData.crossContamination}
 
-${translationData.thankYou}`;
+${translationData.thankYou}${notes ? `\n\n${notes}` : ''}`;
 };
 
 /**

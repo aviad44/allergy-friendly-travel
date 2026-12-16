@@ -189,9 +189,9 @@ const AllergyTranslationCard = () => {
             </p>
           </div>
           <div className="text-center">
-            <h2 className="text-xl font-semibold mb-3 text-primary">🏥 Medical Grade</h2>
+            <h2 className="text-xl font-semibold mb-3 text-primary">⚠️ Clear Warnings</h2>
             <p className="text-gray-600">
-              Professional <strong>allergy communication cards</strong> with clear cross-contamination warnings for safe restaurant dining.
+              <strong>Allergy communication cards</strong> with clear cross-contamination warnings for restaurant dining. Allergens you type in yourself are machine-translated and marked on the card, so you can check them.
             </p>
           </div>
         </section>
