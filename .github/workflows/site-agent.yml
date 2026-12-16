@@ -329,7 +329,14 @@ jobs:
               if result in ("failure", "cancelled"):
                   failed.append(label)
               lines.append(f"| {label} | {text} |")
-          rejected = (needs.get("publish", {}).get("outputs") or {}).get("rejected_count") or "0"
+          pub_out = needs.get("publish", {}).get("outputs") or {}
+          if needs.get("publish", {}).get("result") == "success" and pub_out.get("new_article") != "true":
+              reason = pub_out.get("no_article_reason") or "unknown"
+              lines.append(f"| New article | 🛑 none published today ({reason}) |")
+              failed.append("No new article today")
+          elif pub_out.get("new_article") == "true":
+              lines.append("| New article | ✅ published |")
+          rejected = pub_out.get("rejected_count") or "0"
           if rejected not in ("", "0"):
               lines.append(f"| Quality check | 🛑 {rejected} article(s) failed even after an automatic fix and were not published (reasons in the publish job's summary) |")
           elif needs.get("publish", {}).get("result") == "success":

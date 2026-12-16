@@ -21,6 +21,12 @@ on:
       rejected_count:
         description: "How many new articles failed the quality gate (after one automatic revision) and were not published"
         value: ${{ jobs.run-pipeline.outputs.rejected_count }}
+      new_article:
+        description: "true if this run published at least one brand-new article (from discovery or from stored evidence)"
+        value: ${{ jobs.run-pipeline.outputs.new_article }}
+      no_article_reason:
+        description: "Why no new article was published (empty when one was)"
+        value: ${{ jobs.run-pipeline.outputs.no_article_reason }}
   workflow_dispatch:
     inputs:
       content_type:
@@ -43,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       rejected_count: ${{ steps.quality.outputs.rejected_count }}
+      new_article: ${{ steps.quality.outputs.new_article }}
+      no_article_reason: ${{ steps.quality.outputs.no_article_reason }}
 
     steps:
       - name: Checkout repository
@@ -101,7 +109,22 @@ jobs:
         run: |
           FILE="$RUNNER_TEMP/pipeline-response.json"
           if [ ! -s "$FILE" ] || ! jq -e . "$FILE" >/dev/null 2>&1; then
-            echo "rejected_count=0" >> "$GITHUB_OUTPUT"; exit 0
+            echo "rejected_count=0" >> "$GITHUB_OUTPUT"
+            echo "new_article=false" >> "$GITHUB_OUTPUT"
+            echo "no_article_reason=content-pipeline gave no readable response" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # At least one new article a day (2026-12-16): the Site Agent
+          # summary flags a day without one instead of showing all green.
+          NEW=$(jq -r 'if .newArticlePublished == true then "true" else "false" end' "$FILE")
+          echo "new_article=$NEW" >> "$GITHUB_OUTPUT"
+          if [ "$NEW" != "true" ]; then
+            REASON=$(jq -r '[
+              (if .budgetLimitReached == true then "monthly Google budget reached" else empty end),
+              (if ((.backlog.tried // []) | length) > 0 then "stored-evidence fallback tried: " + ((.backlog.tried) | join("; ")) else "no stored-evidence city left for the fallback" end)
+            ] | join(", ")' "$FILE" | tr -d '\n')
+            echo "no_article_reason=$REASON" >> "$GITHUB_OUTPUT"
+            echo "::warning::No new article today: $REASON"
           fi
           COUNT=$(jq '(.rejectedByQualityCheck // []) | length' "$FILE")
           echo "rejected_count=$COUNT" >> "$GITHUB_OUTPUT"
