@@ -1,0 +1,93 @@
+# Build the site on GitHub Actions and upload the finished dist/ to Netlify
+# with the Netlify CLI (`netlify deploy --no-build`), so Netlify never runs
+# the build itself and no Netlify build minutes are used.
+#
+# Why (2026-12-16): the Netlify team is on the legacy Free plan (300 build
+# minutes/month). December's ~100 main commits + ~30 PR previews used them
+# up on Dec 16 and Netlify paused every build until the next month, which
+# also blocked the daily article publish from reaching the prerendered site.
+# The repo is public, so these GitHub Actions minutes are free.
+#
+# Needs two repo secrets (Settings -> Secrets and variables -> Actions):
+#   NETLIFY_AUTH_TOKEN  Netlify personal access token
+#                       (app.netlify.com -> User settings -> Applications)
+#   NETLIFY_SITE_ID     Netlify project -> Project configuration -> Project ID
+# Without them the job still builds and runs verify-seo (a real check of the
+# change) and skips the upload with a warning.
+#
+# Triggers: every push to main, a manual run, and workflow_call (the
+# publish workflows call this instead of the Netlify build hook). Pull
+# requests build + verify-seo, and upload a draft preview when the secrets
+# are available (not on fork PRs).
+name: Deploy site (build on GitHub, upload to Netlify)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      NETLIFY_AUTH_TOKEN:
+        required: false
+      NETLIFY_SITE_ID:
+        required: false
+
+concurrency:
+  group: deploy-site-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # workflow_call from a scheduled publish run: build the latest main.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          # Some lockfile entries point at a Lovable sandbox npm mirror. Same
+          # tarballs as the public registry (npm still checks each
+          # integrity hash), so point them at registry.npmjs.org.
+          sed -i 's#https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/#https://registry.npmjs.org/#g' package-lock.json
+          npm ci
+
+      - name: Build, prerender, verify SEO (same command as netlify.toml)
+        run: npm run build && npm run prerender && npm run verify-seo
+
+      - name: Upload to Netlify
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::warning::NETLIFY_AUTH_TOKEN / NETLIFY_SITE_ID not set: built and verified, but nothing was uploaded"
+            echo "Built and verified; upload skipped (Netlify secrets not set)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            npx --yes netlify-cli@latest deploy --no-build --dir=dist \
+              --alias "pr-${{ github.event.pull_request.number }}" \
+              --message "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}" \
+              --json > deploy.json
+            URL=$(node -e "console.log(require('./deploy.json').deploy_url)")
+            echo "Preview: $URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            npx --yes netlify-cli@latest deploy --no-build --dir=dist --prod \
+              --message "GitHub Actions ${{ github.event_name }} $(git rev-parse --short HEAD)" \
+              --json > deploy.json
+            URL=$(node -e "console.log(require('./deploy.json').url || require('./deploy.json').deploy_url)")
+            echo "Production deploy: $URL" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "$URL"

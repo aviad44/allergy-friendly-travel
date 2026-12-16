@@ -189,6 +189,18 @@ jobs:
     uses: ./.github/workflows/content-pipeline.yml
     secrets: inherit
 
+  # 1b. deploy: build the site here and upload it to Netlify with the CLI,
+  # so today's article is in the prerendered pages, sitemap and llms.txt
+  # without using Netlify build minutes (they ran out on 2026-12-16 and
+  # paused every Netlify build; see deploy-site.yml). Builds and checks even
+  # before the Netlify secrets exist; the upload is skipped until then.
+  deploy:
+    name: Deploy site
+    needs: [plan, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/deploy-site.yml
+    secrets: inherit
+
   # 2. promote. Runs even if publishing failed: social-poster works through
   # the backlog of recent unposted articles, so a bad publish day shouldn't
   # also be a no-post day. Not on the Monday-morning reports-only run.
@@ -221,7 +233,7 @@ jobs:
   # publishing failed (it checks the site, not today's article only).
   seo_daily:
     name: SEO + GEO daily check
-    needs: [plan, publish, social]
+    needs: [plan, publish, social, deploy]
     if: ${{ !cancelled() && needs.plan.outputs.promote == 'true' }}
     uses: ./.github/workflows/seo-geo-agent.yml
     with:
@@ -286,7 +298,7 @@ jobs:
   # 6. one summary for the whole run
   summary:
     name: Daily summary
-    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
+    needs: [plan, publish, deploy, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -302,6 +314,7 @@ jobs:
           rows = [
               ("plan", "Plan today's run"),
               ("publish", "Publish article"),
+              ("deploy", "Deploy site (GitHub build -> Netlify)"),
               ("social", "Facebook + Instagram"),
               ("pinterest", "Pinterest"),
               ("newsletter", "Newsletter (Tuesdays)"),

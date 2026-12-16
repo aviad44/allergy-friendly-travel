@@ -264,7 +264,9 @@ with one summary table; a failed step fails the run. GitHub's cron runs hours la
 2026-12-11 Supabase `pg_cron` (`public.trigger_site_agent()`, Vault secret
 `github_site_agent_token`) dispatches the daily run on time with
 `scheduled_run=true`; the GitHub cron is a backup and the plan step skips a
-second daily run for the same day. No other workflow has a
+second daily run for the same day. Site deploys are built on GitHub, not Netlify, since 2026-12-16
+(`deploy-site.yml`: push to `main`, the Site Agent's `deploy` job, PR draft previews;
+Netlify's legacy Free plan ran out of build minutes; see CHANGELOG). No other workflow has a
 `schedule` any more: don't add a new cron to an individual workflow, add a
 `workflow_call` trigger and a job in `site-agent.yml` instead. Each workflow
 can still be run by hand. Pinterest/LinkedIn are paused via those repo

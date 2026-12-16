@@ -19,6 +19,8 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] **Deploy without Netlify build minutes (2026-12-16).** RATIONALE: the legacy Free plan's 300 build minutes ran out on Dec 16 and Netlify paused every build until next month, blocking merged changes and new articles from the prerendered site. HOW-TO: `deploy-site.yml` builds on GitHub and uploads with `netlify deploy --no-build`; owner adds `NETLIFY_AUTH_TOKEN` + `NETLIFY_SITE_ID` repo secrets, runs "Deploy site" once by hand, then stops Netlify's own builds. DoD: a GitHub-built production deploy is live (e.g. `/destinations/paris` redirects straight to the Paris guide from PR 119) and Netlify shows no new build-minute use.
+
 - [ ] Translation card: iPhone check of the auto-translation note in the downloaded files (2026-12-15)
   - RATIONALE: typed-in allergens are machine-translated; the card now marks them (original word in brackets plus "Automatic translation, please verify before use"), and the PDF/PNG are what people show in restaurants. The files are drawn in the browser (html2canvas + jsPDF), so they can't be checked from the build.
   - HOW-TO: on an iPhone, open the card page, make one card with a list allergen only (e.g. Peanuts, Spanish) and one with a typed-in word (e.g. "dough", Spanish), download PDF and PNG for each and open the files themselves.
