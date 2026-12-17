@@ -47,6 +47,7 @@ const GlutenFreeHotels = lazy(() => import('@/pages/GlutenFreeHotels'));
 const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
+const PlaceReviewAction = lazy(() => import('@/pages/PlaceReviewAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
 const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
 const HotelBadgeConfirm = lazy(() => import('@/pages/HotelBadgeConfirm'));
@@ -105,6 +106,8 @@ const AppContent = () => {
             <Route path="/categories" element={<Categories />} />
             <Route path="/direct-chat" element={<DirectChat />} />
             <Route path="/reviews" element={<Reviews />} />
+            <Route path="/reviews/confirm" element={<PlaceReviewAction mode="confirm" />} />
+            <Route path="/reviews/moderate" element={<PlaceReviewAction mode="moderate" />} />
             <Route path="/faq" element={<FAQ />} />
             <Route path="/sitemap" element={<Sitemap />} />
             <Route path="/terms" element={<Terms />} />

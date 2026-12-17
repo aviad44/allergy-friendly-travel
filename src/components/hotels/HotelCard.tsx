@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPin, Star, ExternalLink, Check, Bed, Home } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { trackHotelBookingClick, trackRestaurantClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
 import { useBookingDates } from "@/utils/bookingDates";
@@ -17,6 +17,8 @@ export interface HotelCardProps {
   imageUrl?: string;
   /** Restaurants reuse this card but link to their own website — Booking.com doesn't list restaurants. */
   category?: 'hotel' | 'restaurant';
+  /** Shown under the booking/website button, e.g. reviews from site visitors. */
+  footerExtra?: ReactNode;
 }
 
 // A restaurant's website as a clickable URL (adds https:// if missing), or
@@ -39,6 +41,7 @@ export const HotelCard = ({
   quote,
   bookingUrl,
   category = 'hotel',
+  footerExtra,
 }: HotelCardProps) => {
   // Re-render the Booking.com link when the visitor picks stay dates.
   useBookingDates();
@@ -142,6 +145,7 @@ export const HotelCard = ({
           </Button>
         )}
       </CardFooter>
+      {footerExtra && <div className="px-4 pb-4">{footerExtra}</div>}
     </Card>
   );
 };
