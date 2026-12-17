@@ -818,26 +818,17 @@ async function publishToPinterest(
 // both with explicit user authorization — see hotel-search/index.ts's copy
 // of this constant for the full writeup.
 //
-// 2026-12-17, owner (Aviad): keep this function's spend as low as possible
-// so visitor searches keep their monthly budget. Until then the ₪100
-// ceiling counted ALL Google calls (visitor searches too), so busy search
-// days stopped publishing (13-16 Dec) while this function's own spend kept
-// eating the searches' budget. Now two separate checks:
-//   1. PIPELINE_BUDGET_ILS (₪120): only this function's own calls
-//      (mode 'content_pipeline'). Visitor searches no longer stop it.
-//      ₪120 (trips at ₪108) is about the least that still gives one city a
-//      day for a whole month, counting attempts that find nothing.
-//   2. SHARED_BUDGET_ILS (₪450, same as hotel-search/restaurants-search):
-//      all modes. This function never pushes the shared total past the
-//      searches' own ceiling, so at least ₪330 a month stays for searches
-//      (they used ~₪38 in 1-15 Dec 2026).
-// Spend per run is also lower: stored evidence first (no Google calls),
-// one city per run instead of two, at most 4 discovery attempts (see
-// MAX_ATTEMPTS / TARGET_SUCCESSFUL_CITIES). One city costs ~₪3.
-// (A ₪200 shared ceiling was briefly deployed earlier on 2026-12-17 and
-// replaced by this the same morning.)
-const PIPELINE_BUDGET_ILS = 120;
-const SHARED_BUDGET_ILS = 450;
+// 2026-12-17, owner (Aviad): the monthly budget stays ₪100 (shared with
+// visitor searches, as before). Going over it needs his explicit approval:
+// never raise it without asking him first. (A ₪200 shared ceiling and then a
+// separate ₪120 one were briefly deployed the same morning and reverted.)
+// To keep the ₪100 going further, each run now spends less: stored evidence
+// first (no Google calls), one city per run instead of two, at most 4
+// discovery attempts (see MAX_ATTEMPTS / TARGET_SUCCESSFUL_CITIES). When the
+// ₪100 is reached and no stored-evidence city is left, the run publishes
+// nothing and the Site Agent summary fails with "No new article today"
+// (budget reached): that is the signal to ask the owner.
+const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -849,7 +840,7 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const { data, error } = await supabase
       .from('search_log')
-      .select('mode, google_calls_count')
+      .select('google_calls_count')
       .in('mode', ['hotels_fast', 'fast', 'article_photo', 'content_pipeline', 'quote_verify'])
       .eq('cache_hit', false)
       .gte('created_at', monthStart.toISOString())
@@ -860,19 +851,11 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
       return true;
     }
 
-    let ownCalls = 0;
-    let totalCalls = 0;
-    for (const row of data) {
-      const n = row.google_calls_count || 0;
-      totalCalls += n;
-      if (row.mode === 'content_pipeline') ownCalls += n;
-    }
-    const ownIls = ownCalls * COST_PER_CALL_ILS;
-    const totalIls = totalCalls * COST_PER_CALL_ILS;
-    console.log(`Google spend this month: content-pipeline ₪${ownIls.toFixed(2)} / ₪${PIPELINE_BUDGET_ILS}, all ₪${totalIls.toFixed(2)} / ₪${SHARED_BUDGET_ILS}`);
+    const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
+    const costIls = totalCalls * COST_PER_CALL_ILS;
+    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${MONTHLY_BUDGET_ILS}`);
 
-    return ownIls >= PIPELINE_BUDGET_ILS * BUDGET_SAFETY_MARGIN
-      || totalIls >= SHARED_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
+    return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
   } catch (err) {
     console.log('⚠️ Budget check threw, failing closed:', err);
     return true;
@@ -1873,8 +1856,7 @@ serve(async (req) => {
     }
 
     // Hard monthly budget ceiling, checked once before any live Google call
-    // this run would make — this function's own ₪120/month plus the shared
-    // ₪450 ceiling of hotel-search/restaurants-search (see
+    // this run would make — the shared ₪100/month ceiling (owner, see
     // isMonthlyBudgetExceeded's comment above). Fails closed: if the budget
     // can't be verified, no discovery runs rather than letting Google calls
     // go unaccounted for.
@@ -1941,7 +1923,7 @@ serve(async (req) => {
     // exhaust itself in the first week of the month; manual overrides stay
     // single-shot (the caller asked for exactly one city).
     // Lowered 2→1 2026-12-17 (owner: one article a day, Google spend as low
-    // as possible so visitor searches keep their budget).
+    // as possible within the ₪100 monthly budget).
     const TARGET_SUCCESSFUL_CITIES = 1;
 
     // MIN_FOR_NEW_ARTICLE (module level, above serve) gates new articles.
