@@ -491,7 +491,7 @@ function pickBestPhoto(results: any[]): any | null {
 async function fetchUnsplashCandidates(query: string, accessKey: string): Promise<any[]> {
   const searchRes = await fetch(
     `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=10&orientation=landscape&content_filter=high`,
-    { headers: { Authorization: `Client-ID ${accessKey}` } }
+    { headers: { Authorization: `Client-ID ${accessKey}` }, signal: AbortSignal.timeout(10_000) }
   );
   if (!searchRes.ok) {
     console.error('Unsplash search failed:', searchRes.status, await searchRes.text());
@@ -506,7 +506,7 @@ async function fetchUnsplashCandidates(query: string, accessKey: string): Promis
 // already carried in the returned credit string.
 async function confirmUnsplashDownload(photo: any, accessKey: string) {
   try {
-    await fetch(`${photo.links.download_location}&client_id=${accessKey}`);
+    await fetch(`${photo.links.download_location}&client_id=${accessKey}`, { signal: AbortSignal.timeout(5_000) });
   } catch (err) {
     console.error('Unsplash download ping failed (non-fatal):', err);
   }
@@ -534,7 +534,8 @@ async function fetchUnsplashPhoto(query: string, accessKey: string): Promise<Uns
 async function fetchPixabayPhoto(query: string, apiKey: string): Promise<UnsplashPhoto | null> {
   try {
     const res = await fetch(
-      `https://pixabay.com/api/?key=${apiKey}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=3`
+      `https://pixabay.com/api/?key=${apiKey}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=3`,
+      { signal: AbortSignal.timeout(10_000) },
     );
     if (!res.ok) {
       console.error('Pixabay search failed:', res.status, await res.text());
@@ -1141,7 +1142,11 @@ Write a JSON object with this exact shape, no markdown fences:
   let article: any = null;
   let errorDetail: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Bounded (2026-12-17): one hung OpenAI call ran the whole function into
+    // its 150s idle timeout and nothing was published that day.
+    if (remainingMs() < 60_000) { errorDetail = 'not enough run time left for article generation'; break; }
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(Math.min(45_000, remainingMs() - 50_000)),
       method: "POST",
       headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1248,7 +1253,11 @@ Write a JSON object with this exact shape, no markdown fences:
   let article: any = null;
   let errorDetail: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Bounded (2026-12-17): one hung OpenAI call ran the whole function into
+    // its 150s idle timeout and nothing was published that day.
+    if (remainingMs() < 60_000) { errorDetail = 'not enough run time left for article generation'; break; }
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(Math.min(45_000, remainingMs() - 50_000)),
       method: "POST",
       headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1400,9 +1409,16 @@ async function gateWithAutoFix(
     return { article, report: first, revised: false };
   }
 
+  // The revision + second score take ~30-60s; skip them when the run
+  // couldn't finish in time (the article is then saved as rejected).
+  if (remainingMs() < 70_000) {
+    console.log(`Skipping auto-revision for "${article.slug}": ${Math.round(remainingMs() / 1000)}s left in this run`);
+    return { article, report: first, revised: false };
+  }
   const { entities } = await loadEntities(supabase, contentType, ids);
   try {
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      signal: AbortSignal.timeout(Math.min(35_000, remainingMs() - 35_000)),
       method: 'POST',
       headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1532,6 +1548,17 @@ async function handleScore(supabase: any, body: any, openaiKey: string | undefin
 // discovered hotels/restaurants is still fine at any count — this gate
 // only blocks *creating* a new thin article in the first place.
 const MIN_FOR_NEW_ARTICLE = 3;
+
+// Run deadline (2026-12-17). Supabase ends a request after 150s without a
+// response (17 Dec: one slow OpenAI call -> HTTP 504, no article). Every slow
+// step checks remainingMs() and stops early, so the run always answers
+// (and records what happened) before that limit. Set at the start of each
+// request in serve().
+const RUN_BUDGET_MS = 135_000;
+let runDeadline = Date.now() + RUN_BUDGET_MS;
+function remainingMs(): number {
+  return runDeadline - Date.now();
+}
 
 // ==========================================
 // NEW ARTICLE: generate → hero photo → quality gate → save (published or
@@ -1759,6 +1786,11 @@ async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaur
     }
     for (const c of cities) {
       if (tried.length >= maxTries) return { article: null, rejected, tried };
+      // A new article takes ~40-90s; don't start one that can't finish.
+      if (remainingMs() < 90_000) {
+        console.log(`Backlog: ${Math.round(remainingMs() / 1000)}s left, not starting another article this run`);
+        return { article: null, rejected, tried };
+      }
       tried.push(`${type}: ${c.city}, ${c.country} (${c.ids.length})`);
       console.log(`Backlog fallback — ${type} article for ${c.city}, ${c.country} from ${c.ids.length} stored place(s), no Google calls`);
       const result = await createArticle(ctx, type, { city: c.city, country: c.country }, c.ids, 'backlog');
@@ -1779,6 +1811,7 @@ serve(async (req) => {
   // the workflow authenticates with the public anon key (committed in .env,
   // bundled into every visitor's browser), which doesn't gate access at all,
   // so this checks a separate shared secret the workflow sends explicitly.
+  runDeadline = Date.now() + RUN_BUDGET_MS;
   const cronSecret = Deno.env.get('CRON_SHARED_SECRET');
   if (cronSecret && req.headers.get('x-cron-secret') !== cronSecret) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }),
@@ -1964,6 +1997,10 @@ serve(async (req) => {
     let rotationIdx = 0;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS && results.length < TARGET_SUCCESSFUL_CITIES; attempt++) {
+      if (remainingMs() < 100_000) {
+        console.log(`Discovery: ${Math.round(remainingMs() / 1000)}s left, no further attempts this run`);
+        break;
+      }
       if (!manualOverride) {
         const fromPlan = planCities.shift();
         if (fromPlan && planId) {
