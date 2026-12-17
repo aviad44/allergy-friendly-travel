@@ -1511,6 +1511,252 @@ async function handleScore(supabase: any, body: any, openaiKey: string | undefin
 // ==========================================
 // MAIN HANDLER
 // ==========================================
+// Never publish a brand-new article for a city with fewer than this many
+// hotels/restaurants that have real, currently-valid allergy evidence —
+// user directive 2026-10-01, after a negation-detection classifier bug
+// left dozens of articles stuck at 1-2 "hotels" for weeks (see
+// CHANGELOG). Growing an already-published article by merging in newly
+// discovered hotels/restaurants is still fine at any count — this gate
+// only blocks *creating* a new thin article in the first place.
+const MIN_FOR_NEW_ARTICLE = 3;
+
+// ==========================================
+// NEW ARTICLE: generate → hero photo → quality gate → save (published or
+// rejected) → Pinterest. Shared by the discovery loop (hotel + restaurant)
+// and the backlog fallback below; extracted 2026-12-16 so both paths go
+// through exactly the same gateWithAutoFix() and save logic.
+// ==========================================
+type ArticleCtx = {
+  supabase: any;
+  openaiKey: string;
+  unsplashKey?: string;
+  pixabayKey?: string;
+  pinterest?: { clientId: string; clientSecret: string; boardId: string } | null;
+};
+
+async function createArticle(
+  ctx: ArticleCtx,
+  contentType: 'hotel' | 'restaurant',
+  destination: { city: string; country: string },
+  ids: string[],
+  source: 'discovery' | 'backlog' = 'discovery',
+): Promise<any> {
+  const { supabase, openaiKey } = ctx;
+  const { data: contentLog } = await supabase
+    .from('pipeline_log')
+    .insert({ run_type: 'content_generation', status: 'running' })
+    .select('id')
+    .single();
+
+  try {
+    const { article, errorDetail } = contentType === 'hotel'
+      ? await generateArticle(openaiKey, destination, ids, supabase)
+      : await generateRestaurantArticle(openaiKey, destination, ids, supabase);
+
+    if (!article?.slug || !article?.content_markdown) {
+      await supabase.from('pipeline_log').update({
+        status: 'error', error_message: errorDetail || 'AI did not return a valid article', finished_at: new Date().toISOString(),
+      }).eq('id', contentLog.id);
+      return null;
+    }
+
+    // A real photo of the top-evidenced place, sourced from its own website
+    // (never Google Places, see fetchBusinessWebsitePhoto), else a
+    // destination photo from Unsplash/Pixabay.
+    let heroImageUrl: string | null = null;
+    let heroImageCredit: string | null = null;
+    const lead = await pickLeadEntity(supabase, contentType === 'hotel' ? 'hotels' : 'restaurants', ids);
+    const businessPhoto = lead ? await fetchBusinessWebsitePhoto(lead.website_url, lead.name) : null;
+    if (businessPhoto) {
+      heroImageUrl = businessPhoto.url;
+      heroImageCredit = businessPhoto.credit;
+    } else {
+      const photo = await fetchDestinationPhoto(destination.city, ctx.unsplashKey, ctx.pixabayKey);
+      if (photo) {
+        heroImageUrl = photo.url;
+        heroImageCredit = photo.credit;
+      }
+    }
+
+    const gate = await gateWithAutoFix(supabase, article, contentType, ids, destination.city, openaiKey);
+    const quality = gate.report;
+    Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
+    const held = !quality.passed;
+    if (held && await slugIsLive(supabase, article.slug)) {
+      throw new Error(`Rejected article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
+    }
+
+    const { error: insertErr } = await supabase.from('seo_articles').upsert({
+      title: article.title,
+      slug: article.slug,
+      meta_description: article.meta_description,
+      focus_keyword: article.focus_keyword,
+      related_keywords: article.related_keywords || [],
+      content_markdown: article.content_markdown,
+      content_type: contentType,
+      ...(contentType === 'hotel' ? { hotel_ids: ids } : { restaurant_ids: ids }),
+      word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
+      status: held ? 'rejected' : 'published',
+      ai_generated: true,
+      hero_image_url: heroImageUrl,
+      hero_image_credit: heroImageCredit,
+      published_at: held ? null : new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'slug' });
+
+    if (insertErr) throw insertErr;
+    if (gate.firstReport) await recordQualityCheck(supabase, article.slug, gate.firstReport, 'revised');
+    await recordQualityCheck(supabase, article.slug, quality, held ? 'auto_rejected' : 'published');
+
+    if (held) {
+      await supabase.from('pipeline_log').update({
+        status: 'success', articles_created: 0,
+        error_message: `Not published (failed quality check${gate.revised ? ' after one automatic revision' : ''}): score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
+        finished_at: new Date().toISOString(),
+      }).eq('id', contentLog.id);
+      return { slug: article.slug, title: article.title, source, rejectedByQualityCheck: heldSummary(article.slug, article.title, contentType, destination.city, quality, article.content_markdown) };
+    }
+
+    // heroImageUrl is a business-website or Unsplash/Pixabay photo, never
+    // Google Places, so it's off-site-safe for Pinterest as-is.
+    if (ctx.pinterest) {
+      await publishToPinterest(supabase, ctx.pinterest.clientId, ctx.pinterest.clientSecret, ctx.pinterest.boardId, {
+        title: article.title,
+        description: article.meta_description,
+        slug: article.slug,
+        basePath: contentType === 'hotel' ? 'destinations' : 'restaurants',
+        imageUrl: heroImageUrl,
+      });
+    }
+
+    await supabase.from('pipeline_log').update({
+      status: 'success', articles_created: 1,
+      error_message: source === 'backlog' ? `Published from stored evidence (no Google calls): ${destination.city}` : null,
+      finished_at: new Date().toISOString(),
+    }).eq('id', contentLog.id);
+    return { slug: article.slug, title: article.title, qualityScore: quality.score, source };
+  } catch (err) {
+    await supabase.from('pipeline_log').update({
+      status: 'error', error_message: describeError(err), finished_at: new Date().toISOString(),
+    }).eq('id', contentLog.id);
+    return null;
+  }
+}
+
+// ==========================================
+// BACKLOG FALLBACK — at least one new article a day (owner, 2026-12-16)
+// ==========================================
+// Publishing stopped 2026-12-13..16 because the Google budget guard above
+// skipped discovery and the run ended with no article and a green check.
+// The database already holds real Google-review evidence for cities that
+// never got an article of their own (e.g. Zagreb and Sofia restaurants,
+// found in November). When a run would end without a new published
+// article (budget reached, or every attempted city came up empty), one is
+// written from that stored evidence instead. It makes NO Google calls
+// (only OpenAI, like any article), uses the same MIN_FOR_NEW_ARTICLE rule
+// and the same gateWithAutoFix() quality gate, so nothing is published
+// that the normal path wouldn't publish.
+//
+// A city qualifies when it has a real country (rows without one are
+// legacy user-search entries whose "city" is often a country or a typo),
+// at least MIN_FOR_NEW_ARTICLE places with a current allergy_score AND a
+// stored Google review excerpt, no place of the city in any non-rejected
+// article of the same type, and no article rejected for it in the last
+// 14 days (don't retry the same failure daily). Largest evidence pool
+// first. Up to 2 cities are tried per run.
+const BACKLOG_MAX_TRIES = 2;
+const BACKLOG_REJECT_COOLDOWN_DAYS = 14;
+
+async function fetchAll(supabase: any, table: string, columns: string, filter?: (q: any) => any): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    let q = supabase.from(table).select(columns).range(from, from + 999);
+    if (filter) q = filter(q);
+    const { data, error } = await q;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+async function findBacklogCities(
+  supabase: any,
+  contentType: 'hotel' | 'restaurant',
+): Promise<{ city: string; country: string; ids: string[] }[]> {
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const sourcesTable = contentType === 'hotel' ? 'hotel_sources' : 'restaurant_sources';
+  const idCol = contentType === 'hotel' ? 'hotel_id' : 'restaurant_id';
+  const idsCol = contentType === 'hotel' ? 'hotel_ids' : 'restaurant_ids';
+  const norm = (x: unknown) => String(x || '').trim().toLowerCase();
+
+  const [places, articles] = await Promise.all([
+    fetchAll(supabase, table, 'id, city, country, allergy_score, active'),
+    // Every article, whatever its content_type: older rows may lack one.
+    fetchAll(supabase, 'seo_articles', `status, updated_at, ${idsCol}`),
+  ]);
+
+  const cooldown = Date.now() - BACKLOG_REJECT_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+  const blockedIds = new Set<string>();
+  for (const a of articles) {
+    const recentReject = a.status === 'rejected' && new Date(a.updated_at).getTime() > cooldown;
+    if (a.status !== 'rejected' || recentReject) for (const id of a[idsCol] || []) blockedIds.add(id);
+  }
+
+  const byCity = new Map<string, { city: string; country: string; ids: string[]; blocked: boolean }>();
+  for (const p of places) {
+    const key = norm(p.city);
+    if (!key) continue;
+    const g = byCity.get(key) || { city: String(p.city).trim(), country: '', ids: [], blocked: false };
+    if (blockedIds.has(p.id)) g.blocked = true;
+    if (p.allergy_score !== null && p.active !== false && p.country && norm(p.country) !== key) {
+      g.ids.push(p.id);
+      g.country = g.country || String(p.country).trim();
+    }
+    byCity.set(key, g);
+  }
+
+  const candidates = [...byCity.values()]
+    .filter((g) => !g.blocked && g.country && g.ids.length >= MIN_FOR_NEW_ARTICLE)
+    .sort((a, b) => b.ids.length - a.ids.length);
+
+  // Keep only places that have a stored Google review excerpt: that is the
+  // evidence the article is written from and fact-checked against.
+  const out: { city: string; country: string; ids: string[] }[] = [];
+  for (const c of candidates) {
+    const { data: src } = await supabase.from(sourcesTable).select(idCol).in(idCol, c.ids).eq('source_type', 'google');
+    const withEvidence = [...new Set((src || []).map((r: any) => r[idCol]))] as string[];
+    if (withEvidence.length >= MIN_FOR_NEW_ARTICLE) out.push({ city: c.city, country: c.country, ids: withEvidence });
+    if (out.length >= BACKLOG_MAX_TRIES * 2) break;
+  }
+  return out;
+}
+
+async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant'): Promise<{ article: any; rejected: any[]; tried: string[] }> {
+  const tried: string[] = [];
+  const rejected: any[] = [];
+  const types: ('hotel' | 'restaurant')[] = preferred === 'hotel' ? ['hotel', 'restaurant'] : ['restaurant', 'hotel'];
+  for (const type of types) {
+    let cities: { city: string; country: string; ids: string[] }[] = [];
+    try {
+      cities = await findBacklogCities(ctx.supabase, type);
+    } catch (e) {
+      console.log(`Backlog lookup failed for ${type}: ${describeError(e)}`);
+      continue;
+    }
+    for (const c of cities) {
+      if (tried.length >= BACKLOG_MAX_TRIES) return { article: null, rejected, tried };
+      tried.push(`${type}: ${c.city}, ${c.country} (${c.ids.length})`);
+      console.log(`Backlog fallback — ${type} article for ${c.city}, ${c.country} from ${c.ids.length} stored place(s), no Google calls`);
+      const result = await createArticle(ctx, type, { city: c.city, country: c.country }, c.ids, 'backlog');
+      if (result?.qualityScore !== undefined) return { article: { ...result, contentType: type, city: c.city }, rejected, tried };
+      // Rejected by the quality gate (or generation failed): next city.
+      if (result?.rejectedByQualityCheck) rejected.push(result.rejectedByQualityCheck);
+    }
+  }
+  return { article: null, rejected, tried };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
@@ -1602,11 +1848,30 @@ serve(async (req) => {
     // isMonthlyBudgetExceeded's comment above). Fails closed: if the budget
     // can't be verified, no discovery runs rather than letting Google calls
     // go unaccounted for.
+    const articleCtx: ArticleCtx = {
+      supabase,
+      openaiKey: openaiKey || '',
+      unsplashKey,
+      pixabayKey,
+      pinterest: pinterestClientId && pinterestClientSecret && pinterestBoardId
+        ? { clientId: pinterestClientId, clientSecret: pinterestClientSecret, boardId: pinterestBoardId }
+        : null,
+    };
+
     if (await isMonthlyBudgetExceeded(supabase)) {
-      console.log('🛑 Monthly Google API budget reached — skipping discovery entirely this run');
+      console.log('🛑 Monthly Google API budget reached — skipping discovery this run');
+      // Discovery is off, but the day still gets an article if stored
+      // evidence allows one (no Google calls, see publishFromBacklog).
+      const backlog = !manualOverride && openaiKey
+        ? await publishFromBacklog(articleCtx, contentType)
+        : { article: null, rejected: [], tried: [] as string[] };
       return new Response(JSON.stringify({
         error: 'Monthly Google API budget reached, skipping discovery',
         budgetLimitReached: true,
+        contentType,
+        backlog,
+        newArticlePublished: !!backlog.article,
+        rejectedByQualityCheck: backlog.rejected,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
@@ -1626,15 +1891,7 @@ serve(async (req) => {
     // single-shot (the caller asked for exactly one city).
     const TARGET_SUCCESSFUL_CITIES = manualOverride ? 1 : 2;
 
-    // Never publish a brand-new article for a city with fewer than this many
-    // hotels/restaurants that have real, currently-valid allergy evidence —
-    // user directive 2026-10-01, after a negation-detection classifier bug
-    // left dozens of articles stuck at 1-2 "hotels" for weeks (see
-    // CHANGELOG). Growing an already-published article by merging in newly
-    // discovered hotels/restaurants is still fine at any count — this gate
-    // only blocks *creating* a new thin article in the first place.
-    const MIN_FOR_NEW_ARTICLE = 3;
-
+    // MIN_FOR_NEW_ARTICLE (module level, above serve) gates new articles.
     const attemptedDestinations: string[] = [];
     const results: any[] = [];
 
@@ -1805,101 +2062,11 @@ serve(async (req) => {
         // to backfill it later.
         console.log(`Below the ${MIN_FOR_NEW_ARTICLE}-hotel minimum for a new article in ${destination.city} — have ${cityValidHotelIds.length} real hotel(s) so far, holding off.`);
       } else if (openaiKey) {
-      const { data: contentLog } = await supabase
-        .from('pipeline_log')
-        .insert({ run_type: 'content_generation', status: 'running' })
-        .select('id')
-        .single();
-
-      try {
         // Combines this run's fresh finds with any real hotels already
         // recorded for this city from earlier runs, so a city that cleared
         // the minimum cumulatively (not in a single pass) still gets every
         // valid hotel in its first published version, not just today's.
-        const hotelIds = cityValidHotelIds;
-        const { article, errorDetail } = await generateArticle(openaiKey, destination, hotelIds, supabase);
-
-        if (article?.slug && article?.content_markdown) {
-
-          let heroImageUrl: string | null = null;
-          let heroImageCredit: string | null = null;
-          const leadHotel = await pickLeadEntity(supabase, 'hotels', hotelIds);
-          const businessPhoto = leadHotel ? await fetchBusinessWebsitePhoto(leadHotel.website_url, leadHotel.name) : null;
-          if (businessPhoto) {
-            heroImageUrl = businessPhoto.url;
-            heroImageCredit = businessPhoto.credit;
-          } else {
-            const photo = await fetchDestinationPhoto(destination.city, unsplashKey, pixabayKey);
-            if (photo) {
-              heroImageUrl = photo.url;
-              heroImageCredit = photo.credit;
-            }
-          }
-
-          const gate = await gateWithAutoFix(supabase, article, 'hotel', hotelIds, destination!.city, openaiKey);
-          const quality = gate.report;
-          Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
-          const held = !quality.passed;
-          if (held && await slugIsLive(supabase, article.slug)) {
-            throw new Error(`Rejected article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
-          }
-
-          const { error: insertErr } = await supabase.from('seo_articles').upsert({
-            title: article.title,
-            slug: article.slug,
-            meta_description: article.meta_description,
-            focus_keyword: article.focus_keyword,
-            related_keywords: article.related_keywords || [],
-            content_markdown: article.content_markdown,
-            content_type: 'hotel',
-            hotel_ids: hotelIds,
-            word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
-            status: held ? 'rejected' : 'published',
-            ai_generated: true,
-            hero_image_url: heroImageUrl,
-            hero_image_credit: heroImageCredit,
-            published_at: held ? null : new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }, { onConflict: 'slug' });
-
-          if (insertErr) throw insertErr;
-          if (gate.firstReport) await recordQualityCheck(supabase, article.slug, gate.firstReport, 'revised');
-          await recordQualityCheck(supabase, article.slug, quality, held ? 'auto_rejected' : 'published');
-          thisArticleResult = held
-            ? { slug: article.slug, title: article.title, rejectedByQualityCheck: heldSummary(article.slug, article.title, 'hotel', destination!.city, quality, article.content_markdown) }
-            : { slug: article.slug, title: article.title, qualityScore: quality.score };
-
-          if (held) {
-            await supabase.from('pipeline_log').update({
-              status: 'success', articles_created: 0,
-              error_message: `Not published (failed quality check${gate.revised ? ' after one automatic revision' : ''}): score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
-              finished_at: new Date().toISOString(),
-            }).eq('id', contentLog.id);
-          } else {
-          if (pinterestClientId && pinterestClientSecret && pinterestBoardId) {
-            await publishToPinterest(supabase, pinterestClientId, pinterestClientSecret, pinterestBoardId, {
-              title: article.title,
-              description: article.meta_description,
-              slug: article.slug,
-              basePath: 'destinations',
-              imageUrl: heroImageUrl,
-            });
-          }
-
-          await supabase.from('pipeline_log').update({
-            status: 'success', articles_created: 1, finished_at: new Date().toISOString(),
-          }).eq('id', contentLog.id);
-          }
-        } else {
-          await supabase.from('pipeline_log').update({
-            status: 'error', error_message: errorDetail || 'AI did not return a valid article', finished_at: new Date().toISOString(),
-          }).eq('id', contentLog.id);
-        }
-      } catch (err) {
-        await supabase.from('pipeline_log').update({
-          status: 'error', error_message: describeError(err), finished_at: new Date().toISOString(),
-        }).eq('id', contentLog.id);
-      }
+        thisArticleResult = await createArticle(articleCtx, 'hotel', destination!, cityValidHotelIds);
       }
 
       results.push({
@@ -1953,111 +2120,7 @@ serve(async (req) => {
       } else if (cityValidRestaurantIds.length < MIN_FOR_NEW_ARTICLE) {
         console.log(`Below the ${MIN_FOR_NEW_ARTICLE}-restaurant minimum for a new article in ${destination.city} — have ${cityValidRestaurantIds.length} real restaurant(s) so far, holding off.`);
       } else if (openaiKey) {
-        const { data: contentLog } = await supabase
-          .from('pipeline_log')
-          .insert({ run_type: 'content_generation', status: 'running' })
-          .select('id')
-          .single();
-
-        try {
-          const restaurantIds = cityValidRestaurantIds;
-          const { article, errorDetail } = await generateRestaurantArticle(openaiKey, destination, restaurantIds, supabase);
-
-          if (article?.slug && article?.content_markdown) {
-
-            let heroImageUrl: string | null = null;
-            let heroImageCredit: string | null = null;
-
-            // A real photo of the top-evidenced restaurant, sourced from its
-            // own website (not Google Places) — see fetchBusinessWebsitePhoto's
-            // comment above for why this is a different, materially lower-risk
-            // case than the Google Places hotlinking this replaced once
-            // already (fetchRestaurantDishPhoto, removed 2026-09-22 after 65%
-            // of its photos broke in production and exposed the live API key).
-            const leadRestaurant = await pickLeadEntity(supabase, 'restaurants', restaurantIds);
-            const businessPhoto = leadRestaurant ? await fetchBusinessWebsitePhoto(leadRestaurant.website_url, leadRestaurant.name) : null;
-            if (businessPhoto) {
-              heroImageUrl = businessPhoto.url;
-              heroImageCredit = businessPhoto.credit;
-            } else {
-              const photo = await fetchDestinationPhoto(destination.city, unsplashKey, pixabayKey);
-              if (photo) {
-                heroImageUrl = photo.url;
-                heroImageCredit = photo.credit;
-              }
-            }
-
-            const gate = await gateWithAutoFix(supabase, article, 'restaurant', restaurantIds, destination!.city, openaiKey);
-          const quality = gate.report;
-          Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
-            const held = !quality.passed;
-            if (held && await slugIsLive(supabase, article.slug)) {
-              throw new Error(`Rejected article's slug "${article.slug}" belongs to a live article — not saved (score ${quality.score})`);
-            }
-
-            const { error: insertErr } = await supabase.from('seo_articles').upsert({
-              title: article.title,
-              slug: article.slug,
-              meta_description: article.meta_description,
-              focus_keyword: article.focus_keyword,
-              related_keywords: article.related_keywords || [],
-              content_markdown: article.content_markdown,
-              content_type: 'restaurant',
-              restaurant_ids: restaurantIds,
-              word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
-              status: held ? 'rejected' : 'published',
-              ai_generated: true,
-              hero_image_url: heroImageUrl,
-              hero_image_credit: heroImageCredit,
-              published_at: held ? null : new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            }, { onConflict: 'slug' });
-
-            if (insertErr) throw insertErr;
-            if (gate.firstReport) await recordQualityCheck(supabase, article.slug, gate.firstReport, 'revised');
-          await recordQualityCheck(supabase, article.slug, quality, held ? 'auto_rejected' : 'published');
-            thisArticleResult = held
-              ? { slug: article.slug, title: article.title, rejectedByQualityCheck: heldSummary(article.slug, article.title, 'restaurant', destination!.city, quality, article.content_markdown) }
-              : { slug: article.slug, title: article.title, qualityScore: quality.score };
-
-            if (held) {
-              await supabase.from('pipeline_log').update({
-                status: 'success', articles_created: 0,
-                error_message: `Not published (failed quality check${gate.revised ? ' after one automatic revision' : ''}): score ${quality.score}/${quality.threshold}${quality.blockers.length ? `, ${quality.blockers.length} blocker(s)` : ''}`,
-                finished_at: new Date().toISOString(),
-              }).eq('id', contentLog.id);
-            } else {
-
-            // heroImageUrl is either the restaurant's own website photo or
-            // Unsplash/Pixabay (see above) — never Google Places — so it's
-            // already off-site-safe for Pinterest with no substitution
-            // needed (unlike social-poster/pinterest-poster's own daily
-            // sweeps, which still guard against older rows pre-dating this
-            // fix via their own isGooglePlacesPhotoUrl checks).
-            if (pinterestClientId && pinterestClientSecret && pinterestBoardId) {
-              await publishToPinterest(supabase, pinterestClientId, pinterestClientSecret, pinterestBoardId, {
-                title: article.title,
-                description: article.meta_description,
-                slug: article.slug,
-                basePath: 'restaurants',
-                imageUrl: heroImageUrl,
-              });
-            }
-
-            await supabase.from('pipeline_log').update({
-              status: 'success', articles_created: 1, finished_at: new Date().toISOString(),
-            }).eq('id', contentLog.id);
-            }
-          } else {
-            await supabase.from('pipeline_log').update({
-              status: 'error', error_message: errorDetail || 'AI did not return a valid article', finished_at: new Date().toISOString(),
-            }).eq('id', contentLog.id);
-          }
-        } catch (err) {
-          await supabase.from('pipeline_log').update({
-            status: 'error', error_message: describeError(err), finished_at: new Date().toISOString(),
-          }).eq('id', contentLog.id);
-        }
+        thisArticleResult = await createArticle(articleCtx, 'restaurant', destination!, cityValidRestaurantIds);
       }
 
       results.push({
@@ -2074,14 +2137,29 @@ serve(async (req) => {
       }
     }
 
+    // At least one new article a day (owner, 2026-12-16): if discovery
+    // produced no new published article (every city empty, below the
+    // minimum, merged into an existing article, or rejected), write one
+    // from stored evidence instead. No Google calls.
+    let backlog: { article: any; rejected: any[]; tried: string[] } | null = null;
+    const publishedNew = results.some((r: any) => r.article?.qualityScore !== undefined && !r.article?.updated);
+    if (!publishedNew && !manualOverride && openaiKey) {
+      backlog = await publishFromBacklog(articleCtx, contentType);
+    }
+
     return new Response(JSON.stringify({
       contentType,
       attemptedDestinations,
       planCitiesUsed,
       citiesProcessed: results.length,
       processed: results,
+      backlog,
+      newArticlePublished: publishedNew || !!backlog?.article,
       // Read by content-pipeline.yml for the Site Agent's daily summary.
-      rejectedByQualityCheck: results.map((r: any) => r.article?.rejectedByQualityCheck).filter(Boolean),
+      rejectedByQualityCheck: [
+        ...results.map((r: any) => r.article?.rejectedByQualityCheck).filter(Boolean),
+        ...(backlog?.rejected || []),
+      ],
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

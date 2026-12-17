@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] At least one new article every day (2026-12-16)
+  - RATIONALE: publishing silently stopped 13-16 Dec because `content-pipeline`'s ₪100 Google ceiling (shared with visitor searches) ran out on 12 Dec and the run still showed green. The stored-evidence fallback covers only a few days (4 cities on 2026-12-16), so the ceiling decides whether the second half of each month has fresh cities.
+  - HOW-TO: each day, the Site Agent summary's "New article" row; `pipeline_log` `content_generation` rows (`error_message` starts "Published from stored evidence" for the fallback).
+  - DoD: a published article every day through the end of December, and the owner's decision on the ceiling applied (`MONTHLY_BUDGET_ILS` in `content-pipeline/index.ts`).
+
 - [ ] Translation card: iPhone check of the auto-translation note in the downloaded files (2026-12-15)
   - RATIONALE: typed-in allergens are machine-translated; the card now marks them (original word in brackets plus "Automatic translation, please verify before use"), and the PDF/PNG are what people show in restaurants. The files are drawn in the browser (html2canvas + jsPDF), so they can't be checked from the build.
   - HOW-TO: on an iPhone, open the card page, make one card with a list allergen only (e.g. Peanuts, Spanish) and one with a typed-in word (e.g. "dough", Spanish), download PDF and PNG for each and open the files themselves.
