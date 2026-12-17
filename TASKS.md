@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Reviews from site visitors: go live (2026-12-17)
+  - RATIONALE: reviews written by travelers with food allergies are evidence no other site has; the code is merged-ready but needs the table, the function and two secrets.
+  - HOW-TO: after the owner says to: apply migration `20261217140000_place_reviews.sql`, run the security advisor, set the Supabase secret `REVIEW_MODERATOR_EMAIL` (the owner's address, not in this repo), deploy `place-review` with `verify_jwt = false`, then send one test review on a guide and approve it from the email.
+  - DoD: the test review shows on the guide after the next build, and the owner deletes or keeps it.
+
 - [ ] At least one new article every day (2026-12-16)
   - RATIONALE: publishing silently stopped 13-16 Dec because `content-pipeline`'s ₪100 Google ceiling (shared with visitor searches) ran out on 12 Dec and the run still showed green. The stored-evidence fallback covers only a few days (4 cities on 2026-12-16), so the ceiling decides whether the second half of each month has fresh cities.
   - HOW-TO: each day, the Site Agent summary's "New article" row; `pipeline_log` `content_generation` rows (`error_message` starts "Published from stored evidence" for the fallback).

@@ -16,6 +16,8 @@ import { TravelEssentials } from "@/components/TravelEssentials";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
+import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
+import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
 
 interface Article {
   title: string;
@@ -74,6 +76,7 @@ const RestaurantDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [restaurants, setRestaurants] = useState<RestaurantCard[]>([]);
+  const [reviewsByRestaurant, setReviewsByRestaurant] = useState<Record<string, PlaceReview[]>>({});
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
   const [, setIsLoading] = useState(true);
@@ -115,7 +118,7 @@ const RestaurantDetail = () => {
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
 
       if (data.restaurant_ids && data.restaurant_ids.length > 0) {
-        const [{ data: restaurantRows }, { data: sourceRows }, { data: allergyRows }] = await Promise.all([
+        const [{ data: restaurantRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
           supabase
             .from('restaurants')
             .select('id, name, address, city, country, cuisine_type, website_url, booking_url, allergy_score')
@@ -129,7 +132,10 @@ const RestaurantDetail = () => {
             .from('restaurant_allergy_info')
             .select('restaurant_id, allergen_type, support_level')
             .in('restaurant_id', data.restaurant_ids),
+          // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
+          loadApprovedReviews('restaurant', data.restaurant_ids),
         ]);
+        setReviewsByRestaurant(approvedReviews);
 
         if (restaurantRows) {
           const merged: RestaurantCard[] = (restaurantRows as RestaurantRow[]).map((restaurant) => {
@@ -296,6 +302,14 @@ const RestaurantDetail = () => {
                     quote={restaurant.quote}
                     bookingUrl={restaurant.bookingUrl || '#'}
                     category="restaurant"
+                    footerExtra={
+                      <PlaceReviews
+                        placeType="restaurant"
+                        placeId={restaurant.id}
+                        placeName={restaurant.name}
+                        reviews={reviewsByRestaurant[restaurant.id] || []}
+                      />
+                    }
                   />
                 ))}
               </div>
