@@ -21,7 +21,7 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 - [ ] Reviews from site visitors: go live (2026-12-17)
   - RATIONALE: reviews written by travelers with food allergies are evidence no other site has; the code is merged-ready but needs the table, the function and two secrets.
-  - HOW-TO: after the owner says to: apply migration `20261217140000_place_reviews.sql`, run the security advisor, set the Supabase secret `REVIEW_MODERATOR_EMAIL` (the owner's address, not in this repo), deploy `place-review` with `verify_jwt = false`, then send one test review on a guide and approve it from the email.
+  - HOW-TO: after the owner says to: apply migration `20261217140000_place_reviews.sql`, run the security advisor, apply `20261217141000_review_moderator_email.sql` and put the owner's address in Vault as `review_moderator_email` (not in this repo), deploy `place-review` with `verify_jwt = false`, then send one test review on a guide and approve it from the email.
   - DoD: the test review shows on the guide after the next build, and the owner deletes or keeps it.
 
 - [ ] At least one new article every day (2026-12-16)

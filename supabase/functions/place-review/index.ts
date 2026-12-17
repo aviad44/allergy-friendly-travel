@@ -6,7 +6,7 @@
 //             rating, wouldReturn?, body, sourcePage?, website?}
 //            -> stores a pending_email row and emails the visitor a confirm link
 //   confirm  {token}            -> pending_email -> pending_review, and emails the
-//                                  owner (REVIEW_MODERATOR_EMAIL) the review with a
+//                                  owner (see moderatorEmail below) the review with a
 //                                  link to approve or reject it
 //   preview  {token}            -> moderation token: the review as the owner sees it
 //   moderate {token, decision}  -> moderation token: pending_review -> approved | rejected
@@ -17,8 +17,8 @@
 // clicked: mail scanners prefetch every link, and must not confirm or approve.
 //
 // Safety (public, unauthenticated endpoint that sends email):
-//   - Fails CLOSED: without RESEND_API_KEY, a sender and REVIEW_MODERATOR_EMAIL
-//     nothing is stored.
+//   - Fails CLOSED: without RESEND_API_KEY, a sender and the owner's address
+//     (REVIEW_MODERATOR_EMAIL secret or Vault `review_moderator_email`) nothing is stored.
 //   - Global hourly cap on confirmation emails, per-address and per-IP daily
 //     caps, one live review per address per place, honeypot field.
 //   - Email addresses and IPs are never logged; the IP is stored only as a
@@ -29,7 +29,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
-import { ALLERGEN_LABELS, UUID_RE, escapeHtml, validateSubmit } from "./validate.ts";
+import { ALLERGEN_LABELS, EMAIL_RE, UUID_RE, escapeHtml, validateSubmit } from "./validate.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -166,12 +166,23 @@ serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("REVIEWS_FROM") || Deno.env.get("NEWSLETTER_FROM");
-  const moderatorEmail = Deno.env.get("REVIEW_MODERATOR_EMAIL");
-  if (!supabaseUrl || !serviceKey || !resendApiKey || !from || !moderatorEmail) {
-    console.error("place-review: not configured (Supabase env, RESEND_API_KEY, sender or REVIEW_MODERATOR_EMAIL missing)");
+  if (!supabaseUrl || !serviceKey || !resendApiKey || !from) {
+    console.error("place-review: not configured (Supabase env, RESEND_API_KEY or sender missing)");
     return json(req, { ok: false, code: "not_configured" }, 503);
   }
   const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  // The owner's address is not in this public repo: the REVIEW_MODERATOR_EMAIL
+  // secret if set, else the Vault secret `review_moderator_email` read through
+  // the service-role-only RPC review_moderator_email(). No address = fail closed.
+  let moderatorEmail = Deno.env.get("REVIEW_MODERATOR_EMAIL") ?? "";
+  if (!moderatorEmail) {
+    const { data: vaultEmail, error: vaultErr } = await db.rpc("review_moderator_email");
+    if (!vaultErr && typeof vaultEmail === "string") moderatorEmail = vaultEmail.trim();
+  }
+  if (!EMAIL_RE.test(moderatorEmail)) {
+    console.error("place-review: not configured (no moderator email)");
+    return json(req, { ok: false, code: "not_configured" }, 503);
+  }
   const resend = new Resend(resendApiKey);
   const action = body.action;
 
