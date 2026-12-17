@@ -817,7 +817,14 @@ async function publishToPinterest(
 // Raised ₪100→₪250/month 2026-10-02, reverted back to ₪100 2026-10-15 —
 // both with explicit user authorization — see hotel-search/index.ts's copy
 // of this constant for the full writeup.
-const MONTHLY_BUDGET_ILS = 100;
+//
+// Raised ₪100→₪200/month 2026-12-17, explicit owner authorization (Aviad,
+// project thread "Restore daily article publishing"): the ₪100 ceiling, which
+// also counts visitor searches (hotels_fast/fast), ran out on 12 Dec and
+// no article was published 13-16 Dec. Daily discovery costs ~₪3-6, so ₪200
+// leaves room for a new city every day of the month. Still well under the
+// ₪450 ceiling of hotel-search/restaurants-search.
+const MONTHLY_BUDGET_ILS = 200;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -1843,7 +1850,7 @@ serve(async (req) => {
     }
 
     // Hard monthly budget ceiling, checked once before any live Google call
-    // this run would make — same shared ₪100/month ceiling as
+    // this run would make — same shared ₪200/month ceiling as
     // hotel-search/restaurants-search/discover-city (see
     // isMonthlyBudgetExceeded's comment above). Fails closed: if the budget
     // can't be verified, no discovery runs rather than letting Google calls
