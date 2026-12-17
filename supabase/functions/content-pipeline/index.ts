@@ -818,13 +818,26 @@ async function publishToPinterest(
 // both with explicit user authorization — see hotel-search/index.ts's copy
 // of this constant for the full writeup.
 //
-// Raised ₪100→₪200/month 2026-12-17, explicit owner authorization (Aviad,
-// project thread "Restore daily article publishing"): the ₪100 ceiling, which
-// also counts visitor searches (hotels_fast/fast), ran out on 12 Dec and
-// no article was published 13-16 Dec. Daily discovery costs ~₪3-6, so ₪200
-// leaves room for a new city every day of the month. Still well under the
-// ₪450 ceiling of hotel-search/restaurants-search.
-const MONTHLY_BUDGET_ILS = 200;
+// 2026-12-17, owner (Aviad): keep this function's spend as low as possible
+// so visitor searches keep their monthly budget. Until then the ₪100
+// ceiling counted ALL Google calls (visitor searches too), so busy search
+// days stopped publishing (13-16 Dec) while this function's own spend kept
+// eating the searches' budget. Now two separate checks:
+//   1. PIPELINE_BUDGET_ILS (₪120): only this function's own calls
+//      (mode 'content_pipeline'). Visitor searches no longer stop it.
+//      ₪120 (trips at ₪108) is about the least that still gives one city a
+//      day for a whole month, counting attempts that find nothing.
+//   2. SHARED_BUDGET_ILS (₪450, same as hotel-search/restaurants-search):
+//      all modes. This function never pushes the shared total past the
+//      searches' own ceiling, so at least ₪330 a month stays for searches
+//      (they used ~₪38 in 1-15 Dec 2026).
+// Spend per run is also lower: stored evidence first (no Google calls),
+// one city per run instead of two, at most 4 discovery attempts (see
+// MAX_ATTEMPTS / TARGET_SUCCESSFUL_CITIES). One city costs ~₪3.
+// (A ₪200 shared ceiling was briefly deployed earlier on 2026-12-17 and
+// replaced by this the same morning.)
+const PIPELINE_BUDGET_ILS = 120;
+const SHARED_BUDGET_ILS = 450;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -836,20 +849,30 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const { data, error } = await supabase
       .from('search_log')
-      .select('google_calls_count')
+      .select('mode, google_calls_count')
       .in('mode', ['hotels_fast', 'fast', 'article_photo', 'content_pipeline', 'quote_verify'])
       .eq('cache_hit', false)
-      .gte('created_at', monthStart.toISOString());
+      .gte('created_at', monthStart.toISOString())
+      .limit(100000);
 
     if (error || !data) {
       console.log('⚠️ Budget check query failed, failing closed:', error?.message);
       return true;
     }
 
-    const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
-    const costIls = totalCalls * COST_PER_CALL_ILS;
+    let ownCalls = 0;
+    let totalCalls = 0;
+    for (const row of data) {
+      const n = row.google_calls_count || 0;
+      totalCalls += n;
+      if (row.mode === 'content_pipeline') ownCalls += n;
+    }
+    const ownIls = ownCalls * COST_PER_CALL_ILS;
+    const totalIls = totalCalls * COST_PER_CALL_ILS;
+    console.log(`Google spend this month: content-pipeline ₪${ownIls.toFixed(2)} / ₪${PIPELINE_BUDGET_ILS}, all ₪${totalIls.toFixed(2)} / ₪${SHARED_BUDGET_ILS}`);
 
-    return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
+    return ownIls >= PIPELINE_BUDGET_ILS * BUDGET_SAFETY_MARGIN
+      || totalIls >= SHARED_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
   } catch (err) {
     console.log('⚠️ Budget check threw, failing closed:', err);
     return true;
@@ -1739,7 +1762,7 @@ async function findBacklogCities(
   return out;
 }
 
-async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant'): Promise<{ article: any; rejected: any[]; tried: string[] }> {
+async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant', maxTries = BACKLOG_MAX_TRIES): Promise<{ article: any; rejected: any[]; tried: string[] }> {
   const tried: string[] = [];
   const rejected: any[] = [];
   const types: ('hotel' | 'restaurant')[] = preferred === 'hotel' ? ['hotel', 'restaurant'] : ['restaurant', 'hotel'];
@@ -1752,7 +1775,7 @@ async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaur
       continue;
     }
     for (const c of cities) {
-      if (tried.length >= BACKLOG_MAX_TRIES) return { article: null, rejected, tried };
+      if (tried.length >= maxTries) return { article: null, rejected, tried };
       tried.push(`${type}: ${c.city}, ${c.country} (${c.ids.length})`);
       console.log(`Backlog fallback — ${type} article for ${c.city}, ${c.country} from ${c.ids.length} stored place(s), no Google calls`);
       const result = await createArticle(ctx, type, { city: c.city, country: c.country }, c.ids, 'backlog');
@@ -1850,11 +1873,12 @@ serve(async (req) => {
     }
 
     // Hard monthly budget ceiling, checked once before any live Google call
-    // this run would make — same shared ₪200/month ceiling as
-    // hotel-search/restaurants-search/discover-city (see
+    // this run would make — this function's own ₪120/month plus the shared
+    // ₪450 ceiling of hotel-search/restaurants-search (see
     // isMonthlyBudgetExceeded's comment above). Fails closed: if the budget
     // can't be verified, no discovery runs rather than letting Google calls
     // go unaccounted for.
+    const earlyRejected: any[] = [];
     const articleCtx: ArticleCtx = {
       supabase,
       openaiKey: openaiKey || '',
@@ -1864,6 +1888,25 @@ serve(async (req) => {
         ? { clientId: pinterestClientId, clientSecret: pinterestClientSecret, boardId: pinterestBoardId }
         : null,
     };
+
+    // Stored evidence first (owner, 2026-12-17: keep Google spend low). If a
+    // city with enough stored evidence exists, today's article comes from it
+    // and this run makes no Google calls at all. One try only, so a
+    // rejected attempt still leaves time for discovery within the
+    // function's time limit.
+    if (!manualOverride && openaiKey) {
+      const first = await publishFromBacklog(articleCtx, contentType, 1);
+      if (first.article) {
+        return new Response(JSON.stringify({
+          contentType,
+          backlog: first,
+          backlogFirst: true,
+          newArticlePublished: true,
+          rejectedByQualityCheck: first.rejected,
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      earlyRejected.push(...first.rejected);
+    }
 
     if (await isMonthlyBudgetExceeded(supabase)) {
       console.log('🛑 Monthly Google API budget reached — skipping discovery this run');
@@ -1878,7 +1921,7 @@ serve(async (req) => {
         contentType,
         backlog,
         newArticlePublished: !!backlog.article,
-        rejectedByQualityCheck: backlog.rejected,
+        rejectedByQualityCheck: [...earlyRejected, ...backlog.rejected],
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
@@ -1889,14 +1932,17 @@ serve(async (req) => {
     // Bumped 5→8 2026-10-02 alongside TARGET_SUCCESSFUL_CITIES below, so
     // there's enough slack to reach 2 successful cities even if a couple in
     // the rotation yield nothing.
-    const MAX_ATTEMPTS = manualOverride ? 1 : 8;
+    // Lowered 8→4 2026-12-17 (owner: keep Google spend low).
+    const MAX_ATTEMPTS = manualOverride ? 1 : 4;
     // Try to come away with more than one city's worth of fresh real
     // evidence per run instead of stopping the moment the first city in
     // rotation finds anything at all — user asked to maximize daily output.
     // Kept modest (not unbounded) so the shared Google budget doesn't
     // exhaust itself in the first week of the month; manual overrides stay
     // single-shot (the caller asked for exactly one city).
-    const TARGET_SUCCESSFUL_CITIES = manualOverride ? 1 : 2;
+    // Lowered 2→1 2026-12-17 (owner: one article a day, Google spend as low
+    // as possible so visitor searches keep their budget).
+    const TARGET_SUCCESSFUL_CITIES = 1;
 
     // MIN_FOR_NEW_ARTICLE (module level, above serve) gates new articles.
     const attemptedDestinations: string[] = [];
@@ -2164,6 +2210,7 @@ serve(async (req) => {
       newArticlePublished: publishedNew || !!backlog?.article,
       // Read by content-pipeline.yml for the Site Agent's daily summary.
       rejectedByQualityCheck: [
+        ...earlyRejected,
         ...results.map((r: any) => r.article?.rejectedByQualityCheck).filter(Boolean),
         ...(backlog?.rejected || []),
       ],
