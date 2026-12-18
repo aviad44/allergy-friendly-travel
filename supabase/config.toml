@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.hotel-badge]
 verify_jwt = false
+
+[functions.place-review]
+verify_jwt = false

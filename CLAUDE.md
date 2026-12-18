@@ -68,6 +68,11 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 
 ## Where things live
 
+- **Reviews from site visitors** (2026-12-17): table `place_reviews` + Edge Function `place-review`.
+  A visitor's review shows on a guide's hotel/restaurant card only after they confirmed their email
+  AND the owner approved it from his email. Never insert or approve reviews from code or automation,
+  and never show `place_reviews.email`. These are the only first-party reviews on the site; every
+  other quote still comes from a stored Google excerpt.
 - **Edge Functions** (`supabase/functions/*`): `hotel-search`,
   `restaurants-search` (Google Places, budget-gated), `tripadvisor-reviews`
   (retired 2026-12-12, 410 stub), `content-pipeline` (daily article generation + FB/IG/Pinterest posting on

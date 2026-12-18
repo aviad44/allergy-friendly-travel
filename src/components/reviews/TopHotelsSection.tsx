@@ -5,15 +5,22 @@ import { Star } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 import { isBookingPickerPilotPage } from "@/constants/bookingPicker";
+import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
+import type { PlaceReview } from "@/utils/placeReviews";
 
 interface TopHotelsSectionProps {
   hotels: Hotel[];
   destinationName: string;
   /** Place name for the date picker's "Search hotels in …" button; omit for multi-place guides. */
   searchCity?: string | null;
+  /**
+   * Approved reviews from site visitors, by hotel id. When given, every hotel
+   * that has an id gets its reviews and a "share your experience" form.
+   */
+  reviewsByHotel?: Record<string, PlaceReview[]>;
 }
 
-export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHotelsSectionProps) => {
+export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsByHotel }: TopHotelsSectionProps) => {
   const hasHotels = Array.isArray(hotels) && hotels.length > 0;
   const { pathname } = useLocation();
   // Date-picker pilot: only on the pages listed in constants/bookingPicker.ts.
@@ -47,6 +54,16 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity }: TopHot
                 quote={hotel.guestReview || hotel.quote}
                 bookingUrl={hotel.bookingUrl || hotel.website}
                 imageUrl={hotel.image || hotel.imageUrl}
+                footerExtra={
+                  reviewsByHotel && hotel.id ? (
+                    <PlaceReviews
+                      placeType="hotel"
+                      placeId={hotel.id}
+                      placeName={hotel.name}
+                      reviews={reviewsByHotel[hotel.id] || []}
+                    />
+                  ) : undefined
+                }
               />
             </div>
           ))

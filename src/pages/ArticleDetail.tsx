@@ -18,6 +18,7 @@ import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
+import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { classifyGlutenEvidence, excerptMentionsAllergen } from "../../supabase/functions/content-pipeline/evidence.ts";
 
 interface Article {
@@ -76,6 +77,7 @@ const ArticleDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [hotels, setHotels] = useState<Hotel[]>([]);
+  const [reviewsByHotel, setReviewsByHotel] = useState<Record<string, PlaceReview[]>>({});
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
@@ -117,7 +119,7 @@ const ArticleDetail = () => {
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
 
       if (data.hotel_ids && data.hotel_ids.length > 0) {
-        const [{ data: hotelRows }, { data: sourceRows }, { data: allergyRows }] = await Promise.all([
+        const [{ data: hotelRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
           supabase
             .from('hotels')
             .select('id, name, address, city, country, website_url, booking_url, allergy_score')
@@ -131,7 +133,10 @@ const ArticleDetail = () => {
             .from('hotel_allergy_info')
             .select('hotel_id, allergen_type, support_level, notes')
             .in('hotel_id', data.hotel_ids),
+          // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
+          loadApprovedReviews('hotel', data.hotel_ids),
         ]);
+        setReviewsByHotel(approvedReviews);
 
         if (hotelRows) {
           // Real evidence gathered by content-pipeline: an actual guest review
@@ -280,6 +285,7 @@ const ArticleDetail = () => {
                 hotels={hotels}
                 destinationName={destinationCity || article.title}
                 searchCity={destinationCity}
+                reviewsByHotel={reviewsByHotel}
               />
               {destinationCity && <MoreOptionsOnGoogleMaps city={destinationCity} kind="hotels" />}
             </div>

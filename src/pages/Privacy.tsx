@@ -50,6 +50,17 @@ const Privacy = () => {
             opt-out record so we don't email you again; contact us to have it erased entirely.
           </p>
 
+          <p className="mb-6">
+            <strong>Reviews of hotels and restaurants.</strong> If you write a review on our guide pages we store
+            what you submit: the name you choose to show, your email address, the allergies you select, the
+            month of your visit, your rating and your text. Everything except your email address is shown
+            publicly with the review, including the allergies you select, so only share what you're comfortable
+            making public. We use your email address only to send you the link that confirms your review (sent
+            through Resend), and we never show it or add it to the newsletter. We also keep a one-way hash of
+            your IP address to limit spam. We read every review before publishing it and may decline reviews.
+            Contact us to have your review and email address removed.
+          </p>
+
           <h3 className="font-display text-xl font-semibold mb-3 text-blue-700">3. Use of AI (GPT-Based Tools)</h3>
           <p className="mb-6">Our website may include GPT-based chat tools to assist with hotel recommendations. While these tools use your input to generate responses, we do not store personal conversations unless explicitly submitted via a form or email.</p>
 
