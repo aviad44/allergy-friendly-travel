@@ -34,6 +34,8 @@ jobs:
   review:
     name: Apply decision
     runs-on: ubuntu-latest
+    outputs:
+      rebuild: ${{ steps.rebuild.outputs.wanted }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -80,13 +82,18 @@ jobs:
           fi
           [ "$HTTP_CODE" -lt 400 ]
 
-      - name: Trigger Netlify rebuild
+      # The site is now built in GitHub and uploaded to Netlify by
+      # deploy-site.yml (Netlify's own build minutes ran out, 2026-12-18).
+      # This step only records that a rebuild is wanted; the deploy job
+      # below runs it.
+      - name: Request site rebuild
+        id: rebuild
         if: steps.input.outputs.decision == 'approve' && success()
-        env:
-          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
-        run: |
-          if [ -z "$NETLIFY_BUILD_HOOK_URL" ]; then
-            echo "::warning::NETLIFY_BUILD_HOOK_URL not set — article is live client-side, prerender refreshes on the next build"
-            exit 0
-          fi
-          curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
+        run: echo "wanted=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Rebuild and deploy site
+    needs: review
+    if: ${{ !cancelled() && needs.review.outputs.rebuild == 'true' }}
+    uses: ./.github/workflows/deploy-site.yml
+    secrets: inherit

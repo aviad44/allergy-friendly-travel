@@ -51,6 +51,7 @@ jobs:
       rejected_count: ${{ steps.quality.outputs.rejected_count }}
       new_article: ${{ steps.quality.outputs.new_article }}
       no_article_reason: ${{ steps.quality.outputs.no_article_reason }}
+      rebuild: ${{ steps.rebuild.outputs.wanted }}
 
     steps:
       - name: Checkout repository
@@ -152,13 +153,18 @@ jobs:
       # always(), not success(): a run can publish an article and then time
       # out on a second city (Supabase's 150s limit, see TASKS.md 2026-11-02).
       # A rebuild after a run that wrote nothing is a harmless no-op.
-      - name: Trigger Netlify rebuild
+      # The site is now built in GitHub and uploaded to Netlify by
+      # deploy-site.yml (Netlify's own build minutes ran out, 2026-12-18).
+      # This step only records that a rebuild is wanted; the deploy job
+      # below runs it.
+      - name: Request site rebuild
+        id: rebuild
         if: always()
-        env:
-          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
-        run: |
-          if [ -z "$NETLIFY_BUILD_HOOK_URL" ]; then
-            echo "::warning::NETLIFY_BUILD_HOOK_URL secret not set — skipping rebuild trigger"
-            exit 0
-          fi
-          curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
+        run: echo "wanted=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Rebuild and deploy site
+    needs: run-pipeline
+    if: ${{ !cancelled() && needs.run-pipeline.outputs.rebuild == 'true' }}
+    uses: ./.github/workflows/deploy-site.yml
+    secrets: inherit

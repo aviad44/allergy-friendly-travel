@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Deploy the site from GitHub Actions instead of Netlify builds (2026-12-18)
+  - RATIONALE: the legacy free Netlify plan's build minutes ran out on 2026-12-16 and every Netlify build has failed since; upgrading moves the account to a credit plan for good (one-way), which the owner doesn't want. Uploading prebuilt files with the Netlify CLI uses no build minutes.
+  - HOW-TO: `.github/workflows/deploy-site.yml` builds (`build` + `prerender` + `verify-seo`) and runs `netlify deploy --no-build --prod`; Netlify's own builds are skipped with `ignore = "exit 0"` in `netlify.toml`. Needs repo secrets `NETLIFY_AUTH_TOKEN` (personal access token) and `NETLIFY_SITE_ID`.
+  - DoD: secrets added, a production run of "Deploy site" is green, and the live site shows the commit it deployed.
+
 - [ ] Reviews from site visitors: go live (2026-12-17)
   - RATIONALE: reviews written by travelers with food allergies are evidence no other site has; the code is merged-ready but needs the table, the function and two secrets.
   - HOW-TO: after the owner says to: apply migration `20261217140000_place_reviews.sql`, run the security advisor, apply `20261217141000_review_moderator_email.sql` and put the owner's address in Vault as `review_moderator_email` (not in this repo), deploy `place-review` with `verify_jwt = false`, then send one test review on a guide and approve it from the email.

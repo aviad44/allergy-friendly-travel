@@ -12,6 +12,12 @@
   # the guardrail that would have caught it on day one instead.
   command = "npm run build && npm run prerender && npm run verify-seo"
   publish = "dist"
+  # Netlify's own git builds are skipped (2026-12-18): the legacy free plan's
+  # build minutes ran out and upgrading is one-way, so the site is built in
+  # GitHub Actions and uploaded prebuilt (.github/workflows/deploy-site.yml,
+  # same command as above). `exit 0` tells Netlify "nothing to build". To go
+  # back to Netlify builds, delete this line and deploy-site.yml.
+  ignore = "exit 0"
 
 # Redirect code files and internal folders to 404
 [[redirects]]

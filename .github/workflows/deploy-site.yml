@@ -1,0 +1,118 @@
+name: Deploy site (build in GitHub, upload to Netlify)
+
+# Why this exists (2026-12-18): the Netlify account is on the legacy free
+# Starter plan, whose monthly build minutes ran out on 2026-12-16, and every
+# Netlify build has failed since. Upgrading means moving to Netlify's credit
+# plans, which is one-way (the owner can't come back to the legacy plan), so
+# instead the site is built here, on GitHub's runners (free for this public
+# repo), and only the finished files are uploaded with the Netlify CLI.
+# An upload of prebuilt files uses no Netlify build minutes.
+#
+# The build is the exact command netlify.toml used to run on Netlify:
+#   npm run build && npm run prerender && npm run verify-seo
+# verify-seo still fails the run (and so blocks the deploy) on a canonical
+# mismatch. `netlify deploy --no-build` still bundles netlify/functions and
+# netlify/edge-functions and uploads netlify.toml's redirects and headers.
+#
+# Netlify's own git builds are switched off with `ignore` in netlify.toml.
+#
+# Runs on: every push to main (production), every pull request (a draft
+# preview at https://pr-<number>--<site>.netlify.app, no production change),
+# by hand from the Actions tab, and from the workflows that used to call the
+# Netlify build hook (content-pipeline, article-review, article-audit,
+# backfill-hero-image, batch-reexpand-thin-articles) so the prerendered pages
+# pick up new or changed articles.
+#
+# Needs two repository secrets: NETLIFY_AUTH_TOKEN (a Netlify personal access
+# token) and NETLIFY_SITE_ID (Site configuration -> Project ID). Until both
+# exist, a production run falls back to the old build hook, so nothing
+# changes before the owner adds them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and upload to Netlify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One production deploy at a time; a newer one waits rather than racing.
+    # Preview runs of the same PR replace each other.
+    concurrency:
+      group: deploy-site-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      IS_PREVIEW: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - name: Decide how to deploy
+        id: mode
+        env:
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          if [ -n "$NETLIFY_AUTH_TOKEN" ] && [ -n "$NETLIFY_SITE_ID" ]; then
+            echo "mode=cli" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_PREVIEW" = "true" ]; then
+            echo "::notice::NETLIFY_AUTH_TOKEN / NETLIFY_SITE_ID not available (not set yet, or a fork PR) - building only, no preview upload"
+            echo "mode=build-only" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::NETLIFY_AUTH_TOKEN / NETLIFY_SITE_ID not set - falling back to the Netlify build hook (uses Netlify build minutes)"
+            if [ -n "$NETLIFY_BUILD_HOOK_URL" ]; then
+              curl -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
+            fi
+            echo "mode=hook" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.mode != 'hook'
+
+      - uses: actions/setup-node@v4
+        if: steps.mode.outputs.mode != 'hook'
+        with:
+          node-version: "22"
+          cache: npm
+
+      # 99 entries in package-lock.json point at Lovable's private npm mirror
+      # (europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache), which
+      # a GitHub runner can't read. They are copies of public npm packages
+      # with the same integrity hashes, so point them at registry.npmjs.org
+      # for this run only (the file in the repo is not changed).
+      - name: Use the public npm registry
+        if: steps.mode.outputs.mode != 'hook'
+        run: sed -i 's#https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/#https://registry.npmjs.org/#g' package-lock.json
+
+      - name: Install dependencies (also downloads Chrome for prerender)
+        if: steps.mode.outputs.mode != 'hook'
+        run: npm ci
+
+      - name: Build, prerender and verify canonicals
+        if: steps.mode.outputs.mode != 'hook'
+        run: npm run build && npm run prerender && npm run verify-seo
+
+      - name: Upload to Netlify
+        if: steps.mode.outputs.mode == 'cli'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMIT_MSG: ${{ github.event_name }} ${{ github.sha }}
+        run: |
+          if [ "$IS_PREVIEW" = "true" ]; then
+            TARGET="--alias pr-$PR_NUMBER"
+          else
+            TARGET="--prod"
+          fi
+          npx --yes netlify-cli@27.31.0 deploy --no-build --dir dist \
+            --functions netlify/functions \
+            --site "$NETLIFY_SITE_ID" $TARGET \
+            --message "GitHub Actions: $COMMIT_MSG" --json > "$RUNNER_TEMP/deploy.json"
+          URL=$(jq -r 'if env.IS_PREVIEW == "true" then .deploy_url else (.url // .deploy_url) end' "$RUNNER_TEMP/deploy.json" 2>/dev/null) \
+            || { cat "$RUNNER_TEMP/deploy.json"; URL="(see the log above)"; }
+          echo "Deployed: $URL"
+          { echo "## Netlify deploy"; echo ""; echo "$URL"; } >> "$GITHUB_STEP_SUMMARY"
