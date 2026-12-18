@@ -13,6 +13,8 @@ import { RelatedGuides } from "@/components/RelatedGuides";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
+import { GuideCtaBlock } from "@/components/GuideCtaBlock";
+import { GUIDE_CTAS } from "@/data/guideCtas";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -230,6 +232,7 @@ const ArticleDetail = () => {
   // Only when the article itself has a visible FAQ section.
   const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
   const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
+  const ctas = GUIDE_CTAS[article.slug];
 
   return (
     <div className="min-h-screen bg-white">
@@ -292,11 +295,17 @@ const ArticleDetail = () => {
           )}
 
           <div className="prose prose-blue max-w-none mb-10 border-t pt-8">
-            <ArticleMarkdown markdown={article.content_markdown || ''} />
+            <ArticleMarkdown
+              markdown={article.content_markdown || ''}
+              afterQuickAnswer={ctas?.afterQuickAnswer && (
+                <GuideCtaBlock cta={ctas.afterQuickAnswer} placement={`${article.slug}-top`} />
+              )}
+              cityButtons={ctas?.cityButtons}
+            />
           </div>
 
           <div className="mb-10">
-            <AllergyCardPromo country={destinationCountry} />
+            <AllergyCardPromo country={destinationCountry} refTag={ctas?.allergyCardRef} />
           </div>
 
           <div className="mb-10 empty:hidden">
