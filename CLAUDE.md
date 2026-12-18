@@ -260,6 +260,16 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 
 ## Recurring automation
 
+**Deploys (since 2026-12-18) run in GitHub Actions, not on Netlify:**
+`deploy-site.yml` builds the site and uploads it with `netlify deploy
+--no-build` (no Netlify build minutes; the legacy free plan ran out and the
+owner won't move to the one-way credit plans). Netlify's own builds are
+skipped (`ignore` in `netlify.toml`), so a PR's build check is the "Deploy
+site" Actions job, not a Netlify deploy preview. Workflows that need a
+rebuild call it as a `deploy` job; don't add new `NETLIFY_BUILD_HOOK_URL`
+calls.
+
+
 **All GitHub Actions automation runs from one workflow: `site-agent.yml`
 (Site Agent, daily 14:47 UTC plus a Monday 06:00 UTC reports-only run, added 2026-12-04).** It calls the other
 workflows in order (publish -> FB/IG -> Pinterest if `PINTEREST_ENABLED` ->
