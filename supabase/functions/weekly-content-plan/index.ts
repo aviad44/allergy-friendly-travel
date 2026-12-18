@@ -193,11 +193,12 @@ const CONVERSIONS_REPORT_FROM = '2026-12-21';
 // counted by GA4 as google/organic and can't be split out.
 const AI_SOURCE_RE = /(chatgpt|openai|perplexity|copilot|gemini\.google|bard\.google|claude\.ai|you\.com|phind|deepseek|meta\.ai)/i;
 
-type Channel = 'google_organic' | 'ai_search' | 'other_search' | 'facebook' | 'instagram' | 'pinterest' | 'other_social' | 'email' | 'direct' | 'referral' | 'other';
+type Channel = 'google_organic' | 'ai_search' | 'other_search' | 'paid_social' | 'facebook' | 'instagram' | 'pinterest' | 'other_social' | 'email' | 'direct' | 'referral' | 'other';
 const CHANNEL_HE: Record<Channel, string> = {
   google_organic: 'גוגל אורגני',
   ai_search: 'מנועי AI (ChatGPT וכו׳)',
   other_search: 'מנועי חיפוש אחרים',
+  paid_social: 'מודעות ממומנות (פייסבוק/אינסטגרם)',
   facebook: 'פייסבוק',
   instagram: 'אינסטגרם',
   pinterest: 'פינטרסט',
@@ -211,6 +212,10 @@ const CHANNEL_HE: Record<Channel, string> = {
 function channelOf(source: string, medium: string, group: string): Channel {
   const s = source.toLowerCase(); const m = medium.toLowerCase(); const g = group.toLowerCase();
   if (AI_SOURCE_RE.test(s)) return 'ai_search';
+  // Paid Facebook/Instagram ads (Ads Manager URL parameters use
+  // utm_medium=paid_social) are kept apart from the organic daily posts
+  // (utm_medium=social), so ad spend can be judged on its own clicks.
+  if (/paid|cpc|ppc/.test(m) && /facebook|^fb$|instagram|^ig$|meta|audience_network|messenger/.test(s)) return 'paid_social';
   if (/facebook|^fb$|^m\.facebook|^l\.facebook/.test(s)) return 'facebook';
   if (/instagram|^ig$/.test(s)) return 'instagram';
   if (/pinterest/.test(s)) return 'pinterest';

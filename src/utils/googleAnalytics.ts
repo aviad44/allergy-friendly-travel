@@ -4,6 +4,7 @@
 // yet, or if an ad blocker stripped it out entirely.
 
 import { getBookingDates } from './bookingDates';
+import { trackMetaPixelEvent } from './metaPixel';
 
 declare global {
   interface Window {
@@ -32,6 +33,16 @@ export function trackHotelBookingClick(hotelName: string, url?: string) {
     link_url: url,
     // Date-picker pilot: did this click carry the visitor's stay dates?
     has_dates: getBookingDates() ? 'yes' : 'no',
+  });
+  // Same click as a Meta Pixel standard event, so Facebook/Instagram ads can
+  // be measured (and later optimized) on the click that can earn a Booking.com
+  // commission, not only on page views. Standard event (not a custom one) so it
+  // can be picked as the conversion event in Ads Manager without a custom
+  // conversion. Only the hotel name and category are sent: no allergen words,
+  // no destination URL, so nothing health-related goes to Meta.
+  trackMetaPixelEvent('InitiateCheckout', {
+    content_name: hotelName,
+    content_category: 'hotel',
   });
 }
 
