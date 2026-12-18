@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Christmas markets guide CTAs: measure (2026-12-18)
+  - RATIONALE: paid-ad visitors on the Christmas markets guide left without clicking; the guide now has city-hotel buttons and a tagged allergy card link.
+  - HOW-TO: GA4 `guide_cta_click` events and landing pages with `ref=christmas-guide-*` after deploy.
+  - DoD: the owner sees click-through from the guide to the city guides and the card tool, compared with before.
+
 - [ ] Reviews from site visitors: go live (2026-12-17)
   - RATIONALE: reviews written by travelers with food allergies are evidence no other site has; the code is merged-ready but needs the table, the function and two secrets.
   - HOW-TO: after the owner says to: apply migration `20261217140000_place_reviews.sql`, run the security advisor, apply `20261217141000_review_moderator_email.sql` and put the owner's address in Vault as `review_moderator_email` (not in this repo), deploy `place-review` with `verify_jwt = false`, then send one test review on a guide and approve it from the email.
