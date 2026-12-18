@@ -16,7 +16,9 @@ const READY_MADE_CARDS: Record<string, { to: string; label: string }> = {
   thailand: { to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" },
 };
 
-export const AllergyCardPromo = ({ country }: { country?: string | null }) => {
+// `refTag` (optional) adds ?ref=<tag> to the button's link, for guides whose
+// clicks the owner wants to tell apart (src/data/guideCtas.ts).
+export const AllergyCardPromo = ({ country, refTag }: { country?: string | null; refTag?: string }) => {
   const readyMade = country ? READY_MADE_CARDS[country.trim().toLowerCase()] : undefined;
   return (
     <div className="bg-primary/5 border border-primary/10 rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
@@ -35,7 +37,7 @@ export const AllergyCardPromo = ({ country }: { country?: string | null }) => {
         )}
       </div>
       <Link
-        to="/allergy-translation-card/"
+        to={refTag ? `/allergy-translation-card/?ref=${encodeURIComponent(refTag)}` : "/allergy-translation-card/"}
         className="shrink-0 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors whitespace-nowrap"
       >
         Generate my card →
