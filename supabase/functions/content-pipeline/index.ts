@@ -491,7 +491,7 @@ function pickBestPhoto(results: any[]): any | null {
 async function fetchUnsplashCandidates(query: string, accessKey: string): Promise<any[]> {
   const searchRes = await fetch(
     `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=10&orientation=landscape&content_filter=high`,
-    { headers: { Authorization: `Client-ID ${accessKey}` } }
+    { headers: { Authorization: `Client-ID ${accessKey}` }, signal: AbortSignal.timeout(10_000) }
   );
   if (!searchRes.ok) {
     console.error('Unsplash search failed:', searchRes.status, await searchRes.text());
@@ -506,7 +506,7 @@ async function fetchUnsplashCandidates(query: string, accessKey: string): Promis
 // already carried in the returned credit string.
 async function confirmUnsplashDownload(photo: any, accessKey: string) {
   try {
-    await fetch(`${photo.links.download_location}&client_id=${accessKey}`);
+    await fetch(`${photo.links.download_location}&client_id=${accessKey}`, { signal: AbortSignal.timeout(5_000) });
   } catch (err) {
     console.error('Unsplash download ping failed (non-fatal):', err);
   }
@@ -534,7 +534,8 @@ async function fetchUnsplashPhoto(query: string, accessKey: string): Promise<Uns
 async function fetchPixabayPhoto(query: string, apiKey: string): Promise<UnsplashPhoto | null> {
   try {
     const res = await fetch(
-      `https://pixabay.com/api/?key=${apiKey}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=3`
+      `https://pixabay.com/api/?key=${apiKey}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=3`,
+      { signal: AbortSignal.timeout(10_000) },
     );
     if (!res.ok) {
       console.error('Pixabay search failed:', res.status, await res.text());
@@ -817,6 +818,17 @@ async function publishToPinterest(
 // Raised ₪100→₪250/month 2026-10-02, reverted back to ₪100 2026-10-15 —
 // both with explicit user authorization — see hotel-search/index.ts's copy
 // of this constant for the full writeup.
+//
+// 2026-12-17, owner (Aviad): the monthly budget stays ₪100 (shared with
+// visitor searches, as before). Going over it needs his explicit approval:
+// never raise it without asking him first. (A ₪200 shared ceiling and then a
+// separate ₪120 one were briefly deployed the same morning and reverted.)
+// To keep the ₪100 going further, each run now spends less: stored evidence
+// first (no Google calls), one city per run instead of two, at most 4
+// discovery attempts (see MAX_ATTEMPTS / TARGET_SUCCESSFUL_CITIES). When the
+// ₪100 is reached and no stored-evidence city is left, the run publishes
+// nothing and the Site Agent summary fails with "No new article today"
+// (budget reached): that is the signal to ask the owner.
 const MONTHLY_BUDGET_ILS = 100;
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
@@ -832,7 +844,8 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
       .select('google_calls_count')
       .in('mode', ['hotels_fast', 'fast', 'article_photo', 'content_pipeline', 'quote_verify'])
       .eq('cache_hit', false)
-      .gte('created_at', monthStart.toISOString());
+      .gte('created_at', monthStart.toISOString())
+      .limit(100000);
 
     if (error || !data) {
       console.log('⚠️ Budget check query failed, failing closed:', error?.message);
@@ -841,6 +854,7 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
     const costIls = totalCalls * COST_PER_CALL_ILS;
+    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${MONTHLY_BUDGET_ILS}`);
 
     return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
   } catch (err) {
@@ -1128,7 +1142,11 @@ Write a JSON object with this exact shape, no markdown fences:
   let article: any = null;
   let errorDetail: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Bounded (2026-12-17): one hung OpenAI call ran the whole function into
+    // its 150s idle timeout and nothing was published that day.
+    if (remainingMs() < 60_000) { errorDetail = 'not enough run time left for article generation'; break; }
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(Math.min(45_000, remainingMs() - 50_000)),
       method: "POST",
       headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1235,7 +1253,11 @@ Write a JSON object with this exact shape, no markdown fences:
   let article: any = null;
   let errorDetail: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Bounded (2026-12-17): one hung OpenAI call ran the whole function into
+    // its 150s idle timeout and nothing was published that day.
+    if (remainingMs() < 60_000) { errorDetail = 'not enough run time left for article generation'; break; }
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(Math.min(45_000, remainingMs() - 50_000)),
       method: "POST",
       headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1387,9 +1409,16 @@ async function gateWithAutoFix(
     return { article, report: first, revised: false };
   }
 
+  // The revision + second score take ~30-60s; skip them when the run
+  // couldn't finish in time (the article is then saved as rejected).
+  if (remainingMs() < 70_000) {
+    console.log(`Skipping auto-revision for "${article.slug}": ${Math.round(remainingMs() / 1000)}s left in this run`);
+    return { article, report: first, revised: false };
+  }
   const { entities } = await loadEntities(supabase, contentType, ids);
   try {
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      signal: AbortSignal.timeout(Math.min(35_000, remainingMs() - 35_000)),
       method: 'POST',
       headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1519,6 +1548,17 @@ async function handleScore(supabase: any, body: any, openaiKey: string | undefin
 // discovered hotels/restaurants is still fine at any count — this gate
 // only blocks *creating* a new thin article in the first place.
 const MIN_FOR_NEW_ARTICLE = 3;
+
+// Run deadline (2026-12-17). Supabase ends a request after 150s without a
+// response (17 Dec: one slow OpenAI call -> HTTP 504, no article). Every slow
+// step checks remainingMs() and stops early, so the run always answers
+// (and records what happened) before that limit. Set at the start of each
+// request in serve().
+const RUN_BUDGET_MS = 135_000;
+let runDeadline = Date.now() + RUN_BUDGET_MS;
+function remainingMs(): number {
+  return runDeadline - Date.now();
+}
 
 // ==========================================
 // NEW ARTICLE: generate → hero photo → quality gate → save (published or
@@ -1732,7 +1772,7 @@ async function findBacklogCities(
   return out;
 }
 
-async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant'): Promise<{ article: any; rejected: any[]; tried: string[] }> {
+async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant', maxTries = BACKLOG_MAX_TRIES): Promise<{ article: any; rejected: any[]; tried: string[] }> {
   const tried: string[] = [];
   const rejected: any[] = [];
   const types: ('hotel' | 'restaurant')[] = preferred === 'hotel' ? ['hotel', 'restaurant'] : ['restaurant', 'hotel'];
@@ -1745,7 +1785,12 @@ async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaur
       continue;
     }
     for (const c of cities) {
-      if (tried.length >= BACKLOG_MAX_TRIES) return { article: null, rejected, tried };
+      if (tried.length >= maxTries) return { article: null, rejected, tried };
+      // A new article takes ~40-90s; don't start one that can't finish.
+      if (remainingMs() < 90_000) {
+        console.log(`Backlog: ${Math.round(remainingMs() / 1000)}s left, not starting another article this run`);
+        return { article: null, rejected, tried };
+      }
       tried.push(`${type}: ${c.city}, ${c.country} (${c.ids.length})`);
       console.log(`Backlog fallback — ${type} article for ${c.city}, ${c.country} from ${c.ids.length} stored place(s), no Google calls`);
       const result = await createArticle(ctx, type, { city: c.city, country: c.country }, c.ids, 'backlog');
@@ -1766,6 +1811,7 @@ serve(async (req) => {
   // the workflow authenticates with the public anon key (committed in .env,
   // bundled into every visitor's browser), which doesn't gate access at all,
   // so this checks a separate shared secret the workflow sends explicitly.
+  runDeadline = Date.now() + RUN_BUDGET_MS;
   const cronSecret = Deno.env.get('CRON_SHARED_SECRET');
   if (cronSecret && req.headers.get('x-cron-secret') !== cronSecret) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }),
@@ -1843,11 +1889,11 @@ serve(async (req) => {
     }
 
     // Hard monthly budget ceiling, checked once before any live Google call
-    // this run would make — same shared ₪100/month ceiling as
-    // hotel-search/restaurants-search/discover-city (see
+    // this run would make — the shared ₪100/month ceiling (owner, see
     // isMonthlyBudgetExceeded's comment above). Fails closed: if the budget
     // can't be verified, no discovery runs rather than letting Google calls
     // go unaccounted for.
+    const earlyRejected: any[] = [];
     const articleCtx: ArticleCtx = {
       supabase,
       openaiKey: openaiKey || '',
@@ -1857,6 +1903,25 @@ serve(async (req) => {
         ? { clientId: pinterestClientId, clientSecret: pinterestClientSecret, boardId: pinterestBoardId }
         : null,
     };
+
+    // Stored evidence first (owner, 2026-12-17: keep Google spend low). If a
+    // city with enough stored evidence exists, today's article comes from it
+    // and this run makes no Google calls at all. One try only, so a
+    // rejected attempt still leaves time for discovery within the
+    // function's time limit.
+    if (!manualOverride && openaiKey) {
+      const first = await publishFromBacklog(articleCtx, contentType, 1);
+      if (first.article) {
+        return new Response(JSON.stringify({
+          contentType,
+          backlog: first,
+          backlogFirst: true,
+          newArticlePublished: true,
+          rejectedByQualityCheck: first.rejected,
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      earlyRejected.push(...first.rejected);
+    }
 
     if (await isMonthlyBudgetExceeded(supabase)) {
       console.log('🛑 Monthly Google API budget reached — skipping discovery this run');
@@ -1871,7 +1936,7 @@ serve(async (req) => {
         contentType,
         backlog,
         newArticlePublished: !!backlog.article,
-        rejectedByQualityCheck: backlog.rejected,
+        rejectedByQualityCheck: [...earlyRejected, ...backlog.rejected],
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
@@ -1882,14 +1947,17 @@ serve(async (req) => {
     // Bumped 5→8 2026-10-02 alongside TARGET_SUCCESSFUL_CITIES below, so
     // there's enough slack to reach 2 successful cities even if a couple in
     // the rotation yield nothing.
-    const MAX_ATTEMPTS = manualOverride ? 1 : 8;
+    // Lowered 8→4 2026-12-17 (owner: keep Google spend low).
+    const MAX_ATTEMPTS = manualOverride ? 1 : 4;
     // Try to come away with more than one city's worth of fresh real
     // evidence per run instead of stopping the moment the first city in
     // rotation finds anything at all — user asked to maximize daily output.
     // Kept modest (not unbounded) so the shared Google budget doesn't
     // exhaust itself in the first week of the month; manual overrides stay
     // single-shot (the caller asked for exactly one city).
-    const TARGET_SUCCESSFUL_CITIES = manualOverride ? 1 : 2;
+    // Lowered 2→1 2026-12-17 (owner: one article a day, Google spend as low
+    // as possible within the ₪100 monthly budget).
+    const TARGET_SUCCESSFUL_CITIES = 1;
 
     // MIN_FOR_NEW_ARTICLE (module level, above serve) gates new articles.
     const attemptedDestinations: string[] = [];
@@ -1929,6 +1997,10 @@ serve(async (req) => {
     let rotationIdx = 0;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS && results.length < TARGET_SUCCESSFUL_CITIES; attempt++) {
+      if (remainingMs() < 100_000) {
+        console.log(`Discovery: ${Math.round(remainingMs() / 1000)}s left, no further attempts this run`);
+        break;
+      }
       if (!manualOverride) {
         const fromPlan = planCities.shift();
         if (fromPlan && planId) {
@@ -2157,6 +2229,7 @@ serve(async (req) => {
       newArticlePublished: publishedNew || !!backlog?.article,
       // Read by content-pipeline.yml for the Site Agent's daily summary.
       rejectedByQualityCheck: [
+        ...earlyRejected,
         ...results.map((r: any) => r.article?.rejectedByQualityCheck).filter(Boolean),
         ...(backlog?.rejected || []),
       ],

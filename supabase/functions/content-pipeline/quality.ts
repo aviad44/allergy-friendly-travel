@@ -355,6 +355,9 @@ export async function judgeAllergenClaims(
   if (!openaiKey) return { ok: false, error: 'OPENAI_API_KEY not set' };
   try {
     const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+      // Bounded (2026-12-17): a hung call must not run the caller into its
+      // 150s limit. A timeout is a failed fact-check (fails closed).
+      signal: AbortSignal.timeout(40_000),
       method: 'POST',
       headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
