@@ -1,0 +1,104 @@
+// Kit (kit.com, formerly ConvertKit) sync for newsletter subscribers.
+//
+// Added 2026-12-19. Kit is an ADDITIONAL destination: `newsletter_subscribers`
+// stays the source of truth and our own double opt-in (Resend confirmation
+// email -> /newsletter/confirm/) is unchanged. Only an address that has
+// clicked our confirmation link is pushed to Kit, as an `active` subscriber,
+// tagged with where it signed up (e.g. `prague-guide`, `christmas-guide`,
+// `footer`). Nobody ever reaches Kit unconfirmed, so Kit never needs to send
+// a second confirmation email.
+//
+// Inert until the Supabase secret KIT_API_KEY (a Kit v4 API key, Kit ->
+// Settings -> Developer) exists. A Kit failure never fails the visitor's
+// confirm or unsubscribe: it is recorded in `kit_error` and `kit_synced_at`
+// stays null, so the row can be retried (action `kit_sync`).
+//
+// Email addresses are never written to logs.
+
+const KIT_API = "https://api.kit.com/v4";
+const TAG_RE = /^[a-z0-9_-]{1,64}$/;
+
+export function kitConfigured(): boolean {
+  return !!Deno.env.get("KIT_API_KEY");
+}
+
+async function kitFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const key = Deno.env.get("KIT_API_KEY");
+  if (!key) throw new Error("KIT_API_KEY not configured");
+  return await fetch(`${KIT_API}${path}`, {
+    ...init,
+    headers: {
+      "X-Kit-Api-Key": key,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(init.headers ?? {}),
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
+async function expectOk(res: Response, what: string): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  if (!res.ok) {
+    // Kit error bodies describe the problem, never echo the address back in
+    // a way we log here: keep only status + a short slice.
+    throw new Error(`${what}: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Normalizes a stored signup source into a Kit tag name. */
+export function kitTagFor(source: string | null | undefined): string {
+  const s = (source ?? "").trim().toLowerCase();
+  if (!TAG_RE.test(s)) return "website";
+  // Placements that predate per-guide tags.
+  if (s === "article") return "guide";
+  return s;
+}
+
+/**
+ * Adds a confirmed address to Kit as an active subscriber and applies the tag.
+ * Both calls are idempotent on Kit's side (create-subscriber upserts by email,
+ * create-tag returns the existing tag of that name), so a retry is safe.
+ */
+export async function kitSubscribe(email: string, tagName: string): Promise<void> {
+  await expectOk(
+    await kitFetch("/subscribers", {
+      method: "POST",
+      body: JSON.stringify({ email_address: email, state: "active" }),
+    }),
+    "create subscriber",
+  );
+  const tagBody = await expectOk(
+    await kitFetch("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) }),
+    "create tag",
+  );
+  const tagId = (tagBody.tag as { id?: number } | undefined)?.id;
+  if (!tagId) throw new Error("create tag: no id in response");
+  await expectOk(
+    await kitFetch(`/tags/${tagId}/subscribers`, {
+      method: "POST",
+      body: JSON.stringify({ email_address: email }),
+    }),
+    "tag subscriber",
+  );
+}
+
+/** Unsubscribes the address in Kit too, if Kit knows it. */
+export async function kitUnsubscribe(email: string): Promise<void> {
+  const body = await expectOk(
+    await kitFetch(`/subscribers?email_address=${encodeURIComponent(email)}&status=all`),
+    "find subscriber",
+  );
+  const subs = (body.subscribers as Array<{ id: number }> | undefined) ?? [];
+  for (const s of subs) {
+    await expectOk(
+      await kitFetch(`/subscribers/${s.id}/unsubscribe`, { method: "POST", body: "{}" }),
+      "unsubscribe",
+    );
+  }
+}
