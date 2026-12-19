@@ -112,3 +112,10 @@ export async function kitTagId(name: string): Promise<number> {
 
 /** Kit tag that holds only the owner's address: the target of preview sends. */
 export const KIT_PREVIEW_TAG = "owner-copy";
+
+/** Unsubscribes the address in Kit, if Kit knows it. Throws on any failure. */
+export async function kitUnsubscribe(email: string): Promise<void> {
+  const body = await kitFetch(`/subscribers?email_address=${encodeURIComponent(email)}&status=all`);
+  const subs = (body.subscribers as Array<{ id: number }> | undefined) ?? [];
+  for (const s of subs) await kitFetch(`/subscribers/${s.id}/unsubscribe`, { method: "POST", body: "{}" });
+}

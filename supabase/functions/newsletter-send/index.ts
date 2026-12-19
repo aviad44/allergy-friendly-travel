@@ -46,7 +46,9 @@ import {
   kitCreateBroadcast,
   kitEnabled,
   kitTagId,
+  kitUnsubscribe,
 } from "./kit.ts";
+import { flushKitUnsubscribes, pendingKitUnsubscribes, type UnsubDb } from "./unsubscribes.ts";
 
 const RESEND_SEND_URL = "https://api.resend.com/emails";
 const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
@@ -196,8 +198,26 @@ async function sendViaKit(
     skip_reasons: skip,
     blocking_problems: [] as string[],
   };
-  if (opts.dryRun) return json({ ok: true, dry_run: true, would_send: skip.length === 0 && opts.liveSend, ...report });
+  if (opts.dryRun) {
+    const pendingUnsubs = (await pendingKitUnsubscribes(supabase as unknown as UnsubDb)).length;
+    return json({
+      ok: true,
+      dry_run: true,
+      would_send: skip.length === 0 && opts.liveSend,
+      kit_unsubscribes_pending: pendingUnsubs,
+      ...report,
+    });
+  }
   if (skip.length > 0) return json({ ok: true, skipped: skip[0], ...report });
+
+  // Everyone who unsubscribed on the site must be unsubscribed in Kit before
+  // an issue to "all subscribers" exists. Fail closed.
+  const unsubs = await flushKitUnsubscribes(supabase as unknown as UnsubDb, kitUnsubscribe);
+  if (unsubs.failed > 0) {
+    report.blocking_problems.push("kit_unsubscribe_failed");
+    return json({ ok: false, code: "kit_unsubscribe_failed", kit_unsubscribes: unsubs, ...report }, 502);
+  }
+  if (unsubs.done > 0) report.kit_active_subscribers = await kitActiveSubscriberCount();
 
   const { html } = renderNewsletter({
     articles,
@@ -221,7 +241,7 @@ async function sendViaKit(
     subject,
     article_ids: articles.map((a) => a.id),
     status: sendAt ? "scheduled" : "draft",
-    recipients_total: recipients,
+    recipients_total: report.kit_active_subscribers,
     provider: "kit",
     kit_broadcast_id: broadcast.id,
     completed_at: sendAt,
