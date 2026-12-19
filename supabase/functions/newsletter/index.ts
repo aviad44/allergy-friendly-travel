@@ -108,7 +108,7 @@ async function syncToKit(db: Db, row: { id: string; email: string; source: strin
     await kitSubscribe(row.email, kitTagFor(row.source));
     await db
       .from("newsletter_subscribers")
-      .update({ kit_synced_at: new Date().toISOString(), kit_error: null })
+      .update({ kit_synced_at: new Date().toISOString(), kit_unsubscribed_at: null, kit_error: null })
       .eq("id", row.id);
     return true;
   } catch (e) {
@@ -119,15 +119,25 @@ async function syncToKit(db: Db, row: { id: string; email: string; source: strin
   }
 }
 
-/** Best-effort: mirrors an unsubscribe into Kit. Never throws. */
-async function unsubscribeInKit(db: Db, row: { id: string; email: string }): Promise<void> {
-  if (!kitConfigured()) return;
+/**
+ * Mirrors an unsubscribe into Kit. Never throws. On success the row gets
+ * `kit_unsubscribed_at`; on failure it stays null and `newsletter-send`
+ * retries it before the next Kit issue (and won't send while it fails).
+ */
+async function unsubscribeInKit(db: Db, row: { id: string; email: string }): Promise<boolean> {
+  if (!kitConfigured()) return false;
   try {
     await kitUnsubscribe(row.email);
+    await db
+      .from("newsletter_subscribers")
+      .update({ kit_unsubscribed_at: new Date().toISOString(), kit_error: null })
+      .eq("id", row.id);
+    return true;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("newsletter: Kit unsubscribe failed:", msg);
     await db.from("newsletter_subscribers").update({ kit_error: msg.slice(0, 500) }).eq("id", row.id);
+    return false;
   }
 }
 
@@ -417,10 +427,32 @@ serve(async (req) => {
       .is("kit_synced_at", null)
       .limit(200);
     if (error) return json(req, { ok: false, code: "server_error" }, 500);
-    if (dryRun) return json(req, { ok: true, dry_run: true, would_sync: rows?.length ?? 0 });
+    const { data: unsubRows, error: unsubErr } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email")
+      .eq("status", "unsubscribed")
+      .is("kit_unsubscribed_at", null)
+      .limit(1000);
+    if (unsubErr) return json(req, { ok: false, code: "server_error" }, 500);
+    if (dryRun) {
+      return json(req, {
+        ok: true,
+        dry_run: true,
+        would_sync: rows?.length ?? 0,
+        would_unsubscribe: unsubRows?.length ?? 0,
+      });
+    }
     let synced = 0;
     for (const r of rows ?? []) if (await syncToKit(supabase, r)) synced++;
-    return json(req, { ok: true, synced, failed: (rows?.length ?? 0) - synced });
+    let unsubscribed = 0;
+    for (const r of unsubRows ?? []) if (await unsubscribeInKit(supabase, r)) unsubscribed++;
+    return json(req, {
+      ok: true,
+      synced,
+      failed: (rows?.length ?? 0) - synced,
+      unsubscribed,
+      unsubscribe_failed: (unsubRows?.length ?? 0) - unsubscribed,
+    });
   }
 
   return json(req, { ok: false, code: "invalid_action" }, 400);

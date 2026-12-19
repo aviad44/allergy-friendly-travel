@@ -38,7 +38,17 @@ import {
   shortDescription,
   type NewsletterArticle,
 } from "./render.ts";
-import { bodyContent, KIT_SEND_DELAY_MIN, kitActiveSubscriberCount, kitCreateBroadcast, kitEnabled } from "./kit.ts";
+import {
+  bodyContent,
+  KIT_PREVIEW_TAG,
+  KIT_SEND_DELAY_MIN,
+  kitActiveSubscriberCount,
+  kitCreateBroadcast,
+  kitEnabled,
+  kitTagId,
+  kitUnsubscribe,
+} from "./kit.ts";
+import { flushKitUnsubscribes, pendingKitUnsubscribes, type UnsubDb } from "./unsubscribes.ts";
 
 const RESEND_SEND_URL = "https://api.resend.com/emails";
 const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
@@ -188,8 +198,26 @@ async function sendViaKit(
     skip_reasons: skip,
     blocking_problems: [] as string[],
   };
-  if (opts.dryRun) return json({ ok: true, dry_run: true, would_send: skip.length === 0 && opts.liveSend, ...report });
+  if (opts.dryRun) {
+    const pendingUnsubs = (await pendingKitUnsubscribes(supabase as unknown as UnsubDb)).length;
+    return json({
+      ok: true,
+      dry_run: true,
+      would_send: skip.length === 0 && opts.liveSend,
+      kit_unsubscribes_pending: pendingUnsubs,
+      ...report,
+    });
+  }
   if (skip.length > 0) return json({ ok: true, skipped: skip[0], ...report });
+
+  // Everyone who unsubscribed on the site must be unsubscribed in Kit before
+  // an issue to "all subscribers" exists. Fail closed.
+  const unsubs = await flushKitUnsubscribes(supabase as unknown as UnsubDb, kitUnsubscribe);
+  if (unsubs.failed > 0) {
+    report.blocking_problems.push("kit_unsubscribe_failed");
+    return json({ ok: false, code: "kit_unsubscribe_failed", kit_unsubscribes: unsubs, ...report }, 502);
+  }
+  if (unsubs.done > 0) report.kit_active_subscribers = await kitActiveSubscriberCount();
 
   const { html } = renderNewsletter({
     articles,
@@ -213,7 +241,7 @@ async function sendViaKit(
     subject,
     article_ids: articles.map((a) => a.id),
     status: sendAt ? "scheduled" : "draft",
-    recipients_total: recipients,
+    recipients_total: report.kit_active_subscribers,
     provider: "kit",
     kit_broadcast_id: broadcast.id,
     completed_at: sendAt,
@@ -253,7 +281,7 @@ serve(async (req) => {
   } catch {
     body = {};
   }
-  const mode = body.mode === "test" ? "test" : "send";
+  const mode = body.mode === "test" ? "test" : body.mode === "preview" ? "preview" : "send";
   const dryRun = body.dry_run === true;
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -312,6 +340,36 @@ serve(async (req) => {
         return json({ ok: false, code: "send_failed" }, 502);
       }
       return json({ ok: true, mode, sent_to_one_address: true, ...preview });
+    }
+
+    // ====================================================== kit preview
+    // The next issue, sent through Kit ONLY to subscribers tagged
+    // KIT_PREVIEW_TAG (the owner), from Kit's default sender. Not recorded
+    // in newsletter_issues, so it doesn't consume articles or the schedule.
+    if (mode === "preview") {
+      if (!kitEnabled()) return json({ ok: false, code: "kit_not_configured" }, 503);
+      const since = new Date(Date.now() - KIT_ARTICLE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      let articles = await pickArticles(supabase, false, since);
+      if (articles.length === 0) articles = await pickArticles(supabase, true);
+      if (articles.length === 0) return json({ ok: false, code: "no_articles" }, 409);
+      const subject = `[Preview] ${buildSubject(articles)}`;
+      const preview = {
+        mode,
+        subject,
+        tag: KIT_PREVIEW_TAG,
+        articles: articles.map((a) => ({ title: a.title, url: articleUrl(a, campaign) })),
+      };
+      if (dryRun) return json({ ok: true, dry_run: true, ...preview });
+      const { html } = renderNewsletter({ articles, unsubscribeUrl: "", postalAddress: "", campaign, footer: false });
+      const broadcast = await kitCreateBroadcast({
+        subject,
+        previewText: shortDescription(articles[0].meta_description, 140) || "New allergy-friendly travel guides",
+        description: `Preview ${campaign}`,
+        content: bodyContent(html),
+        sendAt: new Date(Date.now() + 3 * 60 * 1000).toISOString(),
+        tagId: await kitTagId(KIT_PREVIEW_TAG),
+      });
+      return json({ ok: true, kit_broadcast_id: broadcast.id, kit_status: broadcast.status, send_at: broadcast.send_at, ...preview });
     }
 
     // ================================================================ kit
