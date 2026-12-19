@@ -127,7 +127,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   workflow (`dry_run` defaults to true; `mode=test` + `to` emails ONE preview).
   `newsletter` is deployed `verify_jwt=false` (mail clients call its
   one-click unsubscribe without our anon key; the per-subscriber token is the
-  credential). Never put subscriber emails in logs or in repo files.
+  credential). Never put subscriber emails in logs or in repo files. Each guide's newsletter title/summary come from `seo_articles.newsletter_title`/`newsletter_summary` (neutral city line when empty; `newsletter_skip` leaves it out), never from the Google title/meta description: they describe what guests reported and never promise a place suits an allergy (owner, 2026-12-19).
 - **SEO + GEO agent** (`seo-geo-agent`, called by the Site Agent: `mode=daily`
   after publishing, `mode=weekly` on the Monday reports run after
   `gsc-report`): site-file checks, recent-article audit, Google indexing

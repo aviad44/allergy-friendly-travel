@@ -103,7 +103,9 @@ export const HotelCard = ({
           {features.map((feature, index) => (
             <span 
               key={index} 
-              className="text-xs bg-primary/5 text-primary/80 px-2 py-0.5 rounded-full flex items-center"
+              className={`text-xs px-2 py-0.5 rounded-full flex items-center ${
+                feature.startsWith('⚠️') ? 'bg-amber-100 text-amber-900 font-medium' : 'bg-primary/5 text-primary/80'
+              }`}
             >
               {feature}
             </span>

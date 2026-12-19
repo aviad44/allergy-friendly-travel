@@ -29,6 +29,10 @@ const cases = [
   ['negative', 'The Westin Miyako Kyoto', 'The only downside for us was that my husband is gluten free, but the restaurants had very limited options to accommodate, that could probably be quite easily remedied with things like using tamari rather than soy sauce etc. the breakfast however was well labelled for allergens so he had enough op...'],
 
   // Negative: only a complaint.
+  // Buenos Aires, owner review 2026-12-19: both used to be "positive".
+  ['negative', 'Intersur Recoleta', 'For breakfast gluten free options are few so for celiac would advise to go to a different place for meals / breakfast. Non celiac options have good variety.'],
+  ['negative', 'Scala Hotel Buenos Aires', 'I am celiac. At breakfast I explained I al celiac and they failed to give me eggs cooked carefully.'],
+  ['positive', 'Villa Mystique', 'The breakfast options were limited, though it was nice to see gluten-free bread available.'],
   ['negative', 'Hotel Granvia Kyoto', 'Although there were allergen markers on some buffet items, on many there were none. And they did not have gluten free bread available due to a rather rude “out of stock” declaration by the restaurant staff.'],
   ['negative', 'The Hotel @ New York City', 'Only bread products and boiled eggs, plus a couple of pieces of fruit on offer, nothing really for anyone with a gluten allergy.'],
   ['negative', 'Radisson Blu Hotel, Lyon', 'Unfortunately, the breakfast was a major disappointment for me as someone who needs to eat gluten-free. Even after I raised the issue, the gluten-free sign was left displayed.'],
