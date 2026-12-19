@@ -20,6 +20,9 @@
 
 export const SITE_URL = "https://www.allergy-free-travel.com";
 export const MAX_ARTICLES_PER_ISSUE = 5;
+/** Owner's WhatsApp channel (2026-12-19): one line above the footer of every issue. */
+export const WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbEBxOf8vd1IejJMPx00";
+export const WHATSAPP_LINE = "Prefer WhatsApp? Join the Allergy-Free Travel channel for one short tip a week:";
 
 export interface NewsletterArticle {
   id: string;
@@ -328,6 +331,9 @@ export function renderNewsletter(opts: RenderOptions): { html: string; text: str
       ${featuredCard(lead, campaign)}
       ${sectionLabel}
       ${items}
+      <tr><td align="center" style="padding:18px 24px 22px;border-top:1px solid #eef3f1;font:13px/1.6 ${SANS};color:#556963">
+        ${escapeHtml(WHATSAPP_LINE)}<br><a href="${WHATSAPP_CHANNEL_URL}" style="color:${GREEN};font-weight:600;text-decoration:underline">Join on WhatsApp</a>
+      </td></tr>
       <tr><td align="center" style="background:#f8fbfa;border-top:1px solid #eef3f1;padding:24px;font:12px/1.6 ${SANS};color:#748781">
         You're receiving this because you subscribed at <a href="${home}" style="color:${GREEN};font-weight:600">allergy-free-travel.com</a> and confirmed your email address.${opts.footer === false ? "" : `<br>
         <a href="${unsub}" style="color:#748781;text-decoration:underline">Unsubscribe</a><br><br>
@@ -345,7 +351,7 @@ export function renderNewsletter(opts: RenderOptions): { html: string; text: str
     })
     .join("\n\n");
   const text =
-    `Allergy-Free Travel - ${labels.badge}\n${labels.tagline}\n\n${textBlocks}\n\n--\n` +
+    `Allergy-Free Travel - ${labels.badge}\n${labels.tagline}\n\n${textBlocks}\n\n${WHATSAPP_LINE}\n${WHATSAPP_CHANNEL_URL}\n\n--\n` +
     `You're receiving this because you subscribed at allergy-free-travel.com and confirmed your email address.\n` +
     (opts.footer === false ? "" : `Unsubscribe: ${unsubscribeUrl}\n\n${postalAddress.trim()}\n`);
 
