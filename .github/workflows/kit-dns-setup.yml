@@ -1,0 +1,43 @@
+name: One-off - Kit sending domain DNS
+
+# Temporary (2026-12-19): adds the DNS records Kit asked for to verify
+# allergy-free-travel.com as a sending domain (owner asked Claude to do it).
+# Idempotent: a record whose name+type already exists is left as it is and
+# reported. Touches no MX/SPF/other mail records. Runs only on pushes to this
+# branch; the branch is deleted after use.
+on:
+  push:
+    branches: [claude/kit-dns-setup]
+
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add Kit records in Netlify DNS
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          API=https://api.netlify.com/api/v1
+          H="Authorization: Bearer $NETLIFY_AUTH_TOKEN"
+          ZONE=$(curl -fsS -H "$H" "$API/dns_zones" | jq -r '.[] | select(.name=="allergy-free-travel.com") | .id')
+          [ -n "$ZONE" ] || { echo "::error::No Netlify DNS zone for allergy-free-travel.com"; exit 1; }
+          curl -fsS -H "$H" "$API/dns_zones/$ZONE/dns_records" > records.json
+          echo "Existing records (types/names only):"
+          jq -r '.[] | "\(.type)\t\(.hostname)"' records.json | sort
+          add() {
+            local type="$1" host="$2" value="$3"
+            local existing
+            existing=$(jq -r --arg t "$type" --arg h "$host" '.[] | select(.type==$t and .hostname==$h) | .value' records.json)
+            if [ -n "$existing" ]; then
+              echo "SKIP $type $host (already exists: $existing)"
+              return
+            fi
+            curl -fsS -X POST -H "$H" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg t "$type" --arg h "$host" --arg v "$value" '{type:$t,hostname:$h,value:$v,ttl:3600}')" \
+              "$API/dns_zones/$ZONE/dns_records" | jq -r '"ADDED \(.type) \(.hostname) -> \(.value)"'
+          }
+          add CNAME ckespa.allergy-free-travel.com spf.dm-f94be6303cfa26ee.sg7.convertkit.com
+          add CNAME cka._domainkey.allergy-free-travel.com dkim.dm-c5880b995e41c71f.sg7.convertkit.com
+          add CNAME cka2._domainkey.allergy-free-travel.com dkim2.dm-730d70a43ec17d3c.sg7.convertkit.com
+          add TXT _dmarc.allergy-free-travel.com "v=DMARC1; p=none;"
