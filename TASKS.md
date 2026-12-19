@@ -478,6 +478,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## UX
 
+- [x] WhatsApp channel invite in the footer and at the end of every guide (owner, 2026-12-19)
+  - RATIONALE: The owner opened a WhatsApp channel with one tip a week and wants visitors to find it without a popup or banner.
+  - HOW-TO: `src/components/newsletter/WhatsAppChannelLink.tsx` (one small muted line, new tab, GA4 `whatsapp_channel_click`), URL in `src/constants/whatsapp.ts`. Placed under the footer email signup, under the guide email signup in `ArticleDetail`, and in the same spot in `RestaurantDetail` (which has no email signup).
+  - DoD: Line visible in all three places on an iPhone-size screen with no horizontal scroll; email signup unchanged.
+
 - [x] Show the 404 page for unknown URLs instead of a blank page
   - RATIONALE: `NotFound` was imported in `App.tsx` but never routed, so every URL without a matching route rendered a completely blank page. Found when a visitor holding the previous deploy's cached `index.html` opened a brand-new route (`/newsletter/confirm/`) right after it shipped.
   - HOW-TO: Added `<Route path="*" element={<NotFound />} />` as the last route inside the `MainLayout` route in `src/App.tsx`.

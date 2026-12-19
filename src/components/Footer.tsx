@@ -6,6 +6,7 @@ import { isAffiliateActive } from "@/utils/bookingAffiliate";
 import { isAmazonActive, isSafetyWingActive } from "@/constants/affiliates";
 import { NEWSLETTER_ENABLED } from "@/constants/newsletter";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -107,14 +108,11 @@ export const Footer = () => {
           </div>
         </div>
 
-        {NEWSLETTER_ENABLED && (
-          <>
-            <Separator className="my-6" />
-            <div className="max-w-xl">
-              <NewsletterSignup source="footer" variant="compact" />
-            </div>
-          </>
-        )}
+        <Separator className="my-6" />
+        <div className="max-w-xl">
+          {NEWSLETTER_ENABLED && <NewsletterSignup source="footer" variant="compact" />}
+          <WhatsAppChannelLink placement="footer" className={NEWSLETTER_ENABLED ? "mt-3" : ""} />
+        </div>
 
         <Separator className="my-6" />
 
