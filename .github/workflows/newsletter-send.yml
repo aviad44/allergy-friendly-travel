@@ -37,11 +37,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'send = what the schedule does; test = email ONE preview to the address below (records nothing).'
+        description: 'send = what the schedule does; test = email ONE preview to the address below via Resend (records nothing); preview = the next issue through Kit to the owner-copy tag only (records nothing).'
         type: choice
         options:
           - send
           - test
+          - preview
         default: send
       dry_run:
         description: 'Only report readiness + preview (articles, subject, recipient count); send nothing, change nothing.'

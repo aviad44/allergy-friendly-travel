@@ -65,6 +65,8 @@ export async function kitCreateBroadcast(opts: {
   description: string;
   content: string;
   sendAt: string | null;
+  /** Only subscribers with this Kit tag id get it (preview); omitted = everyone. */
+  tagId?: number;
 }): Promise<KitBroadcast> {
   const nowIso = new Date().toISOString();
   const body = await kitFetch("/broadcasts", {
@@ -77,10 +79,20 @@ export async function kitCreateBroadcast(opts: {
       public: false,
       published_at: opts.sendAt ?? nowIso,
       send_at: opts.sendAt,
+      ...(opts.tagId ? { subscriber_filter: [{ all: [{ type: "tag", ids: [opts.tagId] }] }] } : {}),
     }),
   });
   const b = body.broadcast as KitBroadcast | undefined;
   if (!b?.id) throw new Error("Kit: no broadcast in response");
+  if (opts.tagId) {
+    // Fail closed: a preview must never reach the whole list. If Kit didn't
+    // keep the tag filter, delete the broadcast before its send time.
+    const filter = JSON.stringify((body.broadcast as Record<string, unknown>).subscriber_filter ?? null);
+    if (!filter.includes(String(opts.tagId))) {
+      await kitFetch(`/broadcasts/${b.id}`, { method: "DELETE" }).catch(() => {});
+      throw new Error("Kit: tag filter not applied; preview broadcast deleted");
+    }
+  }
   return { id: b.id, status: b.status, send_at: b.send_at };
 }
 
@@ -89,3 +101,14 @@ export function bodyContent(html: string): string {
   const m = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
   return (m ? m[1] : html).trim();
 }
+
+/** Tag id for a tag name (Kit returns the existing tag if it already exists). */
+export async function kitTagId(name: string): Promise<number> {
+  const body = await kitFetch("/tags", { method: "POST", body: JSON.stringify({ name }) });
+  const id = (body.tag as { id?: number } | undefined)?.id;
+  if (!id) throw new Error("Kit: no tag in response");
+  return id;
+}
+
+/** Kit tag that holds only the owner's address: the target of preview sends. */
+export const KIT_PREVIEW_TAG = "owner-copy";
