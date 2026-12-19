@@ -830,6 +830,18 @@ async function publishToPinterest(
 // nothing and the Site Agent summary fails with "No new article today"
 // (budget reached): that is the signal to ask the owner.
 const MONTHLY_BUDGET_ILS = 100;
+// One-month exception (owner approved 2026-12-19 on a decision card): for
+// December 2026 only, up to ₪170 so an article goes up every day until
+// 31.12 (stored evidence ran out on 19.12). Spending stops at ₪170 itself,
+// not at 90% of it. From 2027-01-01 this table no longer matches and the
+// ₪100 ceiling (with its 90% margin) applies again automatically.
+const MONTHLY_BUDGET_OVERRIDES: Record<string, number> = { '2026-12': 170 };
+function budgetForThisMonth(): { limitIls: number; tripAtIls: number } {
+  const override = MONTHLY_BUDGET_OVERRIDES[new Date().toISOString().slice(0, 7)];
+  return override
+    ? { limitIls: override, tripAtIls: override }
+    : { limitIls: MONTHLY_BUDGET_ILS, tripAtIls: MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN };
+}
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -854,9 +866,10 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
     const costIls = totalCalls * COST_PER_CALL_ILS;
-    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${MONTHLY_BUDGET_ILS}`);
+    const budget = budgetForThisMonth();
+    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${budget.limitIls} (stops at ₪${budget.tripAtIls.toFixed(0)})`);
 
-    return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
+    return costIls >= budget.tripAtIls;
   } catch (err) {
     console.log('⚠️ Budget check threw, failing closed:', err);
     return true;
