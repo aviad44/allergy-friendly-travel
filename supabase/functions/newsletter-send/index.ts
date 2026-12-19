@@ -35,8 +35,10 @@ import {
   buildSubject,
   isSendableArticle,
   renderNewsletter,
+  shortDescription,
   type NewsletterArticle,
 } from "./render.ts";
+import { bodyContent, KIT_SEND_DELAY_MIN, kitActiveSubscriberCount, kitCreateBroadcast, kitEnabled } from "./kit.ts";
 
 const RESEND_SEND_URL = "https://api.resend.com/emails";
 const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
@@ -45,6 +47,9 @@ const BATCH_DELAY_MS = 600; // stay under Resend's default 2 requests/second
 const RUN_TIME_BUDGET_MS = 110_000; // Edge Functions are cut off at 150s
 const DEFAULT_MAX_RECIPIENTS = 100;
 const MIN_DAYS_BETWEEN_ISSUES = 5;
+/** Kit path: an issue needs at least this many guides published in the last KIT_ARTICLE_WINDOW_DAYS, else the week is skipped. */
+const KIT_MIN_ARTICLES = 3;
+const KIT_ARTICLE_WINDOW_DAYS = 8;
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000;
 const POSTAL_PLACEHOLDER = "[Postal address not configured yet - test email only]";
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
@@ -117,7 +122,11 @@ async function withLocations(supabase: Supabase, rows: ArticleRow[]): Promise<Ne
 }
 
 /** Newest published articles that no earlier issue contained. */
-async function pickArticles(supabase: Supabase, fallbackToNewest: boolean): Promise<NewsletterArticle[]> {
+async function pickArticles(
+  supabase: Supabase,
+  fallbackToNewest: boolean,
+  publishedSince?: string,
+): Promise<NewsletterArticle[]> {
   const issues = await fetchAll<{ article_ids: string[] }>((f, t) =>
     supabase.from("newsletter_issues").select("article_ids").range(f, t)
   );
@@ -128,6 +137,7 @@ async function pickArticles(supabase: Supabase, fallbackToNewest: boolean): Prom
     .select(ARTICLE_COLUMNS)
     .eq("status", "published")
     .not("slug", "is", null)
+    .gte("published_at", publishedSince ?? "1970-01-01T00:00:00Z")
     .order("published_at", { ascending: false })
     .limit(80);
   if (error) throw new Error(error.message);
@@ -136,6 +146,87 @@ async function pickArticles(supabase: Supabase, fallbackToNewest: boolean): Prom
   const fresh = sendable.filter((a) => !used.has(a.id)).slice(0, MAX_ARTICLES_PER_ISSUE);
   const chosen = fresh.length > 0 || !fallbackToNewest ? fresh : sendable.slice(0, MAX_ARTICLES_PER_ISSUE);
   return await withLocations(supabase, chosen);
+}
+
+/**
+ * Weekly issue through Kit (see kit.ts). Same rules as the Resend path for
+ * content (newest published articles no earlier issue contained, real
+ * title/description/link only) and the same NEWSLETTER_LIVE_SEND switch,
+ * which here decides between "scheduled" and "saved as a draft in Kit".
+ */
+async function sendViaKit(
+  supabase: Supabase,
+  opts: { dryRun: boolean; liveSend: boolean; campaign: string },
+): Promise<Response> {
+  const now = Date.now();
+  const { data: latest, error: latestErr } = await supabase
+    .from("newsletter_issues")
+    .select("id, created_at")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latestErr) throw new Error(latestErr.message);
+  const latestAge = latest ? now - new Date(latest.created_at).getTime() : Infinity;
+
+  const since = new Date(now - KIT_ARTICLE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const articles = await pickArticles(supabase, false, since);
+  const recipients = await kitActiveSubscriberCount();
+
+  const skip: string[] = [];
+  if (latestAge < MIN_DAYS_BETWEEN_ISSUES * 24 * 60 * 60 * 1000) skip.push("recent_issue");
+  if (articles.length < KIT_MIN_ARTICLES) skip.push("too_few_new_articles");
+  if (recipients === 0) skip.push("no_active_subscribers");
+
+  const subject = articles.length ? buildSubject(articles) : null;
+  const report = {
+    provider: "kit",
+    mode: opts.liveSend ? "send" : "draft",
+    subject,
+    articles: articles.map((a) => ({ title: a.title, url: articleUrl(a, opts.campaign) })),
+    kit_active_subscribers: recipients,
+    min_articles: KIT_MIN_ARTICLES,
+    skip_reasons: skip,
+    blocking_problems: [] as string[],
+  };
+  if (opts.dryRun) return json({ ok: true, dry_run: true, would_send: skip.length === 0 && opts.liveSend, ...report });
+  if (skip.length > 0) return json({ ok: true, skipped: skip[0], ...report });
+
+  const { html } = renderNewsletter({
+    articles,
+    unsubscribeUrl: "",
+    postalAddress: "",
+    campaign: opts.campaign,
+    footer: false,
+  });
+  const sendAt = opts.liveSend ? new Date(now + KIT_SEND_DELAY_MIN * 60 * 1000).toISOString() : null;
+  const broadcast = await kitCreateBroadcast({
+    subject: subject as string,
+    previewText: shortDescription(articles[0].meta_description, 140) || "New allergy-friendly travel guides",
+    description: `Weekly newsletter ${opts.campaign}`,
+    content: bodyContent(html),
+    sendAt,
+  });
+
+  // Recorded even for a draft, so the same articles aren't picked again and
+  // MIN_DAYS_BETWEEN_ISSUES applies.
+  const { error: insErr } = await supabase.from("newsletter_issues").insert({
+    subject,
+    article_ids: articles.map((a) => a.id),
+    status: sendAt ? "scheduled" : "draft",
+    recipients_total: recipients,
+    provider: "kit",
+    kit_broadcast_id: broadcast.id,
+    completed_at: sendAt,
+  });
+  if (insErr) console.error("newsletter-send: Kit issue created but not recorded:", insErr.message);
+
+  return json({
+    ok: true,
+    kit_broadcast_id: broadcast.id,
+    kit_status: broadcast.status,
+    send_at: broadcast.send_at,
+    ...report,
+  });
 }
 
 function oneClickUnsubscribeUrl(token: string): string {
@@ -222,6 +313,9 @@ serve(async (req) => {
       }
       return json({ ok: true, mode, sent_to_one_address: true, ...preview });
     }
+
+    // ================================================================ kit
+    if (kitEnabled()) return await sendViaKit(supabase, { dryRun, liveSend, campaign });
 
     // =============================================================== send
     const now = Date.now();

@@ -3,7 +3,10 @@ name: Newsletter (weekly)
 # Calls the newsletter-send Supabase Edge Function once a week. The function
 # builds the issue from the newest published articles that no earlier issue
 # contained (real titles/descriptions/links only), then emails every confirmed
-# subscriber via Resend. All secrets live in Supabase, not here.
+# subscriber. Since 2026-12-19 it goes through Kit (one Kit broadcast per
+# issue, Kit holds the list) whenever the Supabase secret KIT_API_KEY exists;
+# the old Resend path runs only with NEWSLETTER_PROVIDER=resend, so the list
+# can't get an issue twice. All secrets live in Supabase, not here.
 #
 # Send time: Tuesday 15:00 UTC. Research summary (see CHANGELOG 2026-11-16):
 # Tuesday has the best or near-best open rates in most studies and ~10:00

@@ -160,6 +160,12 @@ export interface RenderOptions {
    * featured card; "lines": one list with a clearly visible divider line.
    */
   listStyle?: "cards" | "lines";
+  /**
+   * false: leave out our unsubscribe link and postal address. Used for Kit,
+   * whose email template adds its own unsubscribe link and the account's
+   * address to every broadcast (two footers would confuse readers).
+   */
+  footer?: boolean;
 }
 
 /**
@@ -296,9 +302,9 @@ export function renderNewsletter(opts: RenderOptions): { html: string; text: str
       ${sectionLabel}
       ${items}
       <tr><td align="center" style="background:#f8fbfa;border-top:1px solid #eef3f1;padding:24px;font:12px/1.6 ${SANS};color:#748781">
-        You're receiving this because you subscribed at <a href="${home}" style="color:${GREEN};font-weight:600">allergy-free-travel.com</a> and confirmed your email address.<br>
+        You're receiving this because you subscribed at <a href="${home}" style="color:${GREEN};font-weight:600">allergy-free-travel.com</a> and confirmed your email address.${opts.footer === false ? "" : `<br>
         <a href="${unsub}" style="color:#748781;text-decoration:underline">Unsubscribe</a><br><br>
-        ${address}
+        ${address}`}
       </td></tr>
     </table>
   </td></tr></table>
@@ -314,7 +320,7 @@ export function renderNewsletter(opts: RenderOptions): { html: string; text: str
   const text =
     `Allergy-Free Travel - ${labels.badge}\n${labels.tagline}\n\n${textBlocks}\n\n--\n` +
     `You're receiving this because you subscribed at allergy-free-travel.com and confirmed your email address.\n` +
-    `Unsubscribe: ${unsubscribeUrl}\n\n${postalAddress.trim()}\n`;
+    (opts.footer === false ? "" : `Unsubscribe: ${unsubscribeUrl}\n\n${postalAddress.trim()}\n`);
 
   return { html, text };
 }

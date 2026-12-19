@@ -1,0 +1,3 @@
+[
+ "https://embuxlxugjkjgsusrmlx.supabase.co/rest/v1/seo_articles?select=title%2Cslug%2Cmeta_description%2Ccontent_markdown%2Chotel_ids%2Cpublished_at%2Cupdated_at%2Chero_image_url%2Chero_image_credit&slug=eq.prague-christmas-markets-allergy-friendly-hotels&status=eq.published&content_type=eq.hotel&limit=1"
+]
