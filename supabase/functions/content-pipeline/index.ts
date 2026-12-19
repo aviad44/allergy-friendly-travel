@@ -1785,6 +1785,21 @@ async function findBacklogCities(
   return out;
 }
 
+async function cityHasArticle(supabase: any, contentType: 'hotel' | 'restaurant', city: string): Promise<boolean> {
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const idsCol = contentType === 'hotel' ? 'hotel_ids' : 'restaurant_ids';
+  const { data: places } = await supabase.from(table).select('id').eq('city', city).limit(1000);
+  const ids = (places || []).map((p: any) => p.id);
+  if (!ids.length) return false;
+  const { data: existing } = await supabase
+    .from('seo_articles')
+    .select('id')
+    .in('status', ['published', 'pending_review'])
+    .overlaps(idsCol, ids)
+    .limit(1);
+  return (existing || []).length > 0;
+}
+
 async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant', maxTries = BACKLOG_MAX_TRIES): Promise<{ article: any; rejected: any[]; tried: string[] }> {
   const tried: string[] = [];
   const rejected: any[] = [];
@@ -2015,16 +2030,34 @@ serve(async (req) => {
         break;
       }
       if (!manualOverride) {
-        const fromPlan = planCities.shift();
-        if (fromPlan && planId) {
-          destination = { city: fromPlan.city, country: fromPlan.country };
-          planCitiesUsed.push(fromPlan.city);
-          planTried = [...planTried, { type: contentType, city: fromPlan.city, at: new Date().toISOString() }];
-          await supabase.from('content_plan_weekly').update({ tried_cities: planTried }).eq('id', planId);
-          console.log(`Weekly plan pick: ${fromPlan.city} (${(fromPlan.reasons || []).join('; ')})`);
-        } else {
-          destination = DESTINATIONS[(baseCount + rotationIdx) % DESTINATIONS.length];
-          rotationIdx++;
+        // Spend Google calls only where a NEW article can come out (owner,
+        // 2026-12-19: one new article a day within a tight budget). On 19.12
+        // two of three paid attempts went to cities that already had a
+        // guide (Rome, San Francisco) and only added places to it. Cities
+        // whose guide of this type already exists are skipped here, before
+        // any Google call; skipping doesn't use up an attempt.
+        let picked = false;
+        for (let skip = 0; skip < 60 && !picked; skip++) {
+          const fromPlan = planCities.shift();
+          if (fromPlan && planId) {
+            destination = { city: fromPlan.city, country: fromPlan.country };
+            planCitiesUsed.push(fromPlan.city);
+            planTried = [...planTried, { type: contentType, city: fromPlan.city, at: new Date().toISOString() }];
+            await supabase.from('content_plan_weekly').update({ tried_cities: planTried }).eq('id', planId);
+            console.log(`Weekly plan pick: ${fromPlan.city} (${(fromPlan.reasons || []).join('; ')})`);
+          } else {
+            destination = DESTINATIONS[(baseCount + rotationIdx) % DESTINATIONS.length];
+            rotationIdx++;
+          }
+          if (await cityHasArticle(supabase, contentType, destination!.city)) {
+            console.log(`Skipping ${destination!.city}: it already has a ${contentType} guide (no Google calls spent)`);
+            continue;
+          }
+          picked = true;
+        }
+        if (!picked) {
+          console.log('No city without a guide found in the plan or rotation this run');
+          break;
         }
       }
       console.log(`Pipeline run — ${contentType} — destination: ${destination!.city}, ${destination!.country} (attempt ${attempt + 1}/${MAX_ATTEMPTS}, ${results.length}/${TARGET_SUCCESSFUL_CITIES} cities so far)`);
