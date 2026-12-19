@@ -33,6 +33,7 @@ import {
   SITE_URL,
   articleUrl,
   buildSubject,
+  newsletterCopy,
   isSendableArticle,
   renderNewsletter,
   shortDescription,
@@ -64,9 +65,13 @@ const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000;
 const POSTAL_PLACEHOLDER = "[Postal address not configured yet - test email only]";
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
 const ARTICLE_COLUMNS =
-  "id, title, slug, content_type, meta_description, hero_image_url, hero_image_credit, published_at, hotel_ids, restaurant_ids";
+  "id, title, slug, content_type, meta_description, hero_image_url, hero_image_credit, published_at, hotel_ids, restaurant_ids, newsletter_title, newsletter_summary, newsletter_skip";
 
-type ArticleRow = NewsletterArticle & { hotel_ids: string[] | null; restaurant_ids: string[] | null };
+type ArticleRow = NewsletterArticle & {
+  hotel_ids: string[] | null;
+  restaurant_ids: string[] | null;
+  newsletter_skip?: boolean | null;
+};
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -126,8 +131,11 @@ async function withLocations(supabase: Supabase, rows: ArticleRow[]): Promise<Ne
   return rows.map((r) => {
     const placeId = r.content_type === "restaurant" ? r.restaurant_ids?.[0] : r.hotel_ids?.[0];
     // deno-lint-ignore no-unused-vars
-    const { hotel_ids, restaurant_ids, ...article } = r;
-    return { ...article, location: placeId ? label.get(placeId) ?? null : null };
+    const { hotel_ids, restaurant_ids, newsletter_skip, ...article } = r;
+    const withLoc = { ...article, location: placeId ? label.get(placeId) ?? null : null };
+    // The email shows newsletter copy, never the Google title/description.
+    const copy = newsletterCopy(withLoc);
+    return { ...withLoc, title: copy.title, meta_description: copy.summary };
   });
 }
 
@@ -152,7 +160,8 @@ async function pickArticles(
     .limit(80);
   if (error) throw new Error(error.message);
 
-  const sendable = ((data ?? []) as ArticleRow[]).filter(isSendableArticle);
+  // newsletter_skip: the owner left this guide out of the newsletter.
+  const sendable = ((data ?? []) as ArticleRow[]).filter((a) => isSendableArticle(a) && !a.newsletter_skip);
   const fresh = sendable.filter((a) => !used.has(a.id)).slice(0, MAX_ARTICLES_PER_ISSUE);
   const chosen = fresh.length > 0 || !fallbackToNewest ? fresh : sendable.slice(0, MAX_ARTICLES_PER_ISSUE);
   return await withLocations(supabase, chosen);

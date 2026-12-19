@@ -44,6 +44,10 @@ const WARNING_RES: RegExp[] = [
   /\b(same|shared|common)\b[^.!?]{0,40}\b(equipment|toasters?|fryers?|grills?|waffle|irons?|utensils|tongs|surfaces?|oil|boards?)\b/i,
   /\bused\b[^.!?]{0,20}\b(on|for|with)\b[^.!?]{0,15}\b(regular|normal|wheat|ordinary)\b/i,
   new RegExp(`\\b(wouldn${A}?t|would not|don${A}?t|do not|didn${A}?t|did not)\\s+(use|trust|risk|feel safe)\\b`, 'i'),
+  // A celiac guest's failed request (Scala Hotel Buenos Aires, 2026-12-19).
+  /\bfailed to\b/i,
+  // Advises celiac guests to eat elsewhere (Intersur Recoleta, 2026-12-19).
+  /\b(advis|recommend|suggest)\w*\b[^.!?]{0,60}\b(different|another|other)\s+(place|hotel|restaurant)s?\b|\b(go|eat) elsewhere\b/i,
 ];
 // "Cross-contamination" is a warning unless the sentence says it was handled.
 const CROSS_RE = /cross[- ]?contaminat\w*/i;
@@ -57,6 +61,9 @@ const NEGATIVE_RES: RegExp[] = [
   /\b(no|not|never|nothing|none)\b[^.!?]{0,30}(gluten|\bgf\b|celiac|coeliac)/i,
   new RegExp(`\\b(didn${A}?t|did not|don${A}?t|doesn${A}?t|couldn${A}?t|could not|can${A}?t|cannot|wasn${A}?t|weren${A}?t)\\s+(have|offer|provide|accommodate|cater|serve|get)\\b`, 'i'),
   /\b(out of stock|ran out of|very limited|limited options|lack(ed|ing)?|disappoint\w*|unfortunately|downside)\b/i,
+  // "gluten free options are few" (Intersur Recoleta). Needs the gluten words
+  // first, so "breakfast options were limited, but GF bread" stays an option.
+  /(gluten[- ]?free|\bgf\b|celiac|coeliac)\s+(options?|choices?|items?|selection)\s+(are|were|is|was)\s+(very\s+)?(few|scarce|minimal|limited|poor)\b/i,
 ];
 // General context, not a complaint about this hotel ("it's not easy to find
 // gluten-free options in Japan", "so rare to be found in France").
@@ -77,6 +84,8 @@ const NEUTRAL_RE = new RegExp([
   '\\bplaces in\\b', 'minute walk', '\\beat out\\b', 'your own breakfast',
   '\\badvertis\\w*', 'website says', `\\b(we|i)${A}?d? (requested|asked (for|about))\\b`, '\\b(we|i) (requested|asked (for|about))\\b',
   '\\bchose (the|this)\\b', '\\bpicked (it|this)\\b',
+  // "Non celiac options have good variety": about food that is NOT gluten-free.
+  '\\bnon[- ]?(celiac|coeliac|gluten[- ]?free|gf)\\b',
 ].join('|'), 'i');
 
 // Describes a gluten-free option / accommodation at the hotel.

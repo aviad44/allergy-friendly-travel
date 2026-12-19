@@ -66,7 +66,7 @@ const ALLERGEN_FEATURE_LABELS: Record<string, string> = {
 const GLUTEN_TAG_BY_VERDICT: Record<string, string | null> = {
   positive: "🌾 Gluten-free options (guest-reported)",
   mixed: "⚠️ Gluten-free: mixed guest report, read the review",
-  negative: "⚠️ Gluten-free: guest reported a cross-contamination problem",
+  negative: "⚠️ Celiac / gluten-free: guest reported a problem, read the review",
   none: null,
 };
 
@@ -159,7 +159,13 @@ const ArticleDetail = () => {
               ? [...new Set(allergens.map((a) => allergenTag(a.allergen_type, a.notes || quote)).filter((t): t is string => !!t))]
               : ['✅ Allergy-conscious reviews from real guests'];
 
-            if (hotel.allergy_score) {
+            // No positive score next to a guest's warning (owner review
+            // 2026-12-19, Scala / Intersur Buenos Aires: "3.8/5" beside a
+            // celiac guest's problem report).
+            const hasGlutenWarning = allergens.some(
+              (a) => a.allergen_type === 'gluten' && classifyGlutenEvidence(a.notes || quote).verdict === 'negative',
+            );
+            if (hotel.allergy_score && !hasGlutenWarning) {
               features.push(`🛡️ Allergy score: ${hotel.allergy_score}/5`);
             }
 
