@@ -38,3 +38,32 @@ export async function callNewsletter(body: NewsletterRequest): Promise<Newslette
     return { ok: false, code: "network_error" };
   }
 }
+
+/** Pillar guides that cover several cities get a hand-picked Kit tag. */
+const GUIDE_TAG_OVERRIDES: Record<string, string> = {
+  "christmas-markets-food-allergies-hotel-guide": "christmas-guide",
+};
+
+const TAG_MAX = 64;
+
+function toTagPart(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * The signup `source` for a guide's newsletter form, which becomes the
+ * subscriber's tag in Kit: "<city>-guide" (e.g. "prague-guide") when every
+ * hotel in the guide is in one city, a hand-picked tag for multi-city pillar
+ * guides ("christmas-guide"), otherwise the guide's slug.
+ */
+export function guideNewsletterSource(slug: string, cities: Array<string | null | undefined>): string {
+  if (GUIDE_TAG_OVERRIDES[slug]) return GUIDE_TAG_OVERRIDES[slug];
+  const distinct = Array.from(new Set(cities.filter(Boolean).map((c) => toTagPart(c as string)))).filter(Boolean);
+  if (distinct.length === 1) return `${distinct[0]}-guide`.slice(0, TAG_MAX);
+  return toTagPart(slug).slice(0, TAG_MAX) || "guide";
+}

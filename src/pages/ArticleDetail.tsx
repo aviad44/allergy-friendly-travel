@@ -17,6 +17,7 @@ import { GuideCtaBlock } from "@/components/GuideCtaBlock";
 import { GUIDE_CTAS } from "@/data/guideCtas";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
@@ -82,6 +83,7 @@ const ArticleDetail = () => {
   const [reviewsByHotel, setReviewsByHotel] = useState<Record<string, PlaceReview[]>>({});
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
+  const [guideCities, setGuideCities] = useState<string[]>([]);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
   const [, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -174,6 +176,7 @@ const ArticleDetail = () => {
           setHotels(mergedHotels);
           const firstCity = (hotelRows as HotelRow[]).find((h) => h.city)?.city;
           if (firstCity) setDestinationCity(firstCity);
+          setGuideCities((hotelRows as HotelRow[]).map((h) => h.city).filter((c): c is string => !!c));
           const firstCountry = (hotelRows as HotelRow[]).find((r) => r.country)?.country;
           if (firstCountry) setDestinationCountry(firstCountry);
         }
@@ -313,7 +316,7 @@ const ArticleDetail = () => {
           </div>
 
           <div className="mb-10">
-            <NewsletterSignup source="article" />
+            <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
           </div>
 
           <RelatedGuides guides={relatedGuides} />

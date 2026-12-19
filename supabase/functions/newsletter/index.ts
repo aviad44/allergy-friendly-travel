@@ -12,6 +12,10 @@
 // corporate mail scanners prefetch every link in an email, which would
 // auto-confirm (or auto-unsubscribe) people who never clicked anything.
 //
+// Kit (added 2026-12-19): after the double opt-in click, the address is also
+// pushed to Kit with a tag for the guide it signed up from (see kit.ts).
+// newsletter_subscribers stays the source of truth.
+//
 // Safety properties (this is a public, unauthenticated endpoint that makes us
 // send email to arbitrary addresses, so it is a mail-bombing / spam-relay
 // target unless constrained):
@@ -28,6 +32,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
+import { kitConfigured, kitSubscribe, kitTagFor, kitUnsubscribe } from "./kit.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -91,6 +96,41 @@ function confirmationEmail(confirmUrl: string) {
   return { subject, text, html };
 }
 
+type Db = ReturnType<typeof createClient>;
+
+/**
+ * Pushes one confirmed subscriber to Kit (see kit.ts) and records the outcome
+ * on the row. Never throws: a Kit problem must not fail the visitor's confirm.
+ */
+async function syncToKit(db: Db, row: { id: string; email: string; source: string | null }): Promise<boolean> {
+  if (!kitConfigured()) return false;
+  try {
+    await kitSubscribe(row.email, kitTagFor(row.source));
+    await db
+      .from("newsletter_subscribers")
+      .update({ kit_synced_at: new Date().toISOString(), kit_error: null })
+      .eq("id", row.id);
+    return true;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("newsletter: Kit sync failed:", msg);
+    await db.from("newsletter_subscribers").update({ kit_error: msg.slice(0, 500) }).eq("id", row.id);
+    return false;
+  }
+}
+
+/** Best-effort: mirrors an unsubscribe into Kit. Never throws. */
+async function unsubscribeInKit(db: Db, row: { id: string; email: string }): Promise<void> {
+  if (!kitConfigured()) return;
+  try {
+    await kitUnsubscribe(row.email);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("newsletter: Kit unsubscribe failed:", msg);
+    await db.from("newsletter_subscribers").update({ kit_error: msg.slice(0, 500) }).eq("id", row.id);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeadersFor(req) });
@@ -123,12 +163,13 @@ serve(async (req) => {
         .from("newsletter_subscribers")
         .update({ status: "unsubscribed", unsubscribed_at: new Date().toISOString() })
         .eq("unsubscribe_token", token)
-        .select("id");
+        .select("id, email");
       if (error) {
         console.error("newsletter one-click unsubscribe failed:", error.message);
         return new Response("Server error", { status: 500 });
       }
       if (!data || data.length === 0) return new Response("Unknown link", { status: 404 });
+      await unsubscribeInKit(db, data[0]);
       return new Response("Unsubscribed", { status: 200 });
     }
   }
@@ -164,7 +205,7 @@ serve(async (req) => {
 
     const { data: row, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, status, confirmation_sent_at")
+      .select("id, email, source, status, confirmation_sent_at, kit_synced_at")
       .eq("confirm_token", token)
       .maybeSingle();
     if (error) {
@@ -172,7 +213,11 @@ serve(async (req) => {
       return json(req, { ok: false, code: "server_error" }, 500);
     }
     if (!row) return json(req, { ok: false, code: "invalid_token" }, 404);
-    if (row.status === "confirmed") return json(req, { ok: true, already: true });
+    if (row.status === "confirmed") {
+      // Confirmed before Kit was connected, or the first Kit push failed.
+      if (!row.kit_synced_at) await syncToKit(supabase, row);
+      return json(req, { ok: true, already: true });
+    }
     // An old confirmation link must not resurrect someone who unsubscribed.
     if (row.status !== "pending") return json(req, { ok: false, code: "invalid_token" }, 404);
 
@@ -190,6 +235,8 @@ serve(async (req) => {
       console.error("newsletter confirm update failed:", updErr.message);
       return json(req, { ok: false, code: "server_error" }, 500);
     }
+    // Only now, after the double opt-in click, does the address reach Kit.
+    await syncToKit(supabase, row);
     return json(req, { ok: true });
   }
 
@@ -200,7 +247,7 @@ serve(async (req) => {
 
     const { data: row, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, status")
+      .select("id, email, status")
       .eq("unsubscribe_token", token)
       .maybeSingle();
     if (error) {
@@ -218,6 +265,7 @@ serve(async (req) => {
       console.error("newsletter unsubscribe update failed:", updErr.message);
       return json(req, { ok: false, code: "server_error" }, 500);
     }
+    await unsubscribeInKit(supabase, row);
     return json(req, { ok: true });
   }
 
@@ -348,6 +396,31 @@ serve(async (req) => {
     }
 
     return json(req, { ok: true });
+  }
+
+  // --------------------------------------------------------------- kit_sync
+  // Admin only (x-cron-secret = CRON_SHARED_SECRET): pushes confirmed
+  // subscribers that never reached Kit (signed up before Kit was connected,
+  // or a failed push). Never touches pending or unsubscribed rows. Returns
+  // counts only, never addresses.
+  if (action === "kit_sync") {
+    const cronSecret = Deno.env.get("CRON_SHARED_SECRET");
+    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+      return json(req, { ok: false, code: "forbidden" }, 403);
+    }
+    if (!kitConfigured()) return json(req, { ok: false, code: "kit_not_configured" }, 503);
+    const dryRun = body.dry_run !== false;
+    const { data: rows, error } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email, source")
+      .eq("status", "confirmed")
+      .is("kit_synced_at", null)
+      .limit(200);
+    if (error) return json(req, { ok: false, code: "server_error" }, 500);
+    if (dryRun) return json(req, { ok: true, dry_run: true, would_sync: rows?.length ?? 0 });
+    let synced = 0;
+    for (const r of rows ?? []) if (await syncToKit(supabase, r)) synced++;
+    return json(req, { ok: true, synced, failed: (rows?.length ?? 0) - synced });
   }
 
   return json(req, { ok: false, code: "invalid_action" }, 400);
