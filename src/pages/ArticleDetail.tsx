@@ -17,6 +17,7 @@ import { GuideCtaBlock } from "@/components/GuideCtaBlock";
 import { GUIDE_CTAS } from "@/data/guideCtas";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
@@ -323,6 +324,7 @@ const ArticleDetail = () => {
 
           <div className="mb-10">
             <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
+            <WhatsAppChannelLink placement="guide" className="mt-3 px-1" />
           </div>
 
           <RelatedGuides guides={relatedGuides} />

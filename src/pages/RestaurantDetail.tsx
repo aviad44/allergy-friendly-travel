@@ -9,6 +9,7 @@ import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderRead
 import { loadPublishedGuide, loadRelatedGuides, type RelatedGuide } from "@/utils/guideData";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
+import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
@@ -327,6 +328,10 @@ const RestaurantDetail = () => {
 
           <div className="mb-10 empty:hidden">
             <TravelEssentials city={destinationCity} kind="restaurant" />
+          </div>
+
+          <div className="mb-10">
+            <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
           </div>
 
           <RelatedGuides guides={relatedGuides} />
