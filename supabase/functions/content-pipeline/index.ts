@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
+import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, placesBlamedByBlockers, dropPlaceSections, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -1407,7 +1407,54 @@ async function runQualityGate(
 // on a later rotation. Links written inside the text are unwrapped before
 // the first score (deterministic: the generator is told never to write any,
 // and the ones it writes are invented, see quality.ts).
+type GateResult = { article: any; report: QualityReport; revised: boolean; firstReport?: QualityReport; ids: string[]; droppedPlaces?: string[] };
+
 async function gateWithAutoFix(
+  supabase: any,
+  article: any,
+  contentType: 'hotel' | 'restaurant',
+  ids: string[],
+  city: string,
+  openaiKey: string | undefined,
+): Promise<GateResult> {
+  const r = await reviseOnce(supabase, article, contentType, ids, city, openaiKey);
+  const result: GateResult = { ...r, ids };
+  if (r.report.passed || !openaiKey) return result;
+  return await dropBlockedPlaces(supabase, result, contentType, city, openaiKey);
+}
+
+// Still failing after the revision, and every blocker points at specific
+// places: take those places out (their section and any sentence naming
+// them) and score the shorter article again from scratch. Only when at
+// least MIN_PLACES_AFTER_DROP places stay, the same minimum a city needs
+// to get an article at all. Removing text only removes claims, so this
+// can't add anything the evidence doesn't support; the re-score is the
+// full gate (fact-check included) on the remaining places only.
+const MIN_PLACES_AFTER_DROP = 3;
+async function dropBlockedPlaces(
+  supabase: any,
+  result: GateResult,
+  contentType: 'hotel' | 'restaurant',
+  city: string,
+  openaiKey: string,
+): Promise<GateResult> {
+  if (remainingMs() < 45_000) return result;
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const { data: rows } = await supabase.from(table).select('id, name').in('id', result.ids);
+  const { entities } = await loadEntities(supabase, contentType, result.ids);
+  const blamed = placesBlamedByBlockers(result.report, entities);
+  if (!blamed?.length) return result;
+  const keepIds = (rows || []).filter((row: any) => !blamed.includes(row.name)).map((row: any) => row.id);
+  if (keepIds.length < MIN_PLACES_AFTER_DROP || keepIds.length === result.ids.length) return result;
+
+  const trimmed = { ...result.article, content_markdown: dropPlaceSections(result.article.content_markdown, blamed) };
+  const report = await runQualityGate(supabase, trimmed, contentType, keepIds, city, openaiKey);
+  console.log(`Dropped ${blamed.join(', ')} from "${trimmed.slug}": ${result.report.score} → ${report.score}, ${report.passed ? 'passed' : 'still failing'}`);
+  if (!report.passed) return result;
+  return { article: trimmed, report, revised: true, firstReport: result.firstReport ?? result.report, ids: keepIds, droppedPlaces: blamed };
+}
+
+async function reviseOnce(
   supabase: any,
   article: any,
   contentType: 'hotel' | 'restaurant',
@@ -1633,6 +1680,13 @@ async function createArticle(
 
     const gate = await gateWithAutoFix(supabase, article, contentType, ids, destination.city, openaiKey);
     const quality = gate.report;
+    // The hero photo came from the lead place's own website; if that place
+    // was dropped from the article, use a destination photo instead.
+    if (businessPhoto && lead && gate.droppedPlaces?.includes(lead.name)) {
+      const photo = await fetchDestinationPhoto(destination.city, ctx.unsplashKey, ctx.pixabayKey);
+      heroImageUrl = photo?.url ?? null;
+      heroImageCredit = photo?.credit ?? null;
+    }
     Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
     const held = !quality.passed;
     if (held && await slugIsLive(supabase, article.slug)) {
@@ -1647,7 +1701,7 @@ async function createArticle(
       related_keywords: article.related_keywords || [],
       content_markdown: article.content_markdown,
       content_type: contentType,
-      ...(contentType === 'hotel' ? { hotel_ids: ids } : { restaurant_ids: ids }),
+      ...(contentType === 'hotel' ? { hotel_ids: gate.ids } : { restaurant_ids: gate.ids }),
       word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
       status: held ? 'rejected' : 'published',
       ai_generated: true,
