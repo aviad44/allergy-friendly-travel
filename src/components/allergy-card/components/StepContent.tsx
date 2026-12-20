@@ -134,6 +134,7 @@ export const StepContent: React.FC<StepContentProps> = ({
               generatedCard={generatedCard}
               translatedCard={translatedCard}
               selectedAllergies={selectedAllergies}
+              targetLanguage={form.watch('targetLanguage')}
               isTranslating={isTranslating}
               onRequestTranslation={onRequestTranslation}
               onDownloadPDF={onDownloadPDF}

@@ -8,13 +8,15 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SharingOptions } from '../components/SharingOptions';
 import { PostCardSearchCTA } from '../components/PostCardSearchCTA';
-import { Link } from 'react-router-dom';
-import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
+import { CardEmailAndShare } from '../components/CardEmailAndShare';
+import { CARD_CREDIT_LINE } from '../utils/cardGeneration';
 
 interface Step4Props {
   generatedCard: string | null;
   translatedCard: string | null;
   selectedAllergies: string[];
+  /** Card language code, e.g. "th". */
+  targetLanguage: string;
   isTranslating: boolean;
   onRequestTranslation: () => void;
   onDownloadPDF: () => void;
@@ -45,6 +47,7 @@ export const Step4Download: React.FC<Step4Props> = ({
   generatedCard,
   translatedCard,
   selectedAllergies,
+  targetLanguage,
   isTranslating,
   onRequestTranslation,
   onDownloadPDF,
@@ -168,6 +171,11 @@ export const Step4Download: React.FC<Step4Props> = ({
               </Button>
             </div>
           )}
+
+          {/* Same small credit as on the downloaded PDF/PNG. */}
+          <p className="mt-6 text-center" style={{ color: '#9ca3af', fontSize: '11px', marginTop: '24px' }}>
+            {CARD_CREDIT_LINE}
+          </p>
         </div>
       </div>
 
@@ -181,19 +189,13 @@ export const Step4Download: React.FC<Step4Props> = ({
         onShareToWhatsApp={onShareToWhatsApp}
       />
 
-      {/* Secondary link to the existing destination guides index. Plain
-          link, no destination picker and no guess from the card's language
-          — the visitor chooses there. Trailing slash per site URL policy. */}
-      <p className="text-center">
-        <Link
-          to="/destinations/"
-          onClick={() => trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.destinationsClick)}
-          className="text-teal-700 underline underline-offset-4 hover:text-teal-900 font-medium"
-        >
-          Find a guide for your destination
-        </Link>
-      </p>
-      
+      {/* Optional extras next to the downloads; never required for the card. */}
+      <CardEmailAndShare
+        languageCode={targetLanguage}
+        selectedAllergies={selectedAllergies}
+        translatedCard={translatedCard}
+      />
+
       <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
         <h3 className="font-semibold text-blue-800 mb-3">Your card is ready!</h3>
         <p className="text-blue-700 mb-2">

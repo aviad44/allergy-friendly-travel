@@ -60,12 +60,27 @@ export function kitTagFor(source: string | null | undefined): string {
   return s;
 }
 
+const CARD_TAG = "allergy-card";
+
 /**
- * Adds a confirmed address to Kit as an active subscriber and applies the tag.
+ * All Kit tags for a stored signup source. Signups from the translation card
+ * page (source "allergy-card" or "allergy-card-<language>", 2026-12-20) get
+ * the shared "allergy-card" tag plus the language one, e.g.
+ * ["allergy-card", "allergy-card-thai"]. Every other source gets one tag.
+ */
+export function kitTagsFor(source: string | null | undefined): string[] {
+  const tag = kitTagFor(source);
+  if (tag === CARD_TAG) return [CARD_TAG];
+  if (tag.startsWith(`${CARD_TAG}-`)) return [CARD_TAG, tag];
+  return [tag];
+}
+
+/**
+ * Adds a confirmed address to Kit as an active subscriber and applies the tag(s).
  * Both calls are idempotent on Kit's side (create-subscriber upserts by email,
  * create-tag returns the existing tag of that name), so a retry is safe.
  */
-export async function kitSubscribe(email: string, tagName: string): Promise<void> {
+export async function kitSubscribe(email: string, tagNames: string | string[]): Promise<void> {
   await expectOk(
     await kitFetch("/subscribers", {
       method: "POST",
@@ -73,19 +88,21 @@ export async function kitSubscribe(email: string, tagName: string): Promise<void
     }),
     "create subscriber",
   );
-  const tagBody = await expectOk(
-    await kitFetch("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) }),
-    "create tag",
-  );
-  const tagId = (tagBody.tag as { id?: number } | undefined)?.id;
-  if (!tagId) throw new Error("create tag: no id in response");
-  await expectOk(
-    await kitFetch(`/tags/${tagId}/subscribers`, {
-      method: "POST",
-      body: JSON.stringify({ email_address: email }),
-    }),
-    "tag subscriber",
-  );
+  for (const tagName of Array.isArray(tagNames) ? tagNames : [tagNames]) {
+    const tagBody = await expectOk(
+      await kitFetch("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) }),
+      "create tag",
+    );
+    const tagId = (tagBody.tag as { id?: number } | undefined)?.id;
+    if (!tagId) throw new Error("create tag: no id in response");
+    await expectOk(
+      await kitFetch(`/tags/${tagId}/subscribers`, {
+        method: "POST",
+        body: JSON.stringify({ email_address: email }),
+      }),
+      "tag subscriber",
+    );
+  }
 }
 
 /** Unsubscribes the address in Kit too, if Kit knows it. */

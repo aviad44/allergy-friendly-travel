@@ -104,6 +104,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: `weekly-content-plan` saves `inputs.conversions` (GA4 `hotel_booking_click` by channel and landing page + rule-based Hebrew recommendations); `reports.site_daily()` shows it on Tuesdays from 2026-12-22 (migration `20261210020000`). If `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` are ever added, real commissions appear in `inputs.cj`.
   - DoD: function deployed, migration applied, dry run returns a `conversions` block; first Tuesday report on 2026-12-22.
 
+- [x] Translation card: measure cards made and what visitors do next (2026-12-20)
+  - RATIONALE: Owner wants the moment after a card is made to lead to a guide visit, an email signup or WhatsApp, without gating the free card.
+  - HOW-TO: GA4 events `translation_card_generated` / `_guide_click` / `_email_submitted` / `_newsletter_signup` / `_shared` (once per session); guide clicks by language via `utm_source=allergy_card` + `utm_campaign=<language>`; Kit tags `allergy-card` + `allergy-card-<language>`. Language -> guide map in `src/components/allergy-card/utils/cardFollowUp.ts` (add a language when a guide for it is published).
+  - DoD: events visible in GA4 Realtime after a test card; first card email received in a real inbox.
+
 ---
 
 ## SEO
