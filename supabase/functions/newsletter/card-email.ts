@@ -14,6 +14,8 @@
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 const WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbEBxOf8vd1IejJMPx00";
+/** WhatsApp logo (PNG, mail clients don't show SVG), served by the site from public/email/. */
+const WHATSAPP_ICON_URL = `${SITE_URL}/email/whatsapp-icon.png`;
 
 export const CARD_MAX_ALLERGIES = 25;
 export const CARD_MAX_ALLERGY_LEN = 60;
@@ -129,7 +131,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null) {
     <p style="color:#9ca3af;font-size:11px;text-align:center;margin:16px 0 0">Made free at allergy-free-travel.com</p>
   </div>
   <p style="margin:24px 0 8px">Traveling soon? <a href="${esc(guideUrl)}" style="color:#0d9488">See hotels and restaurants other guests with food allergies rated well.</a></p>
-  <p style="margin:0 0 8px"><a href="${WHATSAPP_CHANNEL_URL}" style="color:#0d9488">Get one allergy-friendly travel tip a week on WhatsApp</a></p>
+  <p style="margin:0 0 8px"><a href="${WHATSAPP_CHANNEL_URL}" style="color:#0d9488;text-decoration:underline"><img src="${WHATSAPP_ICON_URL}" width="24" height="24" alt="WhatsApp" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:8px">Get one allergy-friendly travel tip a week on WhatsApp</a></p>
   ${
     confirmUrl
       ? `<p style="margin:20px 0 8px;font-size:14px">Want our allergy-friendly travel guides by email too? <a href="${esc(confirmUrl)}" style="color:#0d9488">Confirm here</a>. You're only added if you click it.</p>`
