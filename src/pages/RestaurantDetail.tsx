@@ -6,7 +6,18 @@ import { MetaManager } from "@/components/MetaManager";
 import { HotelCard } from "@/components/hotels/HotelCard";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
-import { loadPublishedGuide, loadRelatedGuides, type RelatedGuide } from "@/utils/guideData";
+import {
+  loadPublishedGuide,
+  loadRelatedGuides,
+  loadNearbyRestaurantGuides,
+  type RelatedGuide,
+  type NearbyRestaurantGuide,
+} from "@/utils/guideData";
+import { NearbyRestaurantGuides } from "@/components/NearbyRestaurantGuides";
+import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { guideNewsletterSource } from "@/utils/newsletter";
+import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
+import { getRegionForCountry } from "@/utils/regions";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
@@ -84,6 +95,7 @@ const RestaurantDetail = () => {
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
+  const [nearbyGuides, setNearbyGuides] = useState<NearbyRestaurantGuide[]>([]);
 
   useEffect(() => {
     if (!slug) return;
@@ -117,6 +129,9 @@ const RestaurantDetail = () => {
       setArticle(data);
 
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
+      const nearbyPromise = hasConversionBlocks(data.slug)
+        ? loadNearbyRestaurantGuides(data.slug, getRegionForCountry)
+        : Promise.resolve([]);
 
       if (data.restaurant_ids && data.restaurant_ids.length > 0) {
         const [{ data: restaurantRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
@@ -171,7 +186,11 @@ const RestaurantDetail = () => {
         }
       }
 
-      setRelatedGuides(await relatedPromise);
+      const [related, nearby] = await Promise.all([relatedPromise, nearbyPromise]);
+      setNearbyGuides(nearby);
+      // Don't list a guide twice when it is already in the nearby block.
+      const nearbySlugs = new Set(nearby.map((g) => g.slug));
+      setRelatedGuides(related.filter((g) => !(g.content_type === 'restaurant' && nearbySlugs.has(g.slug))));
       setIsLoading(false);
       markPrerenderReady();
     };
@@ -180,6 +199,9 @@ const RestaurantDetail = () => {
   }, [slug]);
 
   const fullyVeganNames = restaurants.filter((r) => r.fullyVegan).map((r) => r.name);
+  // Conversion blocks (src/data/restaurantGuideConversion.ts). Only with a real
+  // city from the guide's restaurant rows, which the UTMs and Kit tag use.
+  const conversion = hasConversionBlocks(article?.slug) && !!destinationCity;
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;
@@ -276,6 +298,12 @@ const RestaurantDetail = () => {
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
 
+          {conversion && (
+            <div className="mb-10">
+              <AllergyCardPromo country={destinationCountry} utmCity={destinationCity} />
+            </div>
+          )}
+
           {restaurants.length > 0 && (
             <section className="space-y-4 sm:space-y-6 md:space-y-8 mb-10">
               <h2 className="text-xl sm:text-2xl md:text-3xl font-display font-semibold">
@@ -322,17 +350,32 @@ const RestaurantDetail = () => {
             <ArticleMarkdown markdown={article.content_markdown || ''} />
           </div>
 
-          <div className="mb-10">
-            <AllergyCardPromo country={destinationCountry} />
-          </div>
+          {!conversion && (
+            <div className="mb-10">
+              <AllergyCardPromo country={destinationCountry} />
+            </div>
+          )}
 
           <div className="mb-10 empty:hidden">
-            <TravelEssentials city={destinationCity} kind="restaurant" />
+            <TravelEssentials
+              city={destinationCity}
+              kind="restaurant"
+              insuranceUtmCity={conversion ? destinationCity : undefined}
+            />
           </div>
 
-          <div className="mb-10">
-            <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
-          </div>
+          {conversion ? (
+            <div className="mb-10">
+              <NewsletterSignup source={guideNewsletterSource(article.slug, [destinationCity])} />
+              <WhatsAppChannelLink placement="restaurant-guide" className="mt-3 px-1" />
+            </div>
+          ) : (
+            <div className="mb-10">
+              <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
+            </div>
+          )}
+
+          {conversion && <NearbyRestaurantGuides guides={nearbyGuides} city={destinationCity} />}
 
           <RelatedGuides guides={relatedGuides} />
 

@@ -24,6 +24,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: `.github/workflows/deploy-site.yml` builds (`build` + `prerender` + `verify-seo`) and runs `netlify deploy --no-build --prod`; Netlify's own builds are skipped with `ignore = "exit 0"` in `netlify.toml`. Needs repo secrets `NETLIFY_AUTH_TOKEN` (personal access token) and `NETLIFY_SITE_ID`.
   - DoD: secrets added, a production run of "Deploy site" is green, and the live site shows the commit it deployed.
 
+- [ ] Restaurant guide conversion blocks: roll out to all city guides (2026-12-20)
+  - RATIONALE: the ~79 city restaurant guides had no email signup of their own, the allergy card box sat at the very end, and their internal links weren't by country/region. Owner asked for the Christmas-guide treatment on every one, in batches, without touching guide text, restaurants or scores.
+  - HOW-TO: `src/data/restaurantGuideConversion.ts` `ROLLOUT` lists batch 1 (the 10 cities with an allergy card language page). After the owner's spot-check, set `ROLLOUT = "all"`. Blocks render from `RestaurantDetail` at view time.
+  - DoD: every published restaurant guide shows the card box after the intro, the email signup (Kit `<city>-guide` tag) with the WhatsApp line, the SafetyWing line with guide UTMs, and 2-3 same-country/region guides plus the index link; GA4 shows `guide_cta_click` (`restaurant-guide-card-block`) and `utm_source=guide` landings.
+
 - [ ] Christmas markets guide CTAs: measure (2026-12-18)
   - RATIONALE: paid-ad visitors on the Christmas markets guide left without clicking; the guide now has city-hotel buttons and a tagged allergy card link.
   - HOW-TO: GA4 `guide_cta_click` events and landing pages with `ref=christmas-guide-*` after deploy.
