@@ -23,6 +23,10 @@ const STATIC_PATHS = [
   { path: '/news/southwest-pistachio-snack-allergy-backlash-2026', changefreq: 'weekly', priority: '0.8' },
   { path: '/allergy-translation-card', changefreq: 'monthly', priority: '0.8' },
   { path: '/allergy-translation-card/thai-peanut-allergy', changefreq: 'monthly', priority: '0.7' },
+  // Language landing pages (src/data/allergyCardLanguages.ts), 2026-12-20.
+  { path: '/allergy-translation-card/japanese', changefreq: 'monthly', priority: '0.7' },
+  { path: '/allergy-translation-card/thai', changefreq: 'monthly', priority: '0.7' },
+  { path: '/allergy-translation-card/italian', changefreq: 'monthly', priority: '0.7' },
   { path: '/verified', changefreq: 'weekly', priority: '0.7' },
   { path: '/get-the-badge', changefreq: 'monthly', priority: '0.6' },
   { path: '/destinations/london', changefreq: 'monthly', priority: '0.8' },

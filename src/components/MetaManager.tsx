@@ -5,6 +5,7 @@ import { DEFAULT_SOCIAL_IMAGE, DESTINATION_OG_IMAGES, getAbsoluteImageUrl } from
 import { buildCanonical } from "@/utils/seo";
 import { organizationJsonLd, breadcrumbJsonLd, touristDestinationJsonLd } from "@/utils/jsonld";
 import { destinations } from "@/data/destinations-list";
+import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
 
 export type MetaType = "website" | "article" | "profile";
 
@@ -130,6 +131,13 @@ const routeMeta: Record<string, RouteMeta> = {
       "Free printable peanut allergy card in Thai, with key phrases, Thai dishes that often contain peanuts, and what to say in an emergency. No sign-up.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
+  // Language landing pages for the card (2026-12-20); the page sets the same values in its own Helmet.
+  ...Object.fromEntries(
+    ALLERGY_CARD_LANGUAGES.map((l) => [
+      `/allergy-translation-card/${l.slug}`,
+      { title: l.title, description: l.description, image: DEFAULT_SOCIAL_IMAGE },
+    ]),
+  ),
   "/menu-scanner": {
     title: "Menu Allergen Scanner | Allergy-Free Travel",
     description:

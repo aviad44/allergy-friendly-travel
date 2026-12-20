@@ -22,6 +22,9 @@ const MAIN_PAGES: SitemapLink[] = [
   { title: 'Reviews', path: '/reviews' },
   { title: 'Allergy Translation Card', path: '/allergy-translation-card' },
   { title: 'Thai Peanut Allergy Card', path: '/allergy-translation-card/thai-peanut-allergy' },
+  { title: 'Japanese Allergy Card', path: '/allergy-translation-card/japanese' },
+  { title: 'Thai Allergy Card', path: '/allergy-translation-card/thai' },
+  { title: 'Italian Allergy Card', path: '/allergy-translation-card/italian' },
   { title: 'Privacy Policy', path: '/privacy' },
   { title: 'Terms of Use', path: '/terms' },
 ];

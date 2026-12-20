@@ -9,11 +9,18 @@ import { Languages } from "lucide-react";
 // rest of the site — this is that link, framed as a genuinely useful next
 // step for someone reading a destination guide, not a boilerplate footer ad.
 //
-// `country` (optional, from the guide's own hotels/restaurants rows) adds a
-// link to a ready-made card in that country's language when one exists.
-// Added 2026-12-14 with the first one, the Thai peanut allergy card.
-const READY_MADE_CARDS: Record<string, { to: string; label: string }> = {
-  thailand: { to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" },
+// `country` (optional, from the guide's own hotels/restaurants rows) adds
+// links to ready-made cards / language pages for that country when they
+// exist. First: the Thai peanut allergy card (2026-12-14). Language landing
+// pages for Japan, Thailand and Italy added 2026-12-20, so every Tokyo,
+// Bangkok, Rome (and other guide in those countries) links back to its page.
+const READY_MADE_CARDS: Record<string, { to: string; label: string }[]> = {
+  japan: [{ to: "/allergy-translation-card/japanese/", label: "Japanese allergy card: allergen words, phrases for staff and local traps" }],
+  thailand: [
+    { to: "/allergy-translation-card/thai/", label: "Thai allergy card: allergen words, phrases for staff and local traps" },
+    { to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" },
+  ],
+  italy: [{ to: "/allergy-translation-card/italian/", label: "Italian allergy card: allergen words, phrases for staff and local traps" }],
 };
 
 // `refTag` (optional) adds ?ref=<tag> to the button's link, for guides whose
@@ -28,13 +35,13 @@ export const AllergyCardPromo = ({ country, refTag }: { country?: string | null;
         <p className="text-sm text-muted-foreground">
           Free tool, 28 languages. Generate a printable card that explains your allergies clearly to restaurant and hotel staff, wherever you're headed.
         </p>
-        {readyMade && (
-          <p className="text-sm mt-2">
-            <Link to={readyMade.to} className="font-medium text-primary underline underline-offset-2 hover:text-primary/80">
-              {readyMade.label}
+        {readyMade?.map((card) => (
+          <p key={card.to} className="text-sm mt-2">
+            <Link to={card.to} className="font-medium text-primary underline underline-offset-2 hover:text-primary/80">
+              {card.label}
             </Link>
           </p>
-        )}
+        ))}
       </div>
       <Link
         to={refTag ? `/allergy-translation-card/?ref=${encodeURIComponent(refTag)}` : "/allergy-translation-card/"}

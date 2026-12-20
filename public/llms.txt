@@ -35,6 +35,9 @@ Gluten/celiac disease, dairy/lactose intolerance, tree nuts, peanuts, eggs, soy,
 ## Tools
 - [Allergy translation card generator](https://www.allergy-free-travel.com/allergy-translation-card/) — create a printable card explaining your food allergies in the local language.
 - [Thai peanut allergy card](https://www.allergy-free-travel.com/allergy-translation-card/thai-peanut-allergy/) — ready-made printable card in Thai, peanut allergy phrases, and Thai dishes that often contain peanuts.
+- [Japanese allergy card](https://www.allergy-free-travel.com/allergy-translation-card/japanese/) — free card generator in Japanese, allergen words with romaji, phrases for restaurant staff, Japan's 119 ambulance number, and soy sauce, dashi and soba traps.
+- [Thai allergy card](https://www.allergy-free-travel.com/allergy-translation-card/thai/) — free card generator in Thai, allergen words with transliteration, phrases for staff, Thailand's 1669 ambulance number, and fish sauce, shrimp paste, peanut and shared-wok traps.
+- [Italian allergy card](https://www.allergy-free-travel.com/allergy-translation-card/italian/) — free card generator in Italian, allergen words with pronunciation, phrases for staff, Italy's 112/118 emergency numbers, and pasta water, pizzeria flour and "senza glutine" traps.
 
 ## Reference
 - [Frequently asked questions](https://www.allergy-free-travel.com/faq/)

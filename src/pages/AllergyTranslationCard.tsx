@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { HOME_CONTENT } from "@/constants/home";
 import { AllergyCardGenerator } from '@/components/allergy-card/AllergyCardGenerator';
 import { SocialShareButton } from '@/components/allergy-card/SocialShareButton';
+import { ALLERGY_CARD_LANGUAGES } from '@/data/allergyCardLanguages';
 
 // Single source of truth for the language count so the page copy can never
 // drift from what the generator actually supports again — this page used to
@@ -374,12 +375,20 @@ const AllergyTranslationCard = () => {
         </section>
 
         {/* READY-MADE CARDS — fixed, language-specific card pages. Add a
-            link here for each new one (first: Thai peanut, 2026-12-14). */}
+            link here for each new one (first: Thai peanut, 2026-12-14).
+            Language landing pages (2026-12-20) are listed from
+            src/data/allergyCardLanguages.ts. */}
         <section aria-labelledby="ready-made-cards" className="mb-8">
           <h2 id="ready-made-cards" className="text-2xl font-semibold mb-4 text-center">
-            Ready-made allergy cards
+            Allergy cards by language
           </h2>
           <div className="grid md:grid-cols-2 gap-4">
+            {ALLERGY_CARD_LANGUAGES.map((l) => (
+              <Link key={l.slug} to={`/allergy-translation-card/${l.slug}/`} className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                <h3 className="font-semibold text-primary mb-2"><span aria-hidden="true">{l.flag} </span>{l.name} allergy card</h3>
+                <p className="text-sm text-gray-600">Allergen words and staff phrases in {l.name}, {l.country}'s emergency numbers, and local food traps</p>
+              </Link>
+            ))}
             <Link to="/allergy-translation-card/thai-peanut-allergy/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
               <h3 className="font-semibold text-primary mb-2">🇹🇭 Thai peanut allergy card</h3>
               <p className="text-sm text-gray-600">A printable card in Thai, peanut allergy phrases, and Thai dishes that often contain peanuts</p>
