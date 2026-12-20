@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Heart } from 'lucide-react';
+import { MapPin, Heart, ShieldPlus } from 'lucide-react';
+import { AFFILIATE_REL, SAFETYWING_REFERRAL_URL, isSafetyWingActive } from '@/constants/affiliates';
+import { trackGAEvent } from '@/utils/googleAnalytics';
 import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
 import { WhatsAppChannelLink } from '@/components/newsletter/WhatsAppChannelLink';
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
@@ -104,6 +106,27 @@ export function CardThankYou({ languageCode, utmMedium = 'thank_you' }: CardThan
 
       {/* c. WhatsApp channel line, same component as the guides */}
       <WhatsAppChannelLink placement="allergy_card" className="px-1" />
+
+      {/* d. Travel medical insurance (SafetyWing affiliate, owner 2026-12-20).
+          Same wording and partner as the guides' "Plan your trip" box, one quiet
+          line; hidden if the referral link is ever emptied. */}
+      {isSafetyWingActive() && (
+        <p className="text-sm text-muted-foreground px-1">
+          <ShieldPlus className="inline h-4 w-4 mr-1.5 -mt-0.5 text-teal-600" aria-hidden="true" />
+          Travel medical insurance: an emergency room visit abroad can be expensive, and a known allergy may count as a
+          pre-existing condition, so read the policy wording first.{' '}
+          <a
+            href={SAFETYWING_REFERRAL_URL}
+            target="_blank"
+            rel={AFFILIATE_REL}
+            onClick={() => trackGAEvent('affiliate_click', { partner: 'safetywing', placement: 'allergy-card-thank-you' })}
+            className="underline underline-offset-2 hover:text-primary"
+          >
+            Get a quote from SafetyWing
+          </a>
+          <span className="block text-xs mt-1">Affiliate link: we may earn a commission, at no extra cost to you.</span>
+        </p>
+      )}
     </section>
   );
 }

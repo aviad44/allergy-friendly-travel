@@ -7,6 +7,14 @@ import { isAmazonActive, isSafetyWingActive } from "@/constants/affiliates";
 import { NEWSLETTER_ENABLED } from "@/constants/newsletter";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
+import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
+
+// Card page + its language landing pages (no trailing slash): they embed the
+// generator, whose thank-you block already has the email signup.
+const CARD_SIGNUP_FREE_PATHS = new Set([
+  "/allergy-translation-card",
+  ...ALLERGY_CARD_LANGUAGES.map((l) => `/allergy-translation-card/${l.slug}`),
+]);
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -15,7 +23,7 @@ export const Footer = () => {
   // block after a card is made), so the footer copy is left out there (owner, 2026-12-20).
   const { pathname } = useLocation();
   // Same on the language landing pages (/allergy-translation-card/japanese/ ...), which embed the generator.
-  const hideSignup = /^\/allergy-translation-card(?:\/(?:japanese|thai|italian))?\/?$/.test(pathname);
+  const hideSignup = CARD_SIGNUP_FREE_PATHS.has(pathname.replace(/\/+$/, ''));
   
   return (
     <footer className="bg-muted/30 py-8 mt-12">

@@ -25,6 +25,13 @@ const MAIN_PAGES: SitemapLink[] = [
   { title: 'Japanese Allergy Card', path: '/allergy-translation-card/japanese' },
   { title: 'Thai Allergy Card', path: '/allergy-translation-card/thai' },
   { title: 'Italian Allergy Card', path: '/allergy-translation-card/italian' },
+  { title: 'Spanish Allergy Card', path: '/allergy-translation-card/spanish' },
+  { title: 'French Allergy Card', path: '/allergy-translation-card/french' },
+  { title: 'German Allergy Card', path: '/allergy-translation-card/german' },
+  { title: 'Chinese Allergy Card', path: '/allergy-translation-card/chinese' },
+  { title: 'Korean Allergy Card', path: '/allergy-translation-card/korean' },
+  { title: 'Portuguese Allergy Card', path: '/allergy-translation-card/portuguese' },
+  { title: 'Turkish Allergy Card', path: '/allergy-translation-card/turkish' },
   { title: 'Privacy Policy', path: '/privacy' },
   { title: 'Terms of Use', path: '/terms' },
 ];
