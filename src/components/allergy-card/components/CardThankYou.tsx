@@ -8,6 +8,7 @@ import {
   ENGLISH_POPULAR,
   RESTAURANTS_INDEX,
   type CardGuideLink,
+  type CardUtmMedium,
   cardNewsletterSource,
   guidesForLanguage,
   withCardUtm,
@@ -15,6 +16,8 @@ import {
 
 interface CardThankYouProps {
   languageCode: string;
+  /** utm_medium on the guide links; language landing pages pass 'language_page'. */
+  utmMedium?: CardUtmMedium;
 }
 
 /**
@@ -23,7 +26,7 @@ interface CardThankYouProps {
  * card: the card stays free with no signup. Order is fixed: matched guide,
  * email signup, WhatsApp line.
  */
-export function CardThankYou({ languageCode }: CardThankYouProps) {
+export function CardThankYou({ languageCode, utmMedium = 'thank_you' }: CardThankYouProps) {
   const guides = guidesForLanguage(languageCode);
   const languageName = getLanguageNameFromCode(languageCode);
   const onGuideClick = () => trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.guideClick);
@@ -36,7 +39,7 @@ export function CardThankYou({ languageCode }: CardThankYouProps) {
   const chip = (g: CardGuideLink) => (
     <li key={g.path}>
       <Link
-        to={withCardUtm(g.path, languageCode)}
+        to={withCardUtm(g.path, languageCode, utmMedium)}
         onClick={onGuideClick}
         className="inline-flex min-h-[44px] items-center rounded-full border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100 transition-colors"
       >
@@ -69,7 +72,7 @@ export function CardThankYou({ languageCode }: CardThankYouProps) {
               <span key={g.path}>
                 {i > 0 && ' · '}
                 <Link
-                  to={withCardUtm(g.path, languageCode)}
+                  to={withCardUtm(g.path, languageCode, utmMedium)}
                   onClick={onGuideClick}
                   className="text-teal-700 underline underline-offset-2 hover:text-teal-900"
                 >
@@ -83,7 +86,7 @@ export function CardThankYou({ languageCode }: CardThankYouProps) {
           <p className="mt-2 text-sm text-muted-foreground">
             {guides ? `Going somewhere else that speaks ${languageName}? ` : 'Going somewhere else? '}
             <Link
-              to={withCardUtm(RESTAURANTS_INDEX.path, languageCode)}
+              to={withCardUtm(RESTAURANTS_INDEX.path, languageCode, utmMedium)}
               onClick={onGuideClick}
               className="underline underline-offset-2 hover:text-primary"
             >

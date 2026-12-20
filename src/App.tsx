@@ -16,6 +16,7 @@ import { DefaultMetaTags } from "@/components/DefaultMetaTags";
 // route, so lazy-loading it only added a chunk-fetch round trip before its
 // LCP hero image could even be discovered — pure cost, no bundle savings.
 import Index from '@/pages/Index';
+import { ALLERGY_CARD_LANGUAGES } from '@/data/allergyCardLanguages';
 
 const DestinationsIndex = lazy(() => import('@/pages/destinations'));
 const HotelChains = lazy(() => import('@/pages/destinations/HotelChains'));
@@ -31,6 +32,7 @@ const Sitemap = lazy(() => import('@/pages/Sitemap'));
 const Terms = lazy(() => import('@/pages/Terms'));
 const AllergyTranslationCard = lazy(() => import('@/pages/AllergyTranslationCard'));
 const ThaiPeanutAllergyCard = lazy(() => import('@/pages/ThaiPeanutAllergyCard'));
+const AllergyCardLanguagePage = lazy(() => import('@/pages/AllergyCardLanguagePage'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const CruiseLines = lazy(() => import('@/pages/destinations/CruiseLines'));
 const Airlines = lazy(() => import('./pages/destinations/Airlines'));
@@ -113,6 +115,10 @@ const AppContent = () => {
             <Route path="/terms" element={<Terms />} />
             <Route path="/allergy-translation-card" element={<AllergyTranslationCard />} />
             <Route path="/allergy-translation-card/thai-peanut-allergy" element={<ThaiPeanutAllergyCard />} />
+            {/* Language landing pages (japanese, thai, italian...), one per entry in src/data/allergyCardLanguages.ts */}
+            {ALLERGY_CARD_LANGUAGES.map((l) => (
+              <Route key={l.slug} path={`/allergy-translation-card/${l.slug}`} element={<AllergyCardLanguagePage language={l} />} />
+            ))}
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/destinations/cruise-lines" element={<CruiseLines />} />
             <Route path="/destinations/airlines" element={<Airlines />} />

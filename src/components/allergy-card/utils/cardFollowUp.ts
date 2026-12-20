@@ -114,11 +114,21 @@ export function languageSlug(code: string | undefined | null): string {
   return slug || 'unknown';
 }
 
-/** Adds the thank-you block's UTM parameters to a site path. */
-export function withCardUtm(path: string, code: string | undefined | null): string {
+/**
+ * Where a card link sits, sent as utm_medium: the thank-you block under the
+ * generator, or a language landing page (/allergy-translation-card/<language>/).
+ */
+export type CardUtmMedium = 'thank_you' | 'language_page';
+
+/** Adds the card's UTM parameters to a site path. */
+export function withCardUtm(
+  path: string,
+  code: string | undefined | null,
+  medium: CardUtmMedium = 'thank_you',
+): string {
   const params = new URLSearchParams({
     utm_source: 'allergy_card',
-    utm_medium: 'thank_you',
+    utm_medium: medium,
     utm_campaign: languageSlug(code),
   });
   return `${path}?${params.toString()}`;

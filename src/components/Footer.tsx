@@ -14,7 +14,8 @@ export const Footer = () => {
   // The translation card page has its own email + WhatsApp block (thank-you
   // block after a card is made), so the footer copy is left out there (owner, 2026-12-20).
   const { pathname } = useLocation();
-  const hideSignup = /^\/allergy-translation-card\/?$/.test(pathname);
+  // Same on the language landing pages (/allergy-translation-card/japanese/ ...), which embed the generator.
+  const hideSignup = /^\/allergy-translation-card(?:\/(?:japanese|thai|italian))?\/?$/.test(pathname);
   
   return (
     <footer className="bg-muted/30 py-8 mt-12">
