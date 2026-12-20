@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { formSchema, FormValues } from '../types';
 import { toast } from "sonner";
 
-export function useAllergyCardForm() {
+export function useAllergyCardForm(initialLanguage = "") {
   const [selectedAllergies, setSelectedAllergies] = useState<string[]>([]);
   const [customAllergy, setCustomAllergy] = useState<string>("");
   const [allergySearchTerm, setAllergySearchTerm] = useState<string>("");
@@ -15,7 +15,7 @@ export function useAllergyCardForm() {
     defaultValues: {
       allergies: [],
       customAllergy: "",
-      targetLanguage: "", // This will be selected by the user
+      targetLanguage: initialLanguage, // Pre-set on language landing pages, otherwise chosen by the user
     },
   });
 

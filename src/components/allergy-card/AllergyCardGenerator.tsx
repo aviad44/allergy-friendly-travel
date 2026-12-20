@@ -12,9 +12,18 @@ import { useAllergyCardForm } from './hooks/useAllergyCardForm';
 import { useAllergyCardSteps } from './hooks/useAllergyCardSteps';
 import { useAllergyCardSharing } from './hooks/useAllergyCardSharing';
 import { Toaster } from "sonner";
+import { CardThankYou } from './components/CardThankYou';
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
+import type { CardUtmMedium } from './utils/cardFollowUp';
 
-export const AllergyCardGenerator = () => {
+interface AllergyCardGeneratorProps {
+  /** Language code to pre-select (language landing pages, e.g. 'ja'). The visitor can still change it. */
+  initialLanguage?: string;
+  /** utm_medium for the thank-you block's guide links. */
+  utmMedium?: CardUtmMedium;
+}
+
+export const AllergyCardGenerator = ({ initialLanguage, utmMedium }: AllergyCardGeneratorProps = {}) => {
   const {
     form,
     selectedAllergies,
@@ -26,7 +35,7 @@ export const AllergyCardGenerator = () => {
     handleToggleAllergy,
     handleRemoveAllergy,
     handleSelectAllergies
-  } = useAllergyCardForm();
+  } = useAllergyCardForm(initialLanguage);
 
   const {
     step,
@@ -52,8 +61,14 @@ export const AllergyCardGenerator = () => {
     [Step.Download]: useRef<HTMLDivElement>(null),
   };
 
-  // Handle scroll to active step
+  // Handle scroll to active step. On a language landing page the generator
+  // sits under the page's H1 and answer paragraph, so the first render must
+  // not scroll past them; only later step changes scroll.
+  const isFirstStepRender = useRef(true);
   useEffect(() => {
+    const skip = isFirstStepRender.current && !!initialLanguage;
+    isFirstStepRender.current = false;
+    if (skip) return;
     const currentStepRef = stepRefs[step];
     if (currentStepRef?.current) {
       // Scroll with a slight delay to ensure elements are rendered
@@ -73,6 +88,12 @@ export const AllergyCardGenerator = () => {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.downloadStepView);
     }
   }, [step]);
+
+  // Funnel: a complete card (translation ready) exists on the Download step.
+  const cardReady = step === Step.Download && !!translatedCard;
+  useEffect(() => {
+    if (cardReady) trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.generated);
+  }, [cardReady]);
 
   // Apply animation class to the card when it appears
   useEffect(() => {
@@ -146,7 +167,11 @@ export const AllergyCardGenerator = () => {
           {step !== Step.Download && <ArrowRight className="h-4 w-4" />}
         </Button>
       </div>
-      
+
+      {/* Thank-you block: only after the card exists, below the generator,
+          inline (no popup). Nothing in it gates the card. */}
+      {cardReady && <CardThankYou languageCode={form.watch('targetLanguage')} utmMedium={utmMedium} />}
+
       <SafetyTips />
     </div>
   );

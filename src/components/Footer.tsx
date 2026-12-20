@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { HOME_CONTENT } from "@/constants/home";
 import { Separator } from "@/components/ui/separator";
 import { Facebook } from "lucide-react";
@@ -6,10 +6,24 @@ import { isAffiliateActive } from "@/utils/bookingAffiliate";
 import { isAmazonActive, isSafetyWingActive } from "@/constants/affiliates";
 import { NEWSLETTER_ENABLED } from "@/constants/newsletter";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
+import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
+
+// Card page + its language landing pages (no trailing slash): they embed the
+// generator, whose thank-you block already has the email signup.
+const CARD_SIGNUP_FREE_PATHS = new Set([
+  "/allergy-translation-card",
+  ...ALLERGY_CARD_LANGUAGES.map((l) => `/allergy-translation-card/${l.slug}`),
+]);
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
   const menuItems = HOME_CONTENT.navigation.menu.items;
+  // The translation card page has its own email + WhatsApp block (thank-you
+  // block after a card is made), so the footer copy is left out there (owner, 2026-12-20).
+  const { pathname } = useLocation();
+  // Same on the language landing pages (/allergy-translation-card/japanese/ ...), which embed the generator.
+  const hideSignup = CARD_SIGNUP_FREE_PATHS.has(pathname.replace(/\/+$/, ''));
   
   return (
     <footer className="bg-muted/30 py-8 mt-12">
@@ -107,11 +121,12 @@ export const Footer = () => {
           </div>
         </div>
 
-        {NEWSLETTER_ENABLED && (
+        {!hideSignup && (
           <>
             <Separator className="my-6" />
             <div className="max-w-xl">
-              <NewsletterSignup source="footer" variant="compact" />
+              {NEWSLETTER_ENABLED && <NewsletterSignup source="footer" variant="compact" />}
+              <WhatsAppChannelLink placement="footer" className={NEWSLETTER_ENABLED ? "mt-3" : ""} />
             </div>
           </>
         )}

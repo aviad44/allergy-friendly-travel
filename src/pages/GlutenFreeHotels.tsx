@@ -27,8 +27,11 @@ import { classifyGlutenEvidence, type GlutenVerdict } from '../../supabase/funct
 //               actually provided. A keyword, tag or wish is not evidence.
 //   mixed    -> separate "mixed reports" list, warning shown in full BEFORE
 //               the Booking button (e.g. Scandic St. Olavs plass's toaster).
-//   negative / none -> not listed (e.g. The Verb Hotel's cross-contamination
-//               complaint, Sapphire House's wish for gluten-free bread).
+//   negative -> "guest warnings" list (2026-12-19, owner review): the guest
+//               reported a gluten / celiac problem (e.g. The Verb Hotel's
+//               cross-contamination, Buenos Aires' Scala and Intersur). The
+//               quote in full, no positive wording, no Booking button.
+//   none     -> not listed (e.g. Sapphire House's wish for gluten-free bread).
 // Wording reports what guests described; it never promises "safe".
 
 const BASE_URL = 'https://www.allergy-free-travel.com';
@@ -56,7 +59,7 @@ export interface GlutenFreeHotel {
   bookingUrl: string | null;
   quote: string;
   quoteTruncated: boolean;
-  verdict: Exclude<GlutenVerdict, 'negative' | 'none'>;
+  verdict: Exclude<GlutenVerdict, 'none'>;
   warnings: string[];
   sourceUrl: string | null;
   guidePath: string;
@@ -109,14 +112,16 @@ async function fetchGlutenFreeHotels(): Promise<GlutenFreeHotel[]> {
     const notes = (r.notes || '').trim();
     // Classify the full excerpt before anything is shown or shortened.
     const ev = classifyGlutenEvidence(notes);
-    if (ev.verdict !== 'positive' && ev.verdict !== 'mixed') continue;
+    if (ev.verdict === 'none') continue;
     const h = hotelById.get(r.hotel_id);
     const slug = guideOf.get(r.hotel_id);
     if (!h || !slug) continue;
     const prev = out.get(h.id);
-    // One row per hotel+allergen today; if that ever changes, a mixed report
-    // wins over a positive one so a warning is never hidden.
-    if (prev && (prev.verdict === 'mixed' || ev.verdict === 'positive') && prev.quote.length >= notes.length) continue;
+    // One row per hotel+allergen today; if that ever changes, the report with
+    // the stronger warning wins so a warning is never hidden.
+    const rank = { positive: 0, mixed: 1, negative: 2 } as const;
+    if (prev && rank[prev.verdict] > rank[ev.verdict]) continue;
+    if (prev && prev.verdict === ev.verdict && prev.quote.length >= notes.length) continue;
     const country = normCountry(h.country) || guideCountry.get(slug) || '';
     const city = titleCase(h.city || '') || country;
     out.set(h.id, {
@@ -172,6 +177,11 @@ const GlutenFreeHotels = () => {
   const positive = useMemo(() => hotels.filter((h) => h.verdict === 'positive'), [hotels]);
   const mixed = useMemo(
     () => hotels.filter((h) => h.verdict === 'mixed').sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)),
+    [hotels],
+  );
+
+  const negative = useMemo(
+    () => hotels.filter((h) => h.verdict === 'negative').sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name)),
     [hotels],
   );
 
@@ -237,7 +247,7 @@ const GlutenFreeHotels = () => {
             Every hotel in the main list is here because a guest's public Google review describes a gluten-free option
             the hotel gave them: a gluten-free breakfast section, gluten-free bread, a chef who cooked for a guest with
             celiac disease. A gluten keyword, a tag or a guest's wish is not enough. Reviews that also warn about
-            cross-contamination are listed separately, with the warning in full. These are guest reports, not safety
+            a problem are listed separately, with the warning in full. These are guest reports, not safety
             guarantees: we quote the guest's own words and link to the full guide.
           </p>
 
@@ -347,6 +357,37 @@ const GlutenFreeHotels = () => {
                   </li>
                 );
               })}
+            </ul>
+          </div>
+        )}
+
+        {negative.length > 0 && (
+          <div id="guest-warnings" className="mb-10 scroll-mt-20" data-guest-warnings>
+            <h2 className="text-2xl font-semibold mb-2 text-gray-800">Guest warnings: problems reported by gluten-free and celiac guests</h2>
+            <p className="text-gray-600 mb-4 max-w-3xl">
+              At these hotels a guest's review reports a problem with gluten-free or celiac needs. They are not in the
+              lists above. We show the guest's own words in full so you can ask the hotel about it directly.
+            </p>
+            <ul className="space-y-4">
+              {negative.map((h) => (
+                <li key={h.id} className="rounded-lg border border-red-300 bg-white p-4" data-verdict="negative">
+                  <h3 className="text-lg font-semibold text-gray-900">{h.name}</h3>
+                  <p className="text-sm text-gray-500">{h.city}{h.country !== 'Other destinations' && h.city !== h.country ? `, ${h.country}` : ''}</p>
+                  <div className="mt-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900" role="note">
+                    <p className="font-semibold">⚠️ Guest warning</p>
+                    <p className="mt-1">“{h.quote}”</p>
+                    <p className="mt-1 text-xs text-red-800">
+                      {h.sourceUrl ? <>Guest review excerpt from <a href={h.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">Google Maps</a></> : 'Guest review excerpt'}
+                      {h.quoteTruncated ? ' (shortened when it was saved; read the full review there)' : null}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-sm">
+                    <Link to={h.guidePath} className="text-blue-700 hover:underline">
+                      See all reviewed hotels in our {h.guideCity} guide →
+                    </Link>
+                  </p>
+                </li>
+              ))}
             </ul>
           </div>
         )}

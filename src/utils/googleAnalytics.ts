@@ -81,4 +81,16 @@ export const TRANSLATION_CARD_EVENTS = {
   pdfExported: 'translation_card_pdf_exported',
   pngExported: 'translation_card_png_exported',
   destinationsClick: 'translation_card_destinations_click',
+  // Added 2026-12-20 with the thank-you block, "Email me my card" and the
+  // share button. Same rules: once per session, no card content.
+  /** The card is complete (translation ready) on the Download step. */
+  generated: 'translation_card_generated',
+  /** Clicked a matched destination guide (or the index) in the thank-you block. */
+  guideClick: 'translation_card_guide_click',
+  /** "Email me my card" accepted by the server (the card email is on its way). */
+  emailCardSubmitted: 'translation_card_email_submitted',
+  /** Newsletter form in the thank-you block accepted (confirmation email sent). */
+  newsletterSignup: 'translation_card_newsletter_signup',
+  /** "Send this to another allergy traveler" (share sheet or link copied). */
+  shared: 'translation_card_shared',
 } as const;

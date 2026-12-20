@@ -5,6 +5,13 @@
 //                                              a confirmation link
 //   confirm     {token}                     -> pending -> confirmed (the consent record)
 //   unsubscribe {token}                     -> any -> unsubscribed
+//   email_card  {email, source, language, allergies, translated_text, guide_path, website?}
+//                                           -> emails the visitor their allergy
+//                                              translation card (2026-12-20). A new
+//                                              address is stored *pending* and the
+//                                              same email carries the double opt-in
+//                                              link; nobody joins the list or Kit
+//                                              without clicking it.
 //
 // The confirm/unsubscribe links in emails point at SPA pages
 // (/newsletter/confirm/, /newsletter/unsubscribe/) that POST here when the
@@ -32,7 +39,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
-import { kitConfigured, kitSubscribe, kitTagFor, kitUnsubscribe } from "./kit.ts";
+import { kitConfigured, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
+import { cardEmail, parseCardInput } from "./card-email.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -47,6 +55,8 @@ const CONFIRM_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * quota. Raising it is a deliberate decision, not a tweak.
  */
 const MAX_CONFIRMATION_EMAILS_PER_HOUR = 30;
+/** The same address can't be sent another translation card for this long. */
+const CARD_COOLDOWN_MS = 10 * 60 * 1000;
 
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,13 +109,31 @@ function confirmationEmail(confirmUrl: string) {
 type Db = ReturnType<typeof createClient>;
 
 /**
+ * Addresses this function emailed in the last hour (confirmation emails and
+ * translation-card emails share one budget, MAX_CONFIRMATION_EMAILS_PER_HOUR).
+ * null = couldn't check, and callers then refuse (fail closed).
+ */
+async function emailsSentLastHour(db: Db): Promise<number | null> {
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count, error } = await db
+    .from("newsletter_subscribers")
+    .select("id", { count: "exact", head: true })
+    .or(`confirmation_sent_at.gt.${hourAgo},card_sent_at.gt.${hourAgo}`);
+  if (error || count === null) {
+    console.error("newsletter cap check failed:", error?.message);
+    return null;
+  }
+  return count;
+}
+
+/**
  * Pushes one confirmed subscriber to Kit (see kit.ts) and records the outcome
  * on the row. Never throws: a Kit problem must not fail the visitor's confirm.
  */
 async function syncToKit(db: Db, row: { id: string; email: string; source: string | null }): Promise<boolean> {
   if (!kitConfigured()) return false;
   try {
-    await kitSubscribe(row.email, kitTagFor(row.source));
+    await kitSubscribe(row.email, kitTagsFor(row.source));
     await db
       .from("newsletter_subscribers")
       .update({ kit_synced_at: new Date().toISOString(), kit_unsubscribed_at: null, kit_error: null })
@@ -306,15 +334,8 @@ serve(async (req) => {
 
     // Global hourly cap on confirmation emails. If we can't verify the count,
     // refuse (fail closed).
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { count, error: capErr } = await supabase
-      .from("newsletter_subscribers")
-      .select("id", { count: "exact", head: true })
-      .gt("confirmation_sent_at", hourAgo);
-    if (capErr || count === null) {
-      console.error("newsletter cap check failed:", capErr?.message);
-      return json(req, { ok: false, code: "try_later" }, 503);
-    }
+    const count = await emailsSentLastHour(supabase);
+    if (count === null) return json(req, { ok: false, code: "try_later" }, 503);
     if (count >= MAX_CONFIRMATION_EMAILS_PER_HOUR) {
       console.warn(`newsletter: hourly confirmation cap reached (${count})`);
       return json(req, { ok: false, code: "try_later" }, 429);
@@ -403,6 +424,123 @@ serve(async (req) => {
         .update({ confirmation_sent_at: null })
         .eq("id", rowId);
       return json(req, { ok: false, code: "send_failed" }, 502);
+    }
+
+    return json(req, { ok: true });
+  }
+
+  // ------------------------------------------------------------ email_card
+  if (action === "email_card") {
+    // Honeypot, exactly as in subscribe.
+    if (typeof body.website === "string" && body.website.trim() !== "") {
+      return json(req, { ok: true });
+    }
+
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email.length < 3 || email.length > 254 || !EMAIL_RE.test(email)) {
+      return json(req, { ok: false, code: "invalid_email" }, 400);
+    }
+    const source =
+      typeof body.source === "string" && SOURCE_RE.test(body.source) && body.source.startsWith("allergy-card")
+        ? body.source
+        : "allergy-card";
+    const card = parseCardInput(body);
+    if (!card) return json(req, { ok: false, code: "invalid_card" }, 400);
+
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("NEWSLETTER_FROM");
+    if (!resendApiKey || !from) {
+      console.error("newsletter: RESEND_API_KEY / NEWSLETTER_FROM not configured");
+      return json(req, { ok: false, code: "not_configured" }, 503);
+    }
+
+    const count = await emailsSentLastHour(supabase);
+    if (count === null) return json(req, { ok: false, code: "try_later" }, 503);
+    if (count >= MAX_CONFIRMATION_EMAILS_PER_HOUR) {
+      console.warn(`newsletter: hourly email cap reached (${count}) on email_card`);
+      return json(req, { ok: false, code: "try_later" }, 429);
+    }
+
+    const { data: existing, error: selErr } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email, source, status, confirm_token, confirmation_sent_at, card_sent_at")
+      .eq("email", email)
+      .maybeSingle();
+    if (selErr) {
+      console.error("newsletter email_card lookup failed:", selErr.message);
+      return json(req, { ok: false, code: "server_error" }, 500);
+    }
+    const lastCard = existing?.card_sent_at ? new Date(existing.card_sent_at).getTime() : 0;
+    if (lastCard && Date.now() - lastCard < CARD_COOLDOWN_MS) {
+      return json(req, { ok: false, code: "try_later" }, 429);
+    }
+
+    const nowIso = new Date().toISOString();
+    let rowId: string;
+    // Only a not-yet-confirmed address gets the opt-in link. A confirmed
+    // subscriber is already on the list; someone who unsubscribed asked for a
+    // card, not to rejoin, so their status is left alone.
+    let confirmToken: string | null = null;
+    let newRow = false;
+
+    if (!existing) {
+      const { data: inserted, error: insErr } = await supabase
+        .from("newsletter_subscribers")
+        .insert({ email, source, status: "pending", confirmation_sent_at: nowIso, card_sent_at: nowIso })
+        .select("id, confirm_token")
+        .single();
+      if (insErr || !inserted) {
+        if (insErr?.code === "23505") return json(req, { ok: false, code: "try_later" }, 429);
+        console.error("newsletter email_card insert failed:", insErr?.message);
+        return json(req, { ok: false, code: "server_error" }, 500);
+      }
+      rowId = inserted.id;
+      confirmToken = inserted.confirm_token;
+      newRow = true;
+    } else {
+      rowId = existing.id;
+      const update: Record<string, unknown> = { card_sent_at: nowIso };
+      if (existing.status === "pending") {
+        // Keep the token, so a confirmation link already emailed still works.
+        confirmToken = existing.confirm_token;
+        update.confirmation_sent_at = nowIso;
+        update.source = source;
+      }
+      const { error: updErr } = await supabase.from("newsletter_subscribers").update(update).eq("id", rowId);
+      if (updErr) {
+        console.error("newsletter email_card update failed:", updErr.message);
+        return json(req, { ok: false, code: "server_error" }, 500);
+      }
+    }
+
+    const confirmUrl = confirmToken ? `${SITE_URL}/newsletter/confirm/?token=${confirmToken}` : null;
+    const msg = cardEmail(card, confirmUrl);
+    try {
+      const resend = new Resend(resendApiKey);
+      const res = await resend.emails.send({ from, to: [email], subject: msg.subject, html: msg.html, text: msg.text });
+      if ("error" in res && res.error) throw new Error(JSON.stringify(res.error));
+    } catch (e) {
+      console.error("newsletter card send failed:", e instanceof Error ? e.message : e);
+      // Release the cooldown/cap reservation so the visitor can retry.
+      if (newRow) {
+        await supabase.from("newsletter_subscribers").delete().eq("id", rowId).eq("status", "pending");
+      } else {
+        await supabase
+          .from("newsletter_subscribers")
+          .update({ card_sent_at: existing?.card_sent_at ?? null })
+          .eq("id", rowId);
+      }
+      return json(req, { ok: false, code: "send_failed" }, 502);
+    }
+
+    // An already-confirmed subscriber who makes a card gets the card tags in
+    // Kit too (they're on the list already; no new consent is involved).
+    if (existing?.status === "confirmed" && kitConfigured()) {
+      try {
+        await kitSubscribe(email, kitTagsFor(source));
+      } catch (e) {
+        console.error("newsletter: Kit card tag failed:", e instanceof Error ? e.message : e);
+      }
     }
 
     return json(req, { ok: true });

@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { MapPin, Star, ExternalLink, Check, Bed, Home } from "lucide-react";
+import { MapPin, Star, ExternalLink, Check, Bed, Home, UtensilsCrossed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { trackHotelBookingClick, trackRestaurantClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
@@ -65,7 +65,7 @@ export const HotelCard = ({
   // Determine icon based on hotel name/type
   const isResort = name.toLowerCase().includes('resort') || name.toLowerCase().includes('palace');
   const isChalet = name.toLowerCase().includes('chalet') || name.toLowerCase().includes('airbnb');
-  const CardIcon = isChalet ? Home : isResort ? Bed : Bed;
+  const CardIcon = isRestaurant ? UtensilsCrossed : isChalet ? Home : Bed;
 
   return (
     <Card className="w-full min-w-0 transition-all duration-300 hover:shadow-lg border-primary/20 overflow-hidden group">
@@ -103,7 +103,9 @@ export const HotelCard = ({
           {features.map((feature, index) => (
             <span 
               key={index} 
-              className="text-xs bg-primary/5 text-primary/80 px-2 py-0.5 rounded-full flex items-center"
+              className={`text-xs px-2 py-0.5 rounded-full flex items-center ${
+                feature.startsWith('⚠️') ? 'bg-amber-100 text-amber-900 font-medium' : 'bg-primary/5 text-primary/80'
+              }`}
             >
               {feature}
             </span>
@@ -121,7 +123,7 @@ export const HotelCard = ({
         ) : (
           <div className="bg-primary/5 rounded-lg p-3 relative mt-1">
             <p className="text-xs text-primary/80 relative z-10">
-              Guest review data isn't available for this property yet.
+              Guest review data isn't available for this {isRestaurant ? 'restaurant' : 'property'} yet.
             </p>
           </div>
         )}

@@ -11,7 +11,20 @@ export interface NewsletterResult {
 type NewsletterRequest =
   | { action: "subscribe"; email: string; source?: string; website?: string }
   | { action: "confirm"; token: string }
-  | { action: "unsubscribe"; token: string };
+  | { action: "unsubscribe"; token: string }
+  | {
+      /** "Email me my card" on /allergy-translation-card/ (2026-12-20). */
+      action: "email_card";
+      email: string;
+      source: string;
+      website?: string;
+      /** Language code of the card, e.g. "th". */
+      language: string;
+      allergies: string[];
+      translated_text: string | null;
+      /** Site path of the matched guide, e.g. "/destinations/rome/". */
+      guide_path: string;
+    };
 
 /**
  * Calls the `newsletter` Edge Function. The function answers non-2xx for

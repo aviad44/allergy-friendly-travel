@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Languages } from "lucide-react";
+import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
 
 // Contextual internal link to /allergy-translation-card, dropped into every
 // destination and restaurant guide (both the ~35 auto-generated articles via
@@ -9,12 +10,26 @@ import { Languages } from "lucide-react";
 // rest of the site — this is that link, framed as a genuinely useful next
 // step for someone reading a destination guide, not a boilerplate footer ad.
 //
-// `country` (optional, from the guide's own hotels/restaurants rows) adds a
-// link to a ready-made card in that country's language when one exists.
-// Added 2026-12-14 with the first one, the Thai peanut allergy card.
-const READY_MADE_CARDS: Record<string, { to: string; label: string }> = {
-  thailand: { to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" },
+// `country` (optional, from the guide's own hotels/restaurants rows) adds
+// links to ready-made cards / language pages for that country when they
+// exist. First: the Thai peanut allergy card (2026-12-14). Language landing
+// pages added 2026-12-20 (10 languages), so every guide in those countries
+// (Tokyo, Bangkok, Rome, Madrid, Paris...) links back to its page.
+// Built from src/data/allergyCardLanguages.ts: every guide whose country has
+// a language page links to it. Extra keys cover how countries are stored in
+// the hotels/restaurants rows (Hong Kong guides are stored as "China").
+const COUNTRY_ALIASES: Record<string, string[]> = {
+  china: ["hong kong", "macau"],
+  "south korea": ["korea", "republic of korea"],
+  turkey: ["türkiye", "turkiye"],
 };
+const READY_MADE_CARDS: Record<string, { to: string; label: string }[]> = {};
+for (const l of ALLERGY_CARD_LANGUAGES) {
+  const card = { to: `/allergy-translation-card/${l.slug}/`, label: `${l.name} allergy card: allergen words, phrases for staff and local traps` };
+  const key = l.country.toLowerCase();
+  for (const k of [key, ...(COUNTRY_ALIASES[key] ?? [])]) (READY_MADE_CARDS[k] ??= []).push(card);
+}
+READY_MADE_CARDS.thailand.push({ to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" });
 
 // `refTag` (optional) adds ?ref=<tag> to the button's link, for guides whose
 // clicks the owner wants to tell apart (src/data/guideCtas.ts).
@@ -28,13 +43,13 @@ export const AllergyCardPromo = ({ country, refTag }: { country?: string | null;
         <p className="text-sm text-muted-foreground">
           Free tool, 28 languages. Generate a printable card that explains your allergies clearly to restaurant and hotel staff, wherever you're headed.
         </p>
-        {readyMade && (
-          <p className="text-sm mt-2">
-            <Link to={readyMade.to} className="font-medium text-primary underline underline-offset-2 hover:text-primary/80">
-              {readyMade.label}
+        {readyMade?.map((card) => (
+          <p key={card.to} className="text-sm mt-2">
+            <Link to={card.to} className="font-medium text-primary underline underline-offset-2 hover:text-primary/80">
+              {card.label}
             </Link>
           </p>
-        )}
+        ))}
       </div>
       <Link
         to={refTag ? `/allergy-translation-card/?ref=${encodeURIComponent(refTag)}` : "/allergy-translation-card/"}

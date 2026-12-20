@@ -35,6 +35,16 @@ Gluten/celiac disease, dairy/lactose intolerance, tree nuts, peanuts, eggs, soy,
 ## Tools
 - [Allergy translation card generator](https://www.allergy-free-travel.com/allergy-translation-card/) — create a printable card explaining your food allergies in the local language.
 - [Thai peanut allergy card](https://www.allergy-free-travel.com/allergy-translation-card/thai-peanut-allergy/) — ready-made printable card in Thai, peanut allergy phrases, and Thai dishes that often contain peanuts.
+- [Japanese allergy card](https://www.allergy-free-travel.com/allergy-translation-card/japanese/) — free card generator in Japanese, allergen words with romaji, phrases for restaurant staff, Japan's 119 ambulance number, and soy sauce, dashi and soba traps.
+- [Thai allergy card](https://www.allergy-free-travel.com/allergy-translation-card/thai/) — free card generator in Thai, allergen words with transliteration, phrases for staff, Thailand's 1669 ambulance number, and fish sauce, shrimp paste, peanut and shared-wok traps.
+- [Italian allergy card](https://www.allergy-free-travel.com/allergy-translation-card/italian/) — free card generator in Italian, allergen words with pronunciation, phrases for staff, Italy's 112/118 emergency numbers, and pasta water, pizzeria flour and "senza glutine" traps.
+- [Spanish allergy card](https://www.allergy-free-travel.com/allergy-translation-card/spanish/) — free card generator in Spanish, allergen words with pronunciation, phrases for staff, Spain's 112 emergency number, and shared fryer, ground-nut sauce and hidden-milk traps.
+- [French allergy card](https://www.allergy-free-travel.com/allergy-translation-card/french/) — free card generator in French, allergen words with pronunciation, phrases for staff, France's 15 (SAMU) and 112 numbers, and butter, nut oil, almond pastry and bakery traps.
+- [German allergy card](https://www.allergy-free-travel.com/allergy-translation-card/german/) — free card generator in German, allergen words with pronunciation, phrases for staff, Germany's 112 number, and bakery nut, beer and malt, shared grill, celery and mustard traps.
+- [Chinese allergy card](https://www.allergy-free-travel.com/allergy-translation-card/chinese/) — free card generator in Chinese (Simplified) with pinyin, phrases for staff, mainland China's 120 ambulance number and Hong Kong's 999, and peanut oil, soy sauce, wok and hotpot traps.
+- [Korean allergy card](https://www.allergy-free-travel.com/allergy-translation-card/korean/) — free card generator in Korean with romanization, phrases for staff, South Korea's 119 ambulance number, and sesame, fermented shrimp, shared grill and wheat-in-paste traps.
+- [Portuguese allergy card](https://www.allergy-free-travel.com/allergy-translation-card/portuguese/) — free card generator in Portuguese, allergen words with pronunciation, phrases for staff, Portugal's 112 number, and seafood stock rice, almond dessert, fryer and couvert traps.
+- [Turkish allergy card](https://www.allergy-free-travel.com/allergy-translation-card/turkish/) — free card generator in Turkish, allergen words with pronunciation, phrases for staff, Turkey's 112 number, and pistachio and walnut dessert, "fıstık", sesame and shared oven traps.
 
 ## Reference
 - [Frequently asked questions](https://www.allergy-free-travel.com/faq/)

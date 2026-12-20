@@ -104,6 +104,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: `weekly-content-plan` saves `inputs.conversions` (GA4 `hotel_booking_click` by channel and landing page + rule-based Hebrew recommendations); `reports.site_daily()` shows it on Tuesdays from 2026-12-22 (migration `20261210020000`). If `CJ_PERSONAL_ACCESS_TOKEN` + `CJ_PUBLISHER_CID` are ever added, real commissions appear in `inputs.cj`.
   - DoD: function deployed, migration applied, dry run returns a `conversions` block; first Tuesday report on 2026-12-22.
 
+- [x] Translation card: measure cards made and what visitors do next (2026-12-20)
+  - RATIONALE: Owner wants the moment after a card is made to lead to a guide visit, an email signup or WhatsApp, without gating the free card.
+  - HOW-TO: GA4 events `translation_card_generated` / `_guide_click` / `_email_submitted` / `_newsletter_signup` / `_shared` (once per session); guide clicks by language via `utm_source=allergy_card` + `utm_campaign=<language>`; Kit tags `allergy-card` + `allergy-card-<language>`. Language -> guide map in `src/components/allergy-card/utils/cardFollowUp.ts` (add a language when a guide for it is published).
+  - DoD: events visible in GA4 Realtime after a test card; first card email received in a real inbox.
+
 ---
 
 ## SEO
@@ -478,6 +483,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## UX
 
+- [x] WhatsApp channel invite in the footer and at the end of every guide (owner, 2026-12-19)
+  - RATIONALE: The owner opened a WhatsApp channel with one tip a week and wants visitors to find it without a popup or banner.
+  - HOW-TO: `src/components/newsletter/WhatsAppChannelLink.tsx` (one small muted line, new tab, GA4 `whatsapp_channel_click`), URL in `src/constants/whatsapp.ts`. Placed under the footer email signup, under the guide email signup in `ArticleDetail`, and in the same spot in `RestaurantDetail` (which has no email signup).
+  - DoD: Line visible in all three places on an iPhone-size screen with no horizontal scroll; email signup unchanged.
+
 - [x] Show the 404 page for unknown URLs instead of a blank page
   - RATIONALE: `NotFound` was imported in `App.tsx` but never routed, so every URL without a matching route rendered a completely blank page. Found when a visitor holding the previous deploy's cached `index.html` opened a brand-new route (`/newsletter/confirm/`) right after it shipped.
   - HOW-TO: Added `<Route path="*" element={<NotFound />} />` as the last route inside the `MainLayout` route in `src/App.tsx`.
@@ -498,6 +508,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: No new Edge Function/infra — a scheduled task (self-bound to this session, same lightweight pattern as the existing daily Google-billing-check routine), Sundays 08:33 UTC. Each run: top destinations by search volume (trailing 30 days, normalized for case/whitespace), destinations searched 2+ times with zero results every time (the actionable "real demand, no coverage" signal), and a volume sanity check. Reports in Hebrew, brief; never takes action on its own (no content-pipeline dispatches).
   - DoD: Scheduled task created (`trig_019XGuoZEjJxc3fydoxnEN2c`), first run 2026-11-08. This is about the homepage's live search only — the separate `/destinations/`/`/restaurants/` content search (part 2, `ArticlesSearch`) has no logging of its own and isn't covered by this report.
 
+- [ ] Language landing pages for the allergy card: Japanese, Thai, Italian first, then Spanish, French, German, Chinese, Korean, Portuguese, Turkish (owner, 2026-12-20)
+  - RATIONALE: Extra search entry pages for "free <language> allergy card" queries, like city guides under the restaurant index; the main card page stays as it is. Per-country traps keep the pages from being doorway pages.
+  - HOW-TO: Add an entry to `src/data/allergyCardLanguages.ts` (route is created from it), then `STATIC_PATHS` in `netlify/functions/sitemap.cjs`, `src/pages/Sitemap.tsx`, `public/llms.txt`, and a country alias in `AllergyCardPromo` if guides store the country differently (Footer and promo links are built from the data file). Write traps and FAQ for the country, not copied text. Mark unsure translations `review: true`.
+  - DoD: Owner checked the three live pages and the flagged Thai lines were confirmed by a native speaker; then the next languages.
 - [ ] Ready-made language card pages, first: Thai peanut allergy (owner request, 2026-12-14)
   - RATIONALE: The translation card page brings about a third of Google clicks and was the only card page. Owner picked Thai peanut from a ranked shortlist (Japanese gluten-free, Greek nuts, Thai peanuts, Italian gluten-free), built on site search data and what ranks in Google; no keyword volumes were available (gsc-report stores pages, not queries).
   - HOW-TO: Static page `src/pages/ThaiPeanutAllergyCard.tsx` at `/allergy-translation-card/thai-peanut-allergy/` with a fixed Thai card, phrases, dishes, emergency numbers, FAQ + JSON-LD; wired into `App.tsx`, `STATIC_PATHS`, `routeMeta`, HTML sitemap, `llms.txt`, the main card page, and `AllergyCardPromo` (country-aware link on Thailand guides). Next pages reuse the same shape.
