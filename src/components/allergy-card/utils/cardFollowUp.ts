@@ -5,113 +5,103 @@
 import { getLanguageNameFromCode } from './translationService';
 
 export interface CardGuideLink {
-  /** Shown to the visitor, e.g. "Bangkok hotels". */
+  /** Shown to the visitor, e.g. "Madrid restaurants". */
   label: string;
   /** Site path with trailing slash (site URL policy). */
   path: string;
 }
 
-/**
- * Card language -> existing published guides for places where that language
- * is spoken. Only real, published guide slugs (checked against
- * seo_articles.status = 'published' on 2026-12-20). A language with no entry
- * falls back to the destinations index.
- */
-const GUIDES_BY_LANGUAGE: Record<string, CardGuideLink[]> = {
-  th: [
-    { label: 'Bangkok hotels', path: '/destinations/food-allergy-bangkok-hotels/' },
-    { label: 'Phuket', path: '/destinations/phuket-food-allergy-travel-guide/' },
-    { label: 'Chiang Mai', path: '/destinations/chiang-mai-allergy-friendly-food-options/' },
-  ],
-  ja: [
-    { label: 'Tokyo', path: '/destinations/exploring-tokyo-food-allergies/' },
-    { label: 'Kyoto', path: '/destinations/navigating-food-allergies-in-kyoto/' },
-    { label: 'Osaka', path: '/destinations/food-allergy-osaka-guide/' },
-  ],
-  it: [
-    { label: 'Italy hotels', path: '/destinations/italy-allergy-friendly-hotels-guide/' },
-    { label: 'Rome', path: '/destinations/rome/' },
-    { label: 'Florence', path: '/destinations/florence-food-allergy-guide/' },
-  ],
-  es: [
-    { label: 'Spain hotels', path: '/destinations/spain-allergy-friendly-hotels-guide/' },
-    { label: 'Barcelona', path: '/destinations/barcelona-gluten-free-restaurants-food-allergies/' },
-    { label: 'Madrid', path: '/destinations/madrid/' },
-  ],
-  cs: [
-    { label: 'Prague hotels', path: '/destinations/prague-gluten-free-hotel-guide/' },
-    { label: 'Prague restaurants', path: '/destinations/allergy-friendly-dining-prague/' },
-  ],
-  hu: [
-    { label: 'Budapest hotels', path: '/destinations/budapest-gluten-free-lactose-free-hotel-guide/' },
-    { label: 'Budapest restaurants', path: '/destinations/budapest-allergy-friendly-restaurants/' },
-  ],
-  de: [
-    { label: 'Berlin', path: '/destinations/berlin-food-allergy-hotel-guide/' },
-    { label: 'Munich', path: '/destinations/munich-food-allergy-travel-guide/' },
-    { label: 'Vienna', path: '/destinations/vienna-food-allergy-guide/' },
-  ],
-  fr: [
-    { label: 'Paris', path: '/destinations/navigating-food-allergies-in-paris/' },
-    { label: 'Nice', path: '/destinations/nice-france-food-allergy-guide/' },
-    { label: 'Lyon', path: '/destinations/lyon-food-allergy-travel-guide/' },
-  ],
-  pt: [
-    { label: 'Portugal', path: '/destinations/portugal/' },
-    { label: 'Lisbon', path: '/destinations/explore-lisbon-food-allergy/' },
-    { label: 'Porto', path: '/destinations/porto-food-allergy-travel-guide/' },
-  ],
-  nl: [
-    { label: 'Amsterdam', path: '/destinations/amsterdam-food-allergies-guide/' },
-    { label: 'Antwerp', path: '/destinations/antwerp-food-allergy-hotel-guide/' },
-  ],
-  el: [
-    { label: 'Greece hotels', path: '/destinations/greece-allergy-friendly-hotels-guide/' },
-    { label: 'Athens', path: '/destinations/athens/' },
-    { label: 'Crete', path: '/destinations/crete/' },
-  ],
-  tr: [{ label: 'Istanbul', path: '/destinations/istanbul-food-allergy-guide/' }],
-  ko: [{ label: 'Seoul', path: '/destinations/food-allergies-in-seoul-safe-hotels/' }],
-  zh: [
-    { label: 'Shanghai', path: '/destinations/food-allergy-travel-shanghai-safe-hotels/' },
-    { label: 'Hong Kong', path: '/destinations/food-allergy-dining-hong-kong/' },
-    { label: 'Taipei', path: '/destinations/explore-taipei-best-hotels-food-allergy-travelers/' },
-  ],
-  pl: [
-    { label: 'Krakow', path: '/destinations/krakow-food-allergies/' },
-    { label: 'Warsaw', path: '/destinations/allergy-friendly-dining-warsaw/' },
-  ],
-  sv: [
-    { label: 'Stockholm', path: '/destinations/stockholm/' },
-    { label: 'Gothenburg', path: '/destinations/gothenburg-food-allergy-hotels/' },
-  ],
-  da: [{ label: 'Copenhagen', path: '/destinations/copenhagen-hotels-food-allergies/' }],
-  fi: [{ label: 'Helsinki', path: '/destinations/helsinki-food-allergies-travel-guide/' }],
-  no: [
-    { label: 'Oslo', path: '/destinations/oslo-food-allergy-friendly-hotels/' },
-    { label: 'Bergen', path: '/destinations/bergen-food-allergy-travel-guide/' },
-  ],
-  he: [
-    { label: 'Tel Aviv', path: '/destinations/tel-aviv-food-allergy-guide/' },
-    { label: 'Eilat', path: '/destinations/traveling-to-eilat-food-allergy-friendly-guide/' },
-  ],
-  ar: [
-    { label: 'Dubai', path: '/destinations/dubai-vegetarian-allergy-friendly-hotel-guide/' },
-    { label: 'Abu Dhabi', path: '/destinations/abu-dhabi/' },
-  ],
-  ro: [{ label: 'Bucharest', path: '/destinations/bucharest-food-allergy-travel-guide/' }],
-  sk: [{ label: 'Bratislava', path: '/destinations/bratislava-food-allergies-travel-guide/' }],
-};
-
-export const DESTINATIONS_INDEX: CardGuideLink = { label: 'All destination guides', path: '/destinations/' };
-
-export function guidesForLanguage(code: string | undefined | null): CardGuideLink[] {
-  return (code && GUIDES_BY_LANGUAGE[code]) || [];
+export interface CardLanguageGuides {
+  /** City named in "Heading to <city>?". A language is not a destination, so it's phrased as an option. */
+  city: string;
+  /** Restaurant city guides, first one is the main link. */
+  restaurants: CardGuideLink[];
+  /** Destination/hotel guides, only where one exists for that place. */
+  stays?: CardGuideLink[];
 }
 
-/** The one guide used in the card email: the first matched guide, else the index. */
+const r = (city: string, slug: string): CardGuideLink => ({ label: `${city} restaurants`, path: `/restaurants/${slug}/` });
+const c = (city: string, slug: string): CardGuideLink => ({ label: city, path: `/restaurants/${slug}/` });
+const d = (label: string, slug: string): CardGuideLink => ({ label, path: `/destinations/${slug}/` });
+
+/**
+ * Card language -> existing restaurant city guides (owner's list, 2026-12-20;
+ * every slug checked as a published `content_type = 'restaurant'` article).
+ * A destination/hotel guide is added second only where one exists (Rome,
+ * Madrid, Abu Dhabi, Cyprus, Crete, Portugal, Swiss Alps). No country guides.
+ * Russian, Vietnamese, Hindi, Georgian (no guide yet) fall back to the
+ * restaurant guides index; English gets a short most-searched list.
+ */
+const GUIDES_BY_LANGUAGE: Record<string, CardLanguageGuides> = {
+  es: {
+    city: 'Madrid',
+    restaurants: [r('Madrid', 'gluten-free-dining-madrid-food-allergies'), c('Barcelona', 'barcelona-gluten-free-restaurants-food-allergies'), c('Malaga', 'food-allergy-dining-malaga'), c('Seville', 'food-allergy-dining-seville'), c('Bilbao', 'gluten-free-dining-bilbao-food-allergy-guide')],
+    stays: [d('Madrid destination guide', 'madrid')],
+  },
+  it: { city: 'Rome', restaurants: [r('Rome', 'gluten-free-eating-in-rome')], stays: [d('Rome destination guide', 'rome')] },
+  fr: { city: 'Paris', restaurants: [r('Paris', 'navigating-food-allergies-in-paris')] },
+  th: { city: 'Bangkok', restaurants: [r('Bangkok', 'food-allergies-bangkok-restaurants-guide')] },
+  ja: {
+    city: 'Tokyo',
+    restaurants: [r('Tokyo', 'gluten-free-dining-tokyo-food-allergies'), c('Osaka', 'food-allergy-osaka-guide'), c('Kyoto', 'gluten-free-dining-options-kyoto')],
+  },
+  de: {
+    city: 'Berlin',
+    restaurants: [r('Berlin', 'berlin-food-allergies-restaurants-guide'), c('Munich', 'munich-food-allergy-friendly-restaurants'), c('Hamburg', 'food-allergy-dining-hamburg'), c('Vienna', 'vienna-food-allergy-guide'), c('Salzburg', 'allergy-friendly-dining-salzburg')],
+    stays: [d('Swiss Alps destination guide', 'swiss-alps')],
+  },
+  pt: {
+    city: 'Lisbon',
+    restaurants: [r('Lisbon', 'explore-lisbon-food-allergy'), c('Porto', 'porto-food-allergy-travel-guide')],
+    stays: [d('Portugal destination guide', 'portugal')],
+  },
+  he: { city: 'Tel Aviv', restaurants: [r('Tel Aviv', 'tel-aviv-food-allergy-guide')] },
+  ar: {
+    city: 'Dubai',
+    restaurants: [r('Dubai', 'gluten-free-dining-dubai'), c('Abu Dhabi', 'dining-in-abu-dhabi-restaurants-for-food-allergies')],
+    stays: [d('Abu Dhabi destination guide', 'abu-dhabi')],
+  },
+  zh: { city: 'Hong Kong', restaurants: [r('Hong Kong', 'food-allergy-dining-hong-kong')] },
+  ko: { city: 'Seoul', restaurants: [r('Seoul', 'navigating-food-allergies-seoul')] },
+  nl: {
+    city: 'Amsterdam',
+    restaurants: [r('Amsterdam', 'amsterdam-food-allergies-guide'), c('Brussels', 'brussels-food-allergies-guide'), c('Antwerp', 'antwerp-allergy-friendly-eateries')],
+  },
+  tr: { city: 'Istanbul', restaurants: [r('Istanbul', 'dining-in-istanbul-food-allergies')] },
+  pl: { city: 'Warsaw', restaurants: [r('Warsaw', 'allergy-friendly-dining-warsaw'), c('Krakow', 'food-allergy-friendly-dining-krakow')] },
+  el: {
+    city: 'Athens',
+    restaurants: [r('Athens', 'athens')],
+    stays: [d('Crete destination guide', 'crete'), d('Cyprus destination guide', 'cyprus')],
+  },
+  sv: { city: 'Stockholm', restaurants: [r('Stockholm', 'stockholm')] },
+  da: { city: 'Copenhagen', restaurants: [r('Copenhagen', 'copenhagen-dining-food-allergy-travelers')] },
+  fi: { city: 'Helsinki', restaurants: [r('Helsinki', 'food-allergy-friendly-restaurants-helsinki')] },
+  no: { city: 'Oslo', restaurants: [r('Oslo', 'oslo-allergy-friendly-dining'), c('Bergen', 'food-allergy-friendly-dining-bergen-norway')] },
+  cs: { city: 'Prague', restaurants: [r('Prague', 'allergy-friendly-dining-prague')] },
+  hu: { city: 'Budapest', restaurants: [r('Budapest', 'budapest-allergy-friendly-restaurants')] },
+  ro: { city: 'Bucharest', restaurants: [r('Bucharest', 'bucharest-best-restaurants-food-allergies')] },
+  sk: { city: 'Bratislava', restaurants: [r('Bratislava', 'bratislava-restaurants-food-allergies')] },
+};
+
+/** English: no single place, so a short most-searched list. */
+export const ENGLISH_POPULAR: CardGuideLink[] = [
+  c('New York', 'new-york-food-allergy-restaurants'),
+  c('London', 'exploring-london-food-allergies-guide'),
+  c('Rome', 'gluten-free-eating-in-rome'),
+  c('Paris', 'navigating-food-allergies-in-paris'),
+  c('Athens', 'athens'),
+];
+
+export const RESTAURANTS_INDEX: CardGuideLink = { label: 'All restaurant guides', path: '/restaurants/' };
+
+export function guidesForLanguage(code: string | undefined | null): CardLanguageGuides | null {
+  return (code && GUIDES_BY_LANGUAGE[code]) || null;
+}
+
+/** The one guide used in the card email: the first restaurant guide, else the restaurant index. */
 export function primaryGuidePath(code: string | undefined | null): string {
-  return guidesForLanguage(code)[0]?.path ?? DESTINATIONS_INDEX.path;
+  return guidesForLanguage(code)?.restaurants[0]?.path ?? RESTAURANTS_INDEX.path;
 }
 
 /** "thai", "japanese"... Used for utm_campaign and the Kit tag. */

@@ -21,7 +21,7 @@ export const CARD_MAX_ALLERGIES = 25;
 export const CARD_MAX_ALLERGY_LEN = 60;
 export const CARD_MAX_TRANSLATION_LEN = 4000;
 
-const GUIDE_PATH_RE = /^\/destinations\/(?:[a-z0-9-]{1,120}\/)?$/;
+const GUIDE_PATH_RE = /^\/(?:destinations|restaurants)\/(?:[a-z0-9-]{1,120}\/)?$/;
 const LANG_RE = /^[a-z]{2}$/;
 
 /** Same list as the site's language picker (translationService.ts). */
@@ -64,7 +64,7 @@ export function parseCardInput(body: Record<string, unknown>): CardInput | null 
   const guidePath =
     typeof body.guide_path === "string" && GUIDE_PATH_RE.test(body.guide_path)
       ? body.guide_path
-      : "/destinations/";
+      : "/restaurants/";
 
   return { language, languageName: LANGUAGE_NAMES[language], allergies, translatedText, guidePath };
 }
@@ -108,7 +108,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null) {
     `--- ENGLISH ---\n${english}\n\n` +
     `--- ${card.languageName.toUpperCase()} ---\n${card.translatedText}\n\n` +
     `Made free at allergy-free-travel.com\n\n` +
-    `Traveling soon? See hotels and restaurants other guests with food allergies rated well:\n${guideUrl}\n\n` +
+    `Traveling soon? See restaurants other guests with food allergies rated well:\n${guideUrl}\n\n` +
     `Get one allergy-friendly travel tip a week on WhatsApp:\n${WHATSAPP_CHANNEL_URL}\n` +
     (confirmUrl
       ? `\nWant our allergy-friendly travel guides by email too? Confirm here (you're only added if you do):\n${confirmUrl}\n`
@@ -130,7 +130,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null) {
     </div>
     <p style="color:#9ca3af;font-size:11px;text-align:center;margin:16px 0 0">Made free at allergy-free-travel.com</p>
   </div>
-  <p style="margin:24px 0 8px">Traveling soon? <a href="${esc(guideUrl)}" style="color:#0d9488">See hotels and restaurants other guests with food allergies rated well.</a></p>
+  <p style="margin:24px 0 8px">Traveling soon? <a href="${esc(guideUrl)}" style="color:#0d9488">See restaurants other guests with food allergies rated well.</a></p>
   <p style="margin:0 0 8px"><a href="${WHATSAPP_CHANNEL_URL}" style="color:#0d9488;text-decoration:underline"><img src="${WHATSAPP_ICON_URL}" width="24" height="24" alt="WhatsApp" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:8px">Get one allergy-friendly travel tip a week on WhatsApp</a></p>
   ${
     confirmUrl
