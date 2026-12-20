@@ -10,6 +10,8 @@ interface NewsletterSignupProps {
   /** Which placement this is ('footer', 'article', ...), stored with the subscriber. */
   source: string;
   variant?: "compact" | "card";
+  /** Called once the server accepted the signup (confirmation email sent). */
+  onSubscribed?: () => void;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -19,7 +21,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   send_failed: "We couldn't send the confirmation email. Please try again in a moment.",
 };
 
-export function NewsletterSignup({ source, variant = "card" }: NewsletterSignupProps) {
+export function NewsletterSignup({ source, variant = "card", onSubscribed }: NewsletterSignupProps) {
   const [email, setEmail] = useState("");
   // Honeypot: hidden from people, tempting to bots. Anything in here => the
   // server silently discards the signup.
@@ -39,6 +41,7 @@ export function NewsletterSignup({ source, variant = "card" }: NewsletterSignupP
     const result = await callNewsletter({ action: "subscribe", email, source, website });
     if (result.ok) {
       setStatus("done");
+      onSubscribed?.();
       return;
     }
     setStatus("idle");

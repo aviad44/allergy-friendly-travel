@@ -12,6 +12,7 @@ import { useAllergyCardForm } from './hooks/useAllergyCardForm';
 import { useAllergyCardSteps } from './hooks/useAllergyCardSteps';
 import { useAllergyCardSharing } from './hooks/useAllergyCardSharing';
 import { Toaster } from "sonner";
+import { CardThankYou } from './components/CardThankYou';
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
 
 export const AllergyCardGenerator = () => {
@@ -73,6 +74,12 @@ export const AllergyCardGenerator = () => {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.downloadStepView);
     }
   }, [step]);
+
+  // Funnel: a complete card (translation ready) exists on the Download step.
+  const cardReady = step === Step.Download && !!translatedCard;
+  useEffect(() => {
+    if (cardReady) trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.generated);
+  }, [cardReady]);
 
   // Apply animation class to the card when it appears
   useEffect(() => {
@@ -146,7 +153,11 @@ export const AllergyCardGenerator = () => {
           {step !== Step.Download && <ArrowRight className="h-4 w-4" />}
         </Button>
       </div>
-      
+
+      {/* Thank-you block: only after the card exists, below the generator,
+          inline (no popup). Nothing in it gates the card. */}
+      {cardReady && <CardThankYou languageCode={form.watch('targetLanguage')} />}
+
       <SafetyTips />
     </div>
   );

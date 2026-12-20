@@ -4,6 +4,9 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { AUTO_TRANSLATION_NOTE, NOT_TRANSLATED_NOTE } from './translationService';
 
+/** Small credit at the bottom of the card (preview, PDF and PNG). Owner, 2026-12-20. */
+export const CARD_CREDIT_LINE = 'Made free at allergy-free-travel.com';
+
 /**
  * Splits the translated card text into the card itself and the notes about
  * typed-in allergens (see translationService), so the downloaded PDF/PNG can
@@ -250,6 +253,18 @@ const createDownloadCard = (allergies: string[], translatedText: string | null):
       cardDiv.appendChild(notesDiv);
     }
   }
+
+  // Small and grey so the card stays clean for restaurant staff.
+  const credit = document.createElement('p');
+  credit.textContent = CARD_CREDIT_LINE;
+  credit.style.cssText = `
+    color: #9ca3af;
+    font-size: 11px;
+    text-align: center;
+    margin: 20px 0 0 0;
+    padding: 0;
+  `;
+  cardDiv.appendChild(credit);
 
   return cardDiv;
 };
