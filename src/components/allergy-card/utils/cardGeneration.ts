@@ -269,6 +269,10 @@ const createDownloadCard = (allergies: string[], translatedText: string | null):
   return cardDiv;
 };
 
+/** PDF image settings: sharp when printed, well under 500 KB. */
+const PDF_RENDER_SCALE = 3;
+const PDF_JPEG_QUALITY = 0.9;
+
 /**
  * Downloads the allergy card as a PDF file
  */
@@ -287,8 +291,9 @@ export const downloadAsPDF = async (allergies: string[], translatedText: string 
     const downloadCard = createDownloadCard(allergies, translatedText);
     document.body.appendChild(downloadCard);
 
+    // Scale 3 keeps text sharp in print (~220 dpi across an A4 width).
     const canvas = await html2canvas(downloadCard, {
-      scale: 2,
+      scale: PDF_RENDER_SCALE,
       useCORS: true,
       allowTaint: true,
       backgroundColor: "#ffffff"
@@ -297,16 +302,19 @@ export const downloadAsPDF = async (allergies: string[], translatedText: string 
     // Remove the temporary element
     document.body.removeChild(downloadCard);
 
-    const imgData = canvas.toDataURL('image/png');
+    // JPEG instead of PNG: the PNG made a ~7 MB PDF (owner, 2026-12-20).
+    // A high-quality JPEG of a white card with text stays sharp and small.
+    const imgData = canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
+      compress: true,
     });
 
     const imgWidth = 210; // A4 width in mm
     const imgHeight = canvas.height * imgWidth / canvas.width;
 
-    pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+    pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight, undefined, 'FAST');
     pdf.save('allergy-card.pdf');
 
     toast.success("PDF downloaded successfully!", { id: loadingToastId });

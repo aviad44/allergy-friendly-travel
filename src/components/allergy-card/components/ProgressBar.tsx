@@ -7,11 +7,11 @@ interface ProgressBarProps {
   currentStep: Step;
 }
 
+// Same three steps as the step titles (Step 1/2/3 in StepContent.tsx).
 const stepLabels = [
   "Select Allergies",
-  "Choose Languages",
-  "Preview Card",
-  "Download"
+  "Choose Language",
+  "Download & Share"
 ];
 
 export const ProgressBar: React.FC<ProgressBarProps> = ({ currentStep }) => {
@@ -22,11 +22,11 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ currentStep }) => {
         <div className="w-full bg-gray-200 h-2 rounded-full">
           <div 
             className="bg-blue-600 h-2 rounded-full transition-all"
-            style={{ width: `${(currentStep + 1) * 25}%` }}
+            style={{ width: `${((currentStep + 1) / stepLabels.length) * 100}%` }}
           ></div>
         </div>
         <div className="mt-2 text-center text-sm font-medium">
-          Step {currentStep + 1} of 4: {stepLabels[currentStep]}
+          Step {currentStep + 1} of {stepLabels.length}: {stepLabels[currentStep]}
         </div>
       </div>
       
