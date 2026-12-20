@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { HOME_CONTENT } from "@/constants/home";
 import { Separator } from "@/components/ui/separator";
 import { Facebook } from "lucide-react";
@@ -11,6 +11,10 @@ import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
   const menuItems = HOME_CONTENT.navigation.menu.items;
+  // The translation card page has its own email + WhatsApp block (thank-you
+  // block after a card is made), so the footer copy is left out there (owner, 2026-12-20).
+  const { pathname } = useLocation();
+  const hideSignup = /^\/allergy-translation-card\/?$/.test(pathname);
   
   return (
     <footer className="bg-muted/30 py-8 mt-12">
@@ -108,11 +112,15 @@ export const Footer = () => {
           </div>
         </div>
 
-        <Separator className="my-6" />
-        <div className="max-w-xl">
-          {NEWSLETTER_ENABLED && <NewsletterSignup source="footer" variant="compact" />}
-          <WhatsAppChannelLink placement="footer" className={NEWSLETTER_ENABLED ? "mt-3" : ""} />
-        </div>
+        {!hideSignup && (
+          <>
+            <Separator className="my-6" />
+            <div className="max-w-xl">
+              {NEWSLETTER_ENABLED && <NewsletterSignup source="footer" variant="compact" />}
+              <WhatsAppChannelLink placement="footer" className={NEWSLETTER_ENABLED ? "mt-3" : ""} />
+            </div>
+          </>
+        )}
 
         <Separator className="my-6" />
 
