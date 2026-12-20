@@ -10,6 +10,7 @@ import {
 } from "@/constants/affiliates";
 import { trackGAEvent } from "@/utils/googleAnalytics";
 import { useBookingDates } from "@/utils/bookingDates";
+import { withGuideUtm } from "@/data/restaurantGuideConversion";
 
 // "Plan your trip" box at the end of every auto-generated guide (hotel guides
 // via ArticleDetail, restaurant guides via RestaurantDetail). It renders at
@@ -25,13 +26,16 @@ interface TravelEssentialsProps {
   // Restaurant guides have no hotel cards, so they get a Booking.com
   // "hotels in {city}" card. Hotel guides already link every hotel to Booking.
   kind: "hotel" | "restaurant";
+  // Restaurant guides in the conversion rollout (src/data/restaurantGuideConversion.ts):
+  // the SafetyWing link carries utm_source=guide&utm_medium=insurance&utm_campaign=<city>.
+  insuranceUtmCity?: string | null;
 }
 
 function track(partner: string, kind: string) {
   trackGAEvent("affiliate_click", { partner, placement: `${kind}-guide-essentials` });
 }
 
-export const TravelEssentials = ({ city, kind }: TravelEssentialsProps) => {
+export const TravelEssentials = ({ city, kind, insuranceUtmCity }: TravelEssentialsProps) => {
   // Stay dates picked anywhere on the site this visit carry into the Booking.com link.
   useBookingDates();
   const showBooking = kind === "restaurant" && !!city && isAffiliateActive();
@@ -39,6 +43,12 @@ export const TravelEssentials = ({ city, kind }: TravelEssentialsProps) => {
   const showAmazon = isAmazonActive();
 
   if (!showBooking && !showInsurance && !showAmazon) return null;
+
+  // Our UTMs replace SafetyWing's own utm_source/utm_medium; referenceID (the
+  // Ambassador referral) is kept as it is.
+  const insuranceUrl = insuranceUtmCity
+    ? withGuideUtm(SAFETYWING_REFERRAL_URL, "insurance", insuranceUtmCity)
+    : SAFETYWING_REFERRAL_URL;
 
   const bookingUrl = city
     ? withBookingAffiliate(
@@ -84,7 +94,7 @@ export const TravelEssentials = ({ city, kind }: TravelEssentialsProps) => {
                 pre-existing conditions before you buy, since a known allergy may count as one.
               </p>
               <a
-                href={SAFETYWING_REFERRAL_URL}
+                href={insuranceUrl}
                 target="_blank"
                 rel={AFFILIATE_REL}
                 onClick={() => track("safetywing", kind)}
