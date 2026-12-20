@@ -174,7 +174,7 @@ const AllergyCardLanguagePage = ({ language }: { language: AllergyCardLanguage }
             ))}
           </ul>
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            Before your first meal out, ask a {l.name} speaker, such as your hotel&apos;s front desk, to read your card
+            Before your first meal out, ask {/^[AEIOU]/.test(l.name) ? 'an' : 'a'} {l.name} speaker, such as your hotel&apos;s front desk, to read your card
             and these phrases back to you and confirm they say what you need.
           </div>
         </section>
