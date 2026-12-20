@@ -5,7 +5,9 @@ import { WhatsAppChannelLink } from '@/components/newsletter/WhatsAppChannelLink
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
 import { getLanguageNameFromCode } from '../utils/translationService';
 import {
-  DESTINATIONS_INDEX,
+  ENGLISH_POPULAR,
+  RESTAURANTS_INDEX,
+  type CardGuideLink,
   cardNewsletterSource,
   guidesForLanguage,
   withCardUtm,
@@ -23,9 +25,25 @@ interface CardThankYouProps {
  */
 export function CardThankYou({ languageCode }: CardThankYouProps) {
   const guides = guidesForLanguage(languageCode);
-  const links = guides.length > 0 ? guides : [DESTINATIONS_INDEX];
   const languageName = getLanguageNameFromCode(languageCode);
   const onGuideClick = () => trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.guideClick);
+  // A language is not a destination (Spanish could be Mexico), so the city is
+  // offered as an option ("Heading to Madrid?"), never assumed.
+  const links: CardGuideLink[] =
+    guides?.restaurants ?? (languageCode === 'en' ? ENGLISH_POPULAR : [RESTAURANTS_INDEX]);
+  const intro = guides ? `Heading to ${guides.city}?` : 'Traveling soon?';
+
+  const chip = (g: CardGuideLink) => (
+    <li key={g.path}>
+      <Link
+        to={withCardUtm(g.path, languageCode)}
+        onClick={onGuideClick}
+        className="inline-flex min-h-[44px] items-center rounded-full border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100 transition-colors"
+      >
+        {g.label}
+      </Link>
+    </li>
+  );
 
   return (
     <section
@@ -37,34 +55,39 @@ export function CardThankYou({ languageCode }: CardThankYouProps) {
         Thanks for using the card. Safe travels!
       </h2>
 
-      {/* a. Destination guide matched to the card's language */}
+      {/* a. Restaurant city guides for places where the card's language is spoken */}
       <div>
         <p className="text-base text-foreground mb-3">
           <MapPin className="inline h-4 w-4 mr-1.5 -mt-0.5 text-teal-600" aria-hidden="true" />
-          Traveling soon? See hotels and restaurants other guests with food allergies rated well.
+          {intro} See restaurants other guests with food allergies rated well.
         </p>
-        <ul className="flex flex-wrap gap-2">
-          {links.map((g) => (
-            <li key={g.path}>
-              <Link
-                to={withCardUtm(g.path, languageCode)}
-                onClick={onGuideClick}
-                className="inline-flex min-h-[44px] items-center rounded-full border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100 transition-colors"
-              >
-                {g.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {guides.length > 0 && (
+        <ul className="flex flex-wrap gap-2">{links.map(chip)}</ul>
+        {guides?.stays && (
+          <p className="mt-3 text-sm text-foreground">
+            Also:{' '}
+            {guides.stays.map((g, i) => (
+              <span key={g.path}>
+                {i > 0 && ' · '}
+                <Link
+                  to={withCardUtm(g.path, languageCode)}
+                  onClick={onGuideClick}
+                  className="text-teal-700 underline underline-offset-2 hover:text-teal-900"
+                >
+                  {g.label}
+                </Link>
+              </span>
+            ))}
+          </p>
+        )}
+        {links[0] !== RESTAURANTS_INDEX && (
           <p className="mt-2 text-sm text-muted-foreground">
-            Going somewhere else that speaks {languageName}?{' '}
+            {guides ? `Going somewhere else that speaks ${languageName}? ` : 'Going somewhere else? '}
             <Link
-              to={withCardUtm(DESTINATIONS_INDEX.path, languageCode)}
+              to={withCardUtm(RESTAURANTS_INDEX.path, languageCode)}
               onClick={onGuideClick}
               className="underline underline-offset-2 hover:text-primary"
             >
-              See all destinations
+              See all restaurant guides
             </Link>
           </p>
         )}
