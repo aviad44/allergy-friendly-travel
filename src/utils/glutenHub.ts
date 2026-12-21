@@ -236,8 +236,14 @@ export async function loadGlutenHub(): Promise<GlutenHubData> {
     };
     if (a.publishedAt && (!updatedAt || a.publishedAt > updatedAt)) updatedAt = a.publishedAt;
 
-    const key = `${city.toLowerCase()}|${country.toLowerCase()}`;
+    // One entry per city name: a guide whose venues were stored without a
+    // country (e.g. one Vienna hotel guide) joins the city's other guides.
+    const key = city.toLowerCase();
     let entry = cities.get(key);
+    if (entry && !entry.country && country) {
+      entry.country = country;
+      entry.region = getRegionForCountry(country) ?? entry.region;
+    }
     if (!entry) {
       entry = {
         key,
