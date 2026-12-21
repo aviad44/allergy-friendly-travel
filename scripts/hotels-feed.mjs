@@ -45,15 +45,20 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 /**
  * rows: [{ guideUrl, guideTitle, name, city, country, address, tags (JSON
- * string), excerpt, booking }] as read from the rendered pages.
+ * string), excerpt, warningExcerpt, evidence, booking }] as read from the
+ * rendered pages.
+ * Only rows whose quoted review names a food allergy, celiac or allergen
+ * (evidence, the site's listing-policy test) are kept: some guides not yet in
+ * the evidence rollout still show places without it, and the feed says it
+ * lists only hotels with such a review.
  * One entry per hotel (same name + city across guides is merged, keeping
- * every guide it appears in), sorted by country, city, name.
+ * every guide it appears in), sorted by country (unknown last), city, name.
  */
 export function collectHotels(rows) {
   const byKey = new Map();
   for (const r of rows) {
     const name = clean(r.name);
-    if (!name || !r.guideUrl) continue;
+    if (!name || !r.guideUrl || r.evidence !== true) continue;
     const key = `${name.toLowerCase()}|${clean(r.city).toLowerCase()}`;
     const guide = { title: clean(r.guideTitle), url: r.guideUrl };
     const existing = byKey.get(key);
@@ -69,20 +74,22 @@ export function collectHotels(rows) {
       address: clean(r.address) || null,
       guest_reports: parseTags(r.tags),
       guest_review_excerpt: clean(r.excerpt) || null,
+      other_guest_review_reporting_a_problem: clean(r.warningExcerpt) || null,
       guides: [guide],
       booking_url: r.booking || null,
     });
   }
   return [...byKey.values()].sort((a, b) =>
-    String(a.country || '').localeCompare(String(b.country || ''))
+    (a.country ? 0 : 1) - (b.country ? 0 : 1)
+    || String(a.country || '').localeCompare(String(b.country || ''))
     || String(a.city || '').localeCompare(String(b.city || ''))
     || a.name.localeCompare(b.name));
 }
 
 const ABOUT = [
-  'Hotels listed in Allergy-Free Travel destination guides, each kept only because a real, public guest review',
-  'mentions a food allergy, celiac disease or a specific allergen. guest_reports are short factual tags taken only',
-  'from the quoted review excerpt (a warning tag means a guest reported a problem). Nothing is invented.',
+  'Hotels listed in Allergy-Free Travel destination guides whose quoted real, public guest review (Google)',
+  'names a food allergy, celiac disease or a specific allergen. guest_reports are short factual tags taken only',
+  'from the quoted review excerpts (a warning tag means a guest reported a problem). Nothing is invented.',
   'Reviews describe one guest\'s experience: confirm current allergy handling directly with the hotel before booking.',
 ].join(' ');
 
@@ -112,11 +119,11 @@ export function buildHotelsTxt(hotels, now = new Date()) {
     `Updated ${now.toISOString().slice(0, 10)}. ${hotels.length} hotels. The same data as JSON: ${SITE}/hotels.json`,
     '',
   ];
-  let country = null;
+  let country;
   for (const h of hotels) {
     if (h.country !== country) {
       country = h.country;
-      lines.push(`## ${country || 'Other'}`, '');
+      lines.push(`## ${country || 'Other destinations'}`, '');
     }
     lines.push(`### ${h.name}${h.city ? `, ${h.city}` : ''}`);
     if (h.address) lines.push(`- Address: ${h.address}`);
@@ -124,6 +131,7 @@ export function buildHotelsTxt(hotels, now = new Date()) {
       lines.push(`- Guest reports: ${h.guest_reports.map((t) => (t.tone === 'warning' ? `WARNING: ${t.label}` : t.label)).join('; ')}`);
     }
     if (h.guest_review_excerpt) lines.push(`- Guest review excerpt (Google review): "${h.guest_review_excerpt}"`);
+    if (h.other_guest_review_reporting_a_problem) lines.push(`- Another guest's review reporting a problem (Google review): "${h.other_guest_review_reporting_a_problem}"`);
     lines.push(`- Guide: ${h.guides.map((g) => `[${g.title}](${g.url})`).join(', ')}`);
     if (h.booking_url) lines.push(`- Book on Booking.com: ${h.booking_url}`);
     lines.push('');

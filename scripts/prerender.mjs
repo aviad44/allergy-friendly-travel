@@ -194,9 +194,9 @@ async function renderRoute(browser, route, attempt = 1) {
     await new Promise((r) => setTimeout(r, 500)); // let React mount before the first check
     await waitForReady(page);
     // Hotel rows of the guide's "At a glance" table, for /hotels.json and
-    // /hotels.txt (scripts/hotels-feed.mjs). The long excerpt attribute is
-    // only for the feed: it's removed before the HTML is saved (the same
-    // excerpt is already visible on the hotel's card).
+    // /hotels.txt (scripts/hotels-feed.mjs). The long excerpt attributes are
+    // only for the feed: they're removed before the HTML is saved (the same
+    // excerpts are already visible on the hotel's card).
     const agentRows = GUIDE_ROUTE_RE.test(route)
       ? await page.evaluate(() => {
           const table = document.querySelector('[data-agent-table="hotel"]');
@@ -210,9 +210,14 @@ async function renderRoute(browser, route, attempt = 1) {
             address: tr.getAttribute('data-agent-address'),
             tags: tr.getAttribute('data-agent-tags'),
             excerpt: tr.getAttribute('data-agent-excerpt'),
+            warningExcerpt: tr.getAttribute('data-agent-warning-excerpt'),
+            evidence: tr.getAttribute('data-agent-evidence') === 'true',
             booking: tr.getAttribute('data-agent-booking'),
           }));
-          table.querySelectorAll('[data-agent-excerpt]').forEach((el) => el.removeAttribute('data-agent-excerpt'));
+          table.querySelectorAll('[data-agent-excerpt]').forEach((el) => {
+            el.removeAttribute('data-agent-excerpt');
+            el.removeAttribute('data-agent-warning-excerpt');
+          });
           return rows;
         })
       : [];

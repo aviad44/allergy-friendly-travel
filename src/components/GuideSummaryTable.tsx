@@ -30,6 +30,10 @@ export interface SummaryRow {
   features: string[];
   /** The guest review excerpt quoted on the card. Feed only, never shown here. */
   quote?: string;
+  /** A second excerpt on the card that reports a problem. Feed only. */
+  warningQuote?: string;
+  /** The quoted review names a food allergy, celiac or allergen (venueEvidence.pickReviews). Feed only lists these. */
+  evidence?: boolean;
   /** Hotel: stored Booking.com URL (or none). Restaurant: its website. */
   link?: string;
 }
@@ -102,6 +106,8 @@ export const GuideSummaryTable = ({ kind, rows, placeName, guideUrl, guideTitle 
                     "data-agent-address": row.address || "",
                     "data-agent-tags": JSON.stringify(row.features),
                     "data-agent-excerpt": row.quote || "",
+                    "data-agent-warning-excerpt": row.warningQuote || "",
+                    "data-agent-evidence": row.evidence ? "true" : "false",
                     "data-agent-booking": withBookingAffiliateNoDates(target, "agent"),
                   }
                 : {};

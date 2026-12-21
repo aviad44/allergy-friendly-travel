@@ -147,6 +147,8 @@ const ArticleDetail = () => {
           });
           setHotels(mergedHotels);
           setSummaryRows(listed.map((hotel, i) => ({
+            evidence: reviewsOf(hotel.id).evidence,
+            warningQuote: mergedHotels[i].warningQuote,
             id: hotel.id,
             name: hotel.name,
             city: hotel.city,
