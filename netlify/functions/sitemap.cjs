@@ -21,6 +21,7 @@ const STATIC_PATHS = [
   { path: '/news', changefreq: 'daily', priority: '0.8' },
   { path: '/news/airline-food-allergy-policies-2026', changefreq: 'weekly', priority: '0.8' },
   { path: '/news/southwest-pistachio-snack-allergy-backlash-2026', changefreq: 'weekly', priority: '0.8' },
+  { path: '/news/alaska-airlines-cashew-meal-allergy-lawsuit-2026', changefreq: 'weekly', priority: '0.8' },
   { path: '/allergy-translation-card', changefreq: 'monthly', priority: '0.8' },
   { path: '/allergy-translation-card/thai-peanut-allergy', changefreq: 'monthly', priority: '0.7' },
   // Language landing pages (src/data/allergyCardLanguages.ts), 2026-12-20.
