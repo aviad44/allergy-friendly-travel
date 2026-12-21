@@ -98,6 +98,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content quality
 
+- [ ] Places from a same-named city in another country stay out of guides (2026-12-21)
+  - RATIONALE: six restaurants in Athens, Georgia (USA) were listed in the Athens, Greece guide because places were matched by city name only.
+  - HOW-TO: `supabase/functions/content-pipeline/country.ts` (address country vs. guide country), used by `content-pipeline` and `RestaurantDetail`; test `node --experimental-strip-types scripts/test-place-country.mjs`. Open: the Geneva guide's text still describes Riganato (Geneva, Illinois).
+  - DoD: the six are absent from the live Athens HTML and mobile page, the Greek places are all there, and no guide shows a place whose address is in another country.
+
 - [x] Re-audit all published guides with the quality fact-check (2026-12-10)
   - RATIONALE: The pre-publish gate (2026-12-09) only checks new articles; ~154 older guides were never fact-checked (Austin shipped 13 invented links).
   - HOW-TO: Actions → "Article audit" (`dry_run=false`) → Edge Function `article-audit`. Sentence-level edits only, re-checked before saving; never unpublishes; results in `article_quality_checks` (`audit_*`).

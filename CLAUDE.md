@@ -74,6 +74,9 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   AND the owner approved it from his email. Never insert or approve reviews from code or automation,
   and never show `place_reviews.email`. These are the only first-party reviews on the site; every
   other quote still comes from a stored Google excerpt.
+- **Match places by country, not only city name** (2026-12-21): Google returns Athens, GA for "Athens", and
+  the stored `country` is just the destination searched for. Use `isInAnotherCountry(address, country)`
+  (`supabase/functions/content-pipeline/country.ts`) wherever places are collected for a city or guide.
 - **Edge Functions** (`supabase/functions/*`): `hotel-search`,
   `restaurants-search` (Google Places, budget-gated), `tripadvisor-reviews`
   (retired 2026-12-12, 410 stub), `content-pipeline` (daily article generation + FB/IG/Pinterest posting on

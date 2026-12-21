@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
+import { isInAnotherCountry } from "./country.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -927,6 +928,9 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     for (const r of results) {
       if (r.place_id && !seenPlaceIds.has(r.place_id)) {
         seenPlaceIds.add(r.place_id);
+        // Same city name, other country (Athens, GA in an Athens, Greece
+        // search): skipped before the paid details call, never saved.
+        if (isInAnotherCountry(r.formatted_address, destination.country)) continue;
         candidates.push(r);
       }
     }
@@ -1020,6 +1024,9 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     for (const r of results) {
       if (r.place_id && !seenPlaceIds.has(r.place_id)) {
         seenPlaceIds.add(r.place_id);
+        // Same city name, other country (Athens, GA in an Athens, Greece
+        // search): skipped before the paid details call, never saved.
+        if (isInAnotherCountry(r.formatted_address, destination.country)) continue;
         candidates.push(r);
       }
     }
@@ -1731,7 +1738,7 @@ async function findBacklogCities(
   const norm = (x: unknown) => String(x || '').trim().toLowerCase();
 
   const [places, articles] = await Promise.all([
-    fetchAll(supabase, table, 'id, city, country, allergy_score, active'),
+    fetchAll(supabase, table, 'id, city, country, address, allergy_score, active'),
     // Every article, whatever its content_type: older rows may lack one.
     fetchAll(supabase, 'seo_articles', `status, updated_at, ${idsCol}`),
   ]);
@@ -1749,7 +1756,7 @@ async function findBacklogCities(
     if (!key) continue;
     const g = byCity.get(key) || { city: String(p.city).trim(), country: '', ids: [], blocked: false };
     if (blockedIds.has(p.id)) g.blocked = true;
-    if (p.allergy_score !== null && p.active !== false && p.country && norm(p.country) !== key) {
+    if (p.allergy_score !== null && p.active !== false && p.country && norm(p.country) !== key && !isInAnotherCountry(p.address, p.country)) {
       g.ids.push(p.id);
       g.country = g.country || String(p.country).trim();
     }
@@ -2072,7 +2079,9 @@ serve(async (req) => {
       // checking whether any published article's hotel_ids overlaps with any
       // hotel we've ever recorded for this city — not just this run's finds,
       // since a previous run may have discovered a different subset.
-      const { data: cityHotels } = await supabase.from('hotels').select('id, allergy_score').eq('city', destination.city);
+      const { data: cityHotelsRows } = await supabase.from('hotels').select('id, address, allergy_score').eq('city', destination.city);
+      // By country too, not only by city name (see country.ts).
+      const cityHotels = (cityHotelsRows || []).filter((p: any) => !isInAnotherCountry(p.address, destination!.country));
       const cityHotelIds = (cityHotels || []).map((h: any) => h.id);
       // Only hotels with a real, currently-valid score count toward the new-
       // article minimum — a hotel whose only evidence failed re-verification
@@ -2150,7 +2159,9 @@ serve(async (req) => {
     } else if (contentType === 'restaurant') {
       const newRestaurantIds = (discovery.discovered as { restaurantId: string }[]).map(d => d.restaurantId);
 
-      const { data: cityRestaurants } = await supabase.from('restaurants').select('id, allergy_score').eq('city', destination.city);
+      const { data: cityRestaurantsRows } = await supabase.from('restaurants').select('id, address, allergy_score').eq('city', destination.city);
+      // By country too, not only by city name (see country.ts).
+      const cityRestaurants = (cityRestaurantsRows || []).filter((p: any) => !isInAnotherCountry(p.address, destination!.country));
       const cityRestaurantIds = (cityRestaurants || []).map((r: any) => r.id);
       const cityValidRestaurantIds = (cityRestaurants || []).filter((r: any) => r.allergy_score !== null).map((r: any) => r.id);
 
