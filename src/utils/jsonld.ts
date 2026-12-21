@@ -80,7 +80,26 @@ export function touristDestinationJsonLd({ baseUrl, destId, name, country, image
 type PlaceInput = {
   name: string;
   address?: string;
+  /** Plain-text summary of what the quoted guest review reports (guestReportDescription). */
+  description?: string;
 };
+
+// Card tags ("✅ Gluten-free breakfast reported", "⚠️ Mixed guest report: read
+// the review") as one plain sentence for a place's JSON-LD description, so AI
+// engines get the allergy facts with the entity. It says where they come
+// from (the guest reviews quoted on the page) rather than presenting them as
+// the venue's own amenities. Only the review-evidence tags count (the ✅ ⚠️ ℹ️
+// prefixes of venueEvidence.tagText); cuisine tags, the hand-checked vegan
+// menu label and the "no excerpt" note are left out.
+const EVIDENCE_PREFIX_RE = /^(✅|⚠️|ℹ️)\s*/u;
+export function guestReportDescription(features?: string[]): string | undefined {
+  const labels = (features || [])
+    .filter((f) => EVIDENCE_PREFIX_RE.test(f))
+    .map((f) => f.replace(EVIDENCE_PREFIX_RE, '').trim())
+    .filter((f) => f && f !== 'No review excerpt stored');
+  if (labels.length === 0) return undefined;
+  return `Guest reviews quoted on this page: ${labels.join('; ')}.`;
+}
 
 // The hotels/restaurants listed on a guide page, as an ItemList of real
 // entities (name + address only, both shown on the page).
@@ -112,6 +131,7 @@ export function placesItemListJsonLd(
         '@type': opts.type,
         name: p.name.trim(),
         ...(p.address?.trim() ? { address: p.address.trim() } : {}),
+        ...(p.description ? { description: p.description } : {}),
       },
     })),
   };

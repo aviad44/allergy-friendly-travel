@@ -21,7 +21,8 @@ import { getRegionForCountry } from "@/utils/regions";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
-import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
+import { placesItemListJsonLd, faqJsonLdFromMarkdown, guestReportDescription } from "@/utils/jsonld";
+import { GuideSummaryTable } from "@/components/GuideSummaryTable";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
 import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
@@ -262,7 +263,7 @@ const RestaurantDetail = () => {
   // Real entities listed on the page (name + address only — no Review /
   // AggregateRating markup; see placesItemListJsonLd for why).
   const restaurantsList = placesItemListJsonLd(
-    restaurants.map((p) => ({ name: p.name, address: p.address || undefined })),
+    restaurants.map((p) => ({ name: p.name, address: p.address || undefined, description: guestReportDescription(p.features) })),
     { type: "Restaurant", name: `Allergy-friendly restaurants in ${destinationCity || article.title}`, pageUrl: articleUrl },
   );
   // Only when the article itself has a visible FAQ section.
@@ -326,6 +327,14 @@ const RestaurantDetail = () => {
           {article.meta_description && (
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
+
+          <GuideSummaryTable
+            kind="restaurant"
+            rows={restaurants.map((r) => ({ id: r.id, name: r.name, city: r.city, address: r.address, features: r.features, link: r.bookingUrl }))}
+            placeName={destinationCity || article.title}
+            guideUrl={articleUrl}
+            guideTitle={article.title}
+          />
 
           {evidenceQuickAnswer}
 
