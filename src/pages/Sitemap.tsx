@@ -20,6 +20,8 @@ const MAIN_PAGES: SitemapLink[] = [
   { title: 'FAQ', path: '/faq' },
   { title: 'Categories', path: '/categories' },
   { title: 'Reviews', path: '/reviews' },
+  { title: 'Gluten-Free & Celiac Travel Guides', path: '/gluten-free' },
+  { title: 'Gluten-Free Hotels', path: '/gluten-free-hotels' },
   { title: 'Allergy Translation Card', path: '/allergy-translation-card' },
   { title: 'Thai Peanut Allergy Card', path: '/allergy-translation-card/thai-peanut-allergy' },
   { title: 'Japanese Allergy Card', path: '/allergy-translation-card/japanese' },

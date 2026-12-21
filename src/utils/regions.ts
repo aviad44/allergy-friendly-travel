@@ -94,6 +94,7 @@ const COUNTRY_TO_REGION: Record<string, RegionSlug> = {
   japan: 'asia',
   singapore: 'asia',
   'south korea': 'asia',
+  taiwan: 'asia',
   thailand: 'asia',
   // Middle East
   uae: 'middle-east',
