@@ -27,6 +27,7 @@ import { QuickAnswer } from "@/components/QuickAnswer";
 import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
 import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
 import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/venueEvidence";
+import { isInAnotherCountry } from "../../supabase/functions/content-pipeline/country.ts";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -159,6 +160,10 @@ const RestaurantDetail = () => {
         setReviewsByRestaurant(approvedReviews);
 
         if (restaurantRows) {
+          // Same city name, other country (Athens, GA, USA in the Athens,
+          // Greece guide): off the page. Everything below (table, cards,
+          // counts, JSON-LD) is built from this one list.
+          const inCountry = (restaurantRows as RestaurantRow[]).filter((r) => !isInAnotherCountry(r.address, r.country));
           // Listing policy (/about/#listing-policy): on reviewed guides, a
           // restaurant whose review names no food allergy, celiac or allergen
           // is left off (the hand-checked fully vegan ones stay).
@@ -167,7 +172,7 @@ const RestaurantDetail = () => {
           const reviewsOf = (id: string) => pickReviews(
             (sourceRows || []).filter((s) => s.restaurant_id === id).map((s) => s.raw_text || s.snippet),
           );
-          const listed = (restaurantRows as RestaurantRow[]).filter((r) => {
+          const listed = inCountry.filter((r) => {
             if (!hidesPlacesWithoutEvidence(data.slug)) return true;
             const verifiedVegan = (allergyRows || []).some((a) => a.restaurant_id === r.id && a.allergen_type === 'vegan_verified');
             return verifiedVegan || reviewsOf(r.id).evidence;
@@ -200,9 +205,9 @@ const RestaurantDetail = () => {
             };
           });
           setRestaurants(merged);
-          const firstCity = (restaurantRows as RestaurantRow[]).find((r) => r.city)?.city;
+          const firstCity = inCountry.find((r) => r.city)?.city;
           if (firstCity) setDestinationCity(firstCity);
-          const firstCountry = (restaurantRows as RestaurantRow[]).find((r) => r.country)?.country;
+          const firstCountry = inCountry.find((r) => r.country)?.country;
           if (firstCountry) setDestinationCountry(firstCountry);
         }
       }
