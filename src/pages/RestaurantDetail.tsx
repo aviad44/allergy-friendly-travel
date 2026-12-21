@@ -23,6 +23,9 @@ import { RelatedGuides } from "@/components/RelatedGuides";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
 import { QuickAnswer } from "@/components/QuickAnswer";
+import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
+import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
+import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/venueEvidence";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -52,7 +55,6 @@ interface RestaurantRow {
   cuisine_type: string | null;
   website_url: string | null;
   booking_url: string | null;
-  allergy_score: number | null;
 }
 
 const ALLERGEN_FEATURE_LABELS: Record<string, string> = {
@@ -81,6 +83,8 @@ interface RestaurantCard {
   fullyVegan: boolean;
   features: string[];
   quote?: string;
+  warningQuote?: string;
+  city?: string | null;
   bookingUrl?: string;
 }
 
@@ -137,7 +141,7 @@ const RestaurantDetail = () => {
         const [{ data: restaurantRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
           supabase
             .from('restaurants')
-            .select('id, name, address, city, country, cuisine_type, website_url, booking_url, allergy_score')
+            .select('id, name, address, city, country, cuisine_type, website_url, booking_url')
             .in('id', data.restaurant_ids),
           supabase
             .from('restaurant_sources')
@@ -154,19 +158,33 @@ const RestaurantDetail = () => {
         setReviewsByRestaurant(approvedReviews);
 
         if (restaurantRows) {
-          const merged: RestaurantCard[] = (restaurantRows as RestaurantRow[]).map((restaurant) => {
-            const source = sourceRows?.find((s) => s.restaurant_id === restaurant.id);
+          // Listing policy (/about/#listing-policy): on reviewed guides, a
+          // restaurant whose review names no food allergy, celiac or allergen
+          // is left off (the hand-checked fully vegan ones stay).
+          // Best-documented review per place, plus any other one reporting a
+          // problem (src/utils/venueEvidence.ts pickReviews).
+          const reviewsOf = (id: string) => pickReviews(
+            (sourceRows || []).filter((s) => s.restaurant_id === id).map((s) => s.raw_text || s.snippet),
+          );
+          const listed = (restaurantRows as RestaurantRow[]).filter((r) => {
+            if (!hidesPlacesWithoutEvidence(data.slug)) return true;
+            const verifiedVegan = (allergyRows || []).some((a) => a.restaurant_id === r.id && a.allergen_type === 'vegan_verified');
+            return verifiedVegan || reviewsOf(r.id).evidence;
+          });
+          const merged: RestaurantCard[] = listed.map((restaurant) => {
             let allergens = (allergyRows || []).filter((a) => a.restaurant_id === restaurant.id);
             const fullyVegan = allergens.some((a) => a.allergen_type === 'vegan_verified');
             // The checked "100% vegan" tag replaces the weaker review-based one.
             if (fullyVegan) allergens = allergens.filter((a) => a.allergen_type !== 'vegan');
 
-            const features = allergens.length > 0
-              ? allergens.map((a) => ALLERGEN_FEATURE_LABELS[a.allergen_type] || `${a.allergen_type} options`)
-              : ['✅ Allergy-conscious reviews from real guests'];
-
+            // Tags only from the guest review excerpt on this card (see
+            // src/utils/venueEvidence.ts); the old "Allergy score: x/5" was a
+            // keyword-classifier bucket, not a rating (owner, 2026-12-21).
+            // The hand-checked "100% vegan" tag is the one exception.
+            const { primary: quote, warning } = reviewsOf(restaurant.id);
+            const features = [...secondReviewTags(warning), ...evidenceTags(quote)].map(tagText);
+            if (fullyVegan) features.unshift(ALLERGEN_FEATURE_LABELS.vegan_verified);
             if (restaurant.cuisine_type) features.unshift(`🍴 ${restaurant.cuisine_type}`);
-            if (restaurant.allergy_score) features.push(`🛡️ Allergy score: ${restaurant.allergy_score}/5`);
 
             return {
               id: restaurant.id,
@@ -174,7 +192,9 @@ const RestaurantDetail = () => {
               address: restaurant.address || undefined,
               fullyVegan,
               features,
-              quote: source?.raw_text || source?.snippet || undefined,
+              quote: quote || undefined,
+              warningQuote: warning,
+              city: restaurant.city,
               bookingUrl: restaurant.booking_url || restaurant.website_url || undefined,
             };
           });
@@ -248,6 +268,13 @@ const RestaurantDetail = () => {
   // Only when the article itself has a visible FAQ section.
   const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
   const extraJsonLd = [articleJsonLd, restaurantsList, faqJsonLd].filter(Boolean);
+  // Quoted Quick answer for guides in the current batch (src/data/evidenceGuides.ts).
+  const evidenceQuickAnswer = usesEvidenceQuickAnswer(article.slug)
+    ? EvidenceQuickAnswer({
+        kind: 'restaurant',
+        venues: restaurants.map((r) => ({ name: r.name, city: r.city, excerpt: r.quote })),
+      })
+    : null;
 
   return (
     <div className="min-h-screen bg-white">
@@ -273,12 +300,14 @@ const RestaurantDetail = () => {
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
 
-          <QuickAnswer
-            kind="restaurant"
-            city={destinationCity}
-            names={restaurants.map((p) => p.name)}
-            markdown={article.content_markdown}
-          />
+          {!evidenceQuickAnswer && (
+            <QuickAnswer
+              kind="restaurant"
+              city={destinationCity}
+              names={restaurants.map((p) => p.name)}
+              markdown={article.content_markdown}
+            />
+          )}
 
           {article.hero_image_url && (
             <figure className="mb-8">
@@ -297,6 +326,8 @@ const RestaurantDetail = () => {
           {article.meta_description && (
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
+
+          {evidenceQuickAnswer}
 
           {conversion && (
             <div className="mb-10">
@@ -329,6 +360,7 @@ const RestaurantDetail = () => {
                     address={restaurant.address || ''}
                     features={restaurant.features}
                     quote={restaurant.quote}
+                    warningQuote={restaurant.warningQuote}
                     bookingUrl={restaurant.bookingUrl || '#'}
                     category="restaurant"
                     footerExtra={

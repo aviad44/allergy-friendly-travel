@@ -23,7 +23,9 @@ import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
 import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
-import { classifyGlutenEvidence, excerptMentionsAllergen } from "../../supabase/functions/content-pipeline/evidence.ts";
+import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/venueEvidence";
+import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
+import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
 
 interface Article {
   title: string;
@@ -45,36 +47,6 @@ interface HotelRow {
   country: string | null;
   website_url: string | null;
   booking_url: string | null;
-  allergy_score: number | null;
-}
-
-const ALLERGEN_FEATURE_LABELS: Record<string, string> = {
-  gluten: "🌾 Gluten-free options",
-  dairy: "🥛 Dairy-free options",
-  nuts: "🥜 Nut-aware kitchen",
-  peanuts: "🥜 Peanut-aware kitchen",
-  eggs: "🥚 Egg-free options",
-  soy: "🫘 Soy-free options",
-  shellfish: "🦐 Shellfish-aware kitchen",
-  sesame: "Sesame-aware kitchen",
-  vegan: "🌱 Vegan options",
-  vegetarian: "🌱 Vegetarian options",
-};
-
-// Gluten tag from the same evidence rule as /gluten-free-hotels/ (classified
-// on the full review excerpt). A wish or a bare keyword gets no tag; a
-// warning in the review gets a warning tag, never "Gluten-free options".
-const GLUTEN_TAG_BY_VERDICT: Record<string, string | null> = {
-  positive: "🌾 Gluten-free options (guest-reported)",
-  mixed: "⚠️ Gluten-free: mixed guest report, read the review",
-  negative: "⚠️ Celiac / gluten-free: guest reported a problem, read the review",
-  none: null,
-};
-
-function allergenTag(allergen: string, excerpt: string): string | null {
-  if (!excerptMentionsAllergen(excerpt, allergen)) return null; // tag its own review doesn't support
-  if (allergen === "gluten") return GLUTEN_TAG_BY_VERDICT[classifyGlutenEvidence(excerpt).verdict];
-  return ALLERGEN_FEATURE_LABELS[allergen] || `${allergen} options`;
 }
 
 const ArticleDetail = () => {
@@ -85,6 +57,7 @@ const ArticleDetail = () => {
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
   const [guideCities, setGuideCities] = useState<string[]>([]);
+  const [venueCities, setVenueCities] = useState<[string, string | null][]>([]);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
   const [, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -124,63 +97,54 @@ const ArticleDetail = () => {
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
 
       if (data.hotel_ids && data.hotel_ids.length > 0) {
-        const [{ data: hotelRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
+        const [{ data: hotelRows }, { data: sourceRows }, approvedReviews] = await Promise.all([
           supabase
             .from('hotels')
-            .select('id, name, address, city, country, website_url, booking_url, allergy_score')
+            .select('id, name, address, city, country, website_url, booking_url')
             .in('id', data.hotel_ids),
           supabase
             .from('hotel_sources')
             .select('hotel_id, snippet, raw_text')
             .in('hotel_id', data.hotel_ids)
             .eq('source_type', 'google'),
-          supabase
-            .from('hotel_allergy_info')
-            .select('hotel_id, allergen_type, support_level, notes')
-            .in('hotel_id', data.hotel_ids),
           // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
           loadApprovedReviews('hotel', data.hotel_ids),
         ]);
         setReviewsByHotel(approvedReviews);
 
         if (hotelRows) {
-          // Real evidence gathered by content-pipeline: an actual guest review
-          // excerpt per hotel and, where the automated classifier recognized
-          // specific allergens, structured per-allergen support info. Falls
-          // back to a generic badge when no allergen was specifically matched
-          // — never invents a claim the review didn't make.
-          const mergedHotels: Hotel[] = (hotelRows as HotelRow[]).map((hotel) => {
-            const source = sourceRows?.find((s) => s.hotel_id === hotel.id);
-            const allergens = (allergyRows || []).filter((a) => a.hotel_id === hotel.id);
-
-            const quote = source?.raw_text || source?.snippet || '';
-            // Each tag is checked against the review it came from (its own
-            // stored excerpt, falling back to the quote shown on the card).
-            const features = allergens.length > 0
-              ? [...new Set(allergens.map((a) => allergenTag(a.allergen_type, a.notes || quote)).filter((t): t is string => !!t))]
-              : ['✅ Allergy-conscious reviews from real guests'];
-
-            // No positive score next to a guest's warning (owner review
-            // 2026-12-19, Scala / Intersur Buenos Aires: "3.8/5" beside a
-            // celiac guest's problem report).
-            const hasGlutenWarning = allergens.some(
-              (a) => a.allergen_type === 'gluten' && classifyGlutenEvidence(a.notes || quote).verdict === 'negative',
-            );
-            if (hotel.allergy_score && !hasGlutenWarning) {
-              features.push(`🛡️ Allergy score: ${hotel.allergy_score}/5`);
-            }
+          // Each card's tags come only from the guest review excerpt shown on
+          // that card (src/utils/venueEvidence.ts). The old "Allergy score:
+          // x/5" was a keyword-classifier bucket, not a rating (3.8/5 on 491
+          // of 714 hotels), so it is no longer shown (owner, 2026-12-21).
+          // A hotel can have several stored Google review excerpts: show the
+          // one that best documents an allergy experience, plus any other one
+          // that reports a problem (src/utils/venueEvidence.ts pickReviews).
+          const reviewsOf = (id: string) => pickReviews(
+            (sourceRows || []).filter((s) => s.hotel_id === id).map((s) => s.raw_text || s.snippet),
+          );
+          // Listing policy (/about/#listing-policy): on reviewed guides, a hotel
+          // whose review names no food allergy, celiac or allergen is left off.
+          const listed = (hotelRows as HotelRow[]).filter(
+            (h) => !hidesPlacesWithoutEvidence(data.slug) || reviewsOf(h.id).evidence,
+          );
+          const mergedHotels: Hotel[] = listed.map((hotel) => {
+            const { primary: quote, warning } = reviewsOf(hotel.id);
+            const features = [...secondReviewTags(warning), ...evidenceTags(quote)].map(tagText);
 
             return {
               id: hotel.id,
               name: hotel.name,
               address: hotel.address || undefined,
               features,
-              quote: source?.raw_text || source?.snippet || undefined,
+              quote: quote || undefined,
+              warningQuote: warning,
               bookingUrl: hotel.booking_url || hotel.website_url || undefined,
               description: '',
             };
           });
           setHotels(mergedHotels);
+          setVenueCities(listed.map((h) => [h.name, h.city]));
           const firstCity = (hotelRows as HotelRow[]).find((h) => h.city)?.city;
           if (firstCity) setDestinationCity(firstCity);
           setGuideCities((hotelRows as HotelRow[]).map((h) => h.city).filter((c): c is string => !!c));
@@ -209,6 +173,11 @@ const ArticleDetail = () => {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>;
   }
 
+  const cityByName = new Map(venueCities);
+  // A guide whose hotels are in several cities (Swiss Alps: Zurich, Zermatt,
+  // St. Moritz...) is about the country, not the first hotel's city.
+  const multiCity = new Set(venueCities.map(([, c]) => (c || '').trim().toLowerCase()).filter(Boolean)).size > 1;
+  const placeName = multiCity ? (destinationCountry || article.title) : (destinationCity || article.title);
   // Trailing slash: matches the URL this route actually resolves to without
   // a redirect (see buildCanonical in utils/seo.ts for why).
   const articleUrl = `https://www.allergy-free-travel.com/destinations/${article.slug}/`;
@@ -231,18 +200,27 @@ const ArticleDetail = () => {
     inLanguage: "en",
     // The place the guide is about, so search/AI engines can tie the page to
     // the city entity (only when the listed venues give us a real city).
-    ...(destinationCity ? { about: { "@type": ["City", "TouristDestination"], name: destinationCity } } : {}),
+    ...(destinationCity && !multiCity ? { about: { "@type": ["City", "TouristDestination"], name: destinationCity } } : {}),
   };
   // Real entities listed on the page (name + address only — no Review /
   // AggregateRating markup; see placesItemListJsonLd for why).
   const hotelsList = placesItemListJsonLd(
     hotels.map((p) => ({ name: p.name, address: p.address || undefined })),
-    { type: "LodgingBusiness", name: `Allergy-friendly hotels in ${destinationCity || article.title}`, pageUrl: articleUrl },
+    { type: "LodgingBusiness", name: `Allergy-friendly hotels in ${placeName}`, pageUrl: articleUrl },
   );
   // Only when the article itself has a visible FAQ section.
   const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
   const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
   const ctas = GUIDE_CTAS[article.slug];
+  // Quoted Quick answer (3 facts from the cards below), guide by guide while
+  // the owner reviews each batch (src/data/evidenceGuides.ts). Falls back to
+  // the generic one-paragraph answer when no excerpt qualifies.
+  const evidenceQuickAnswer = usesEvidenceQuickAnswer(article.slug)
+    ? EvidenceQuickAnswer({
+        kind: 'hotel',
+        venues: hotels.map((h) => ({ name: h.name, city: cityByName.get(h.name) ?? null, excerpt: h.quote })),
+      })
+    : null;
 
   return (
     <div className="min-h-screen bg-white">
@@ -267,12 +245,14 @@ const ArticleDetail = () => {
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
 
-          <QuickAnswer
-            kind="hotel"
-            city={destinationCity}
-            names={hotels.map((p) => p.name)}
-            markdown={article.content_markdown}
-          />
+          {!evidenceQuickAnswer && (
+            <QuickAnswer
+              kind="hotel"
+              city={destinationCity}
+              names={hotels.map((p) => p.name)}
+              markdown={article.content_markdown}
+            />
+          )}
 
           {article.hero_image_url && (
             <figure className="mb-8">
@@ -292,11 +272,13 @@ const ArticleDetail = () => {
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
 
+          {evidenceQuickAnswer}
+
           {hotels.length > 0 && (
             <div className="mb-10">
               <TopHotelsSection
                 hotels={hotels}
-                destinationName={destinationCity || article.title}
+                destinationName={placeName}
                 searchCity={destinationCity}
                 reviewsByHotel={reviewsByHotel}
               />

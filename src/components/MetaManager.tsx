@@ -159,7 +159,7 @@ const routeMeta: Record<string, RouteMeta> = {
   "/destinations/hotel-chains": {
     title: "Four Seasons & Hyatt: Allergy-Friendly Hotel Chain Policies",
     description:
-      "Compare how Four Seasons and Hyatt handle food allergies — chef consultations, allergen menus, and global protocols for gluten-free, dairy-free, and nut-free travelers.",
+      "A general overview of six hotel chains (Hyatt, Marriott, Four Seasons, Hilton, Accor, IHG) for travelers with food allergies, with real guest reports where we have them.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
   // Dedicated overrides (not hotel/restaurant guides, so the generic

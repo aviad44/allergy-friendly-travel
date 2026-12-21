@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Evidence tags, quoted Quick answer and FAQ: roll out to all guides (2026-12-21)
+  - RATIONALE: the "Allergy score" was a keyword-classifier bucket (3.8/5 on most places) and read as a system default in a food-safety niche; owner asked for evidence-based tags, a quoted Quick answer, FAQs and a listing policy, in batches he checks.
+  - HOW-TO: tags and score removal are live on every guide. Batch 1 = `EVIDENCE_GUIDE_SLUGS` in `src/data/evidenceGuides.ts` (quoted Quick answer + hiding places with no allergy evidence) and hand edits of those 11 guides' text (originals in `seo_articles_backup_20261221`). Next batch: add slugs, rewrite each guide's text from its cards only, add a "## Frequently asked questions" section. `content-pipeline` prompts should also stop writing claims beyond the quotes.
+  - DoD: every published guide is in the list (or the list is replaced by "all"), title/meta/body counts match the cards, each has an FAQ section, and no card shows a score.
+
 - [ ] Deploy the site from GitHub Actions instead of Netlify builds (2026-12-18)
   - RATIONALE: the legacy free Netlify plan's build minutes ran out on 2026-12-16 and every Netlify build has failed since; upgrading moves the account to a credit plan for good (one-way), which the owner doesn't want. Uploading prebuilt files with the Netlify CLI uses no build minutes.
   - HOW-TO: `.github/workflows/deploy-site.yml` builds (`build` + `prerender` + `verify-seo`) and runs `netlify deploy --no-build --prod`; Netlify's own builds are skipped with `ignore = "exit 0"` in `netlify.toml`. Needs repo secrets `NETLIFY_AUTH_TOKEN` (personal access token) and `NETLIFY_SITE_ID`.

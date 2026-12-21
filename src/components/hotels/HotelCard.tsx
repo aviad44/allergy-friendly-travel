@@ -13,6 +13,8 @@ export interface HotelCardProps {
   features: string[];
   description?: string;
   quote?: string;
+  /** A different guest review of the same place that reports a problem. */
+  warningQuote?: string;
   bookingUrl: string;
   imageUrl?: string;
   /** Restaurants reuse this card but link to their own website — Booking.com doesn't list restaurants. */
@@ -39,6 +41,7 @@ export const HotelCard = ({
   features,
   description,
   quote,
+  warningQuote,
   bookingUrl,
   category = 'hotel',
   footerExtra,
@@ -117,9 +120,17 @@ export const HotelCard = ({
         )}
 
         {quote ? (
+          <>
           <blockquote className="bg-primary/5 rounded-lg p-3 relative mt-1 border-l-2 border-primary/30">
-            <p className="text-xs text-primary/90 relative z-10 italic line-clamp-3">"{quote}"</p>
+            <p className="text-xs text-primary/90 relative z-10 italic">"{quote}"</p>
           </blockquote>
+          {warningQuote && (
+            <blockquote className="bg-amber-50 rounded-lg p-3 relative border-l-2 border-amber-400">
+              <p className="text-xs font-medium text-amber-900 mb-1">Another guest's review:</p>
+              <p className="text-xs text-amber-900 italic">"{warningQuote}"</p>
+            </blockquote>
+          )}
+          </>
         ) : (
           <div className="bg-primary/5 rounded-lg p-3 relative mt-1">
             <p className="text-xs text-primary/80 relative z-10">
