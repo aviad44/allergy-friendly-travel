@@ -128,6 +128,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## SEO
 
+- [ ] Turn `/gluten-free/` into the one gluten-free & celiac hub (2026-12-21)
+  - RATIONALE: Owner: a celiac traveler who lands on one city guide should find a short path to the other cities, the free card and the airline policies, and come back before the next trip, without new pages or a busier site. The old page was a long card grid with no search, FAQ or byline.
+  - HOW-TO: `src/pages/GlutenFree.tsx` (title, Quick answer with 3 live facts, search over a region-grouped A-Z city list, 3 buttons, top 12 most-visited cities, FAQ + FAQPage schema, newsletter source `gluten-free` -> Kit tag `gluten-free`, WhatsApp line, `TravelEssentials`), data in `src/utils/glutenHub.ts` (same listing rule as the guides; gluten evidence via `classifyGlutenEvidence`, positive or mixed), popularity via RPC `popular_guide_paths` (migration `20261221180000`, path + rank only), `src/constants/allergyCard.ts`, sitemap/Sitemap.tsx/llms.txt.
+  - DoD: merged and deployed; prerendered `/gluten-free/` shows real counts and passes `verify-seo`; in 2-4 weeks Search Console shows the page getting impressions for gluten-free / celiac travel queries and clicks to city guides (GA4 page path).
+
 - [ ] Get every published guide indexed: no noindex from failed data loads, all guides inspected, weekly manual request list (2026-12-12)
   - RATIONALE: 19 guides "Excluded by noindex" in fresh Google crawls (detail pages rendered NotFound on any request error), 43 guides never inspected (tracker starved by its own newest-first order), guides with no internal links. Owner asked for follow-up on all articles and a list to request indexing by hand.
   - HOW-TO: `src/utils/guideData.ts` (`loadPublishedGuide`, `pickRelatedGuides`), `GuideLoadFailed`/`RelatedGuides` components, `scripts/prerender.mjs` `LOAD_FAILED_RE`, `seo-geo-agent` `trackIndexing()` order + `buildRequestList()`, migration `20261212130000`.

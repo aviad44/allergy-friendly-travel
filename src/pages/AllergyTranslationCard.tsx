@@ -6,15 +6,11 @@ import { HOME_CONTENT } from "@/constants/home";
 import { AllergyCardGenerator } from '@/components/allergy-card/AllergyCardGenerator';
 import { SocialShareButton } from '@/components/allergy-card/SocialShareButton';
 import { ALLERGY_CARD_LANGUAGES } from '@/data/allergyCardLanguages';
+import { SUPPORTED_LANGUAGE_COUNT } from '@/constants/allergyCard';
 
-// Single source of truth for the language count so the page copy can never
-// drift from what the generator actually supports again — this page used to
-// say "50+ languages" everywhere while the tool itself supported 28. Real
-// count, not a round marketing number, matters here: AI answer engines
-// (ChatGPT, Perplexity, Google AI Overviews) cross-check claims like this
-// against the live tool, and an inflated number is exactly the kind of thing
-// that erodes the trust signal GEO depends on.
-const SUPPORTED_LANGUAGE_COUNT = 28;
+// Language count lives in src/constants/allergyCard.ts (real count, not a
+// round marketing number: this page used to say "50+" while the generator
+// supported 28, and AI answer engines cross-check claims like this).
 
 const AllergyTranslationCard = () => {
   return (

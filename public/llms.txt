@@ -24,6 +24,10 @@ Restaurant recommendations by city, built the same way as the hotel guides above
 
 - [All restaurant guides](https://www.allergy-free-travel.com/restaurants/)
 
+## Gluten-free & celiac
+- [Gluten-free & celiac travel guides](https://www.allergy-free-travel.com/gluten-free/) — one hub listing every city guide (hotels and restaurants) with at least one real guest review about gluten-free food or celiac disease, searchable by city and grouped by region, with the number of places in each guide, the free celiac card (28 languages) and airline allergy policies.
+- [Gluten-free hotels by country](https://www.allergy-free-travel.com/gluten-free-hotels/) — hotels whose guest reviews describe a gluten-free option, with mixed reports and guest warnings shown separately.
+
 ## News
 Fact-checked news on airline, hotel and travel policy for people with food allergies. Every factual claim links to its primary source (regulators, legislators' published letters, airlines' own policy pages), and each article shows its publish/update date.
 
