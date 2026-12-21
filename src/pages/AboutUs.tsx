@@ -71,6 +71,13 @@ const AboutUs = () => {
             </ul>
           </section>
 
+          <section id="listing-policy">
+            <h2 className="text-2xl font-display font-semibold text-blue-700 mb-3">Listing Policy</h2>
+            <p className="text-base leading-relaxed text-gray-700">
+              A hotel or restaurant is listed only when a real guest review mentions food allergies, celiac disease, or a specific allergen. Quotes are from guest reviews and are not invented. Listings are evidence, not a safety guarantee. Always confirm your allergen directly with the venue before booking and again on arrival.
+            </p>
+          </section>
+
           <section className="bg-blue-50 p-4 rounded-lg border border-blue-200">
             <h2 className="text-2xl font-display font-semibold text-blue-700 mb-3">How These Guides Are Built</h2>
             <p className="text-base leading-relaxed text-gray-700">

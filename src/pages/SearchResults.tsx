@@ -4,6 +4,7 @@ import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
 import { MetaManager } from "@/components/MetaManager";
+import { evidenceTags, tagText } from "@/utils/venueEvidence";
 
 import { BackButton } from "@/components/search/BackButton";
 import { SafetyNotice } from "@/components/search/SafetyNotice";
@@ -40,11 +41,9 @@ const HotelResults = ({ hotels, destination, allergies }: HotelResultsProps) => 
     );
   }
 
-  const confidenceLabel: Record<string, string> = {
-    high: 'Strong match in real reviews',
-    medium: 'Some match in real reviews',
-    low: 'Possible match in real reviews',
-  };
+  // Tags from the quoted review itself (src/utils/venueEvidence.ts), not the
+  // old "Strong/Some/Possible match" label, which came from the same
+  // keyword-classifier bucket as the retired "Allergy score" (2026-12-21).
 
   return (
     <div className="space-y-6 mt-6">
@@ -67,11 +66,14 @@ const HotelResults = ({ hotels, destination, allergies }: HotelResultsProps) => 
                   {hotel.totalRatings ? ` (${hotel.totalRatings} Google reviews)` : ''}
                 </span>
               )}
-              {hotel.confidenceLevel && (
-                <span className="bg-green-100 text-green-800 px-2 py-1 rounded-md text-xs font-medium">
-                  {confidenceLabel[hotel.confidenceLevel] || 'Match in real reviews'}
+              {hotel.reviewSnippet?.text && evidenceTags(hotel.reviewSnippet.text).map((t) => (
+                <span
+                  key={t.label}
+                  className={`px-2 py-1 rounded-md text-xs font-medium ${t.tone === 'warning' ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-800'}`}
+                >
+                  {tagText(t)}
                 </span>
-              )}
+              ))}
             </div>
 
             {hotel.reviewSnippet?.matchedTerms?.length > 0 && (
