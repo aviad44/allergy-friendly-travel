@@ -410,6 +410,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content Integrity
 
+- [ ] Airline food allergy policies compared: 56 airlines on /destinations/airlines/ (2026-12-21)
+  - RATIONALE: The old page ranked airlines (JetBlue #1...) with no official source and quoted "@AllergyTravelr on Spokin", which we can't trace. The owner researched 56 airlines (incl. low-cost) against their own official pages and asked for it to be published, new or in place of the old airline page.
+  - HOW-TO: Data in `src/data/airlinePolicies.ts` (generated verbatim from the owner's Markdown; re-check a row on the airline's page before changing it, and bump `AIRLINE_POLICIES_CHECKED_AT`). Page `src/pages/destinations/Airlines.tsx`. Keep "Not clearly published" as written, nuts separate from milk/egg/seafood/sesame, the Alaska lawsuit as allegations only with no dates until checked against the court filing.
+  - DoD: [x] page built, FAQPage + Article JSON-LD, mobile cards / desktop table, [ ] PR merged and deployed, [ ] live URL checked, [ ] social drafts approved by the owner (not posted).
+
 - [ ] Pre-publish quality gate: score every new article, auto-fix once, never publish a failing one (2026-12-09)
   - RATIONALE: Articles are AI-written daily and go live with no human look. On an allergy site an unsupported claim ("safe for nut allergies" from a gluten-only review) is a safety risk, and the only existing guard checked hotel names, not claims. Calibration found a live example of the gap: `austin-food-allergy-restaurants` (2026-12-08) shipped 13 invented, dead `goo.gl/maps` links. The owner wants this fully automatic, no approvals.
   - HOW-TO: `content-pipeline/quality.ts` (pure, tested by `scripts/test-article-quality.mjs`), called through `gateWithAutoFix()` from both save paths in `content-pipeline/index.ts`: unwrap inline links → score → if failing, one LLM revision against the findings → re-score → `published` or `rejected`. History in `article_quality_checks`. Knobs: Supabase secrets `QUALITY_SCORE_THRESHOLD` (default 80), `QUALITY_JUDGE_MODEL` (default `gpt-4o-mini`). Dry run: POST `{action:"score", slug}` with the cron secret. Manual override: Actions → "Article review".
