@@ -60,7 +60,7 @@ export interface GlutenHubData {
 const GLUTEN_TYPES = ['gluten', 'celiac disease'];
 // Restaurants hand-checked as fully vegan stay listed on evidence-reviewed guides.
 const INFO_TYPES = [...GLUTEN_TYPES, 'vegan_verified'];
-const CHUNK = 150;
+const CHUNK = 100;
 
 const COUNTRY_ALIASES: Record<string, string> = {
   uk: 'United Kingdom', 'united kingdom': 'United Kingdom', scotland: 'United Kingdom', england: 'United Kingdom',
@@ -102,50 +102,53 @@ type Venue = { id: string; city: string | null; country: string | null };
 type Info = { id: string; type: string; notes: string | null };
 type Source = { id: string; text: string };
 
-// Table names stay literal (not built from `kind`) so the generated Supabase
-// types can check every column.
-function fetchInfo(kind: GuideKind, chunk: string[]) {
-  return kind === 'restaurant'
-    ? supabase.from('restaurant_allergy_info').select('restaurant_id, allergen_type, notes').in('allergen_type', INFO_TYPES).in('restaurant_id', chunk)
-        .then(({ data, error }) => ({ error, rows: (data ?? []).map((r) => ({ id: r.restaurant_id, type: r.allergen_type, notes: r.notes })) }))
-    : supabase.from('hotel_allergy_info').select('hotel_id, allergen_type, notes').in('allergen_type', INFO_TYPES).in('hotel_id', chunk)
-        .then(({ data, error }) => ({ error, rows: (data ?? []).map((r) => ({ id: r.hotel_id, type: r.allergen_type, notes: r.notes })) }));
+const PAGE = 1000;
+
+/** Reads every row of a query, 1000 at a time (PostgREST's default cap). */
+async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
 }
 
-function fetchSources(kind: GuideKind, chunk: string[]) {
-  return kind === 'restaurant'
-    ? supabase.from('restaurant_sources').select('restaurant_id, snippet, raw_text').eq('source_type', 'google').in('restaurant_id', chunk)
-        .then(({ data, error }) => ({ error, rows: (data ?? []).map((r) => ({ id: r.restaurant_id, text: r.raw_text || r.snippet || '' })) }))
-    : supabase.from('hotel_sources').select('hotel_id, snippet, raw_text').eq('source_type', 'google').in('hotel_id', chunk)
-        .then(({ data, error }) => ({ error, rows: (data ?? []).map((r) => ({ id: r.hotel_id, text: r.raw_text || r.snippet || '' })) }));
-}
-
-async function loadVenues(kind: GuideKind, ids: string[], needSources: Set<string>) {
-  const venues: Venue[] = [];
-  const info: Info[] = [];
-  const sources: Source[] = [];
-  let failed = false;
-
-  await Promise.all(chunks(ids).map(async (chunk) => {
-    const [v, i] = await Promise.all([
+// Few, whole-table reads instead of one request per id chunk: the venue and
+// allergy tables are small (~1-2k rows), and the prerender only waits 12 s
+// for the page, so the request count matters more than the bytes. Table
+// names stay literal so the generated Supabase types check every column.
+async function loadVenues(kind: GuideKind, needSources: string[]) {
+  const [venues, info, sources] = await Promise.all([
+    readAll<Venue>((a, b) =>
       kind === 'restaurant'
-        ? supabase.from('restaurants').select('id, city, country').in('id', chunk)
-        : supabase.from('hotels').select('id, city, country').in('id', chunk),
-      fetchInfo(kind, chunk),
-    ]);
-    if (v.error || i.error) failed = true;
-    venues.push(...((v.data ?? []) as Venue[]));
-    info.push(...(i.rows as Info[]));
-  }));
-
-  const sourceIds = ids.filter((id) => needSources.has(id));
-  await Promise.all(chunks(sourceIds).map(async (chunk) => {
-    const s = await fetchSources(kind, chunk);
-    if (s.error) failed = true;
-    sources.push(...(s.rows as Source[]));
-  }));
-
-  if (failed) throw new Error(`gluten hub: could not load ${kind} venues`);
+        ? supabase.from('restaurants').select('id, city, country').order('id').range(a, b)
+        : supabase.from('hotels').select('id, city, country').order('id').range(a, b),
+    ),
+    kind === 'restaurant'
+      ? readAll((a, b) =>
+          supabase.from('restaurant_allergy_info').select('restaurant_id, allergen_type, notes')
+            .in('allergen_type', INFO_TYPES).order('id').range(a, b),
+        ).then((rows) => rows.map((r): Info => ({ id: r.restaurant_id, type: r.allergen_type, notes: r.notes })))
+      : readAll((a, b) =>
+          supabase.from('hotel_allergy_info').select('hotel_id, allergen_type, notes')
+            .in('allergen_type', GLUTEN_TYPES).order('id').range(a, b),
+        ).then((rows) => rows.map((r): Info => ({ id: r.hotel_id, type: r.allergen_type, notes: r.notes }))),
+    Promise.all(chunks(needSources).map((chunk) =>
+      kind === 'restaurant'
+        ? supabase.from('restaurant_sources').select('restaurant_id, snippet, raw_text').eq('source_type', 'google').in('restaurant_id', chunk)
+            .then(({ data, error }) => {
+              if (error) throw error;
+              return (data ?? []).map((r): Source => ({ id: r.restaurant_id, text: r.raw_text || r.snippet || '' }));
+            })
+        : supabase.from('hotel_sources').select('hotel_id, snippet, raw_text').eq('source_type', 'google').in('hotel_id', chunk)
+            .then(({ data, error }) => {
+              if (error) throw error;
+              return (data ?? []).map((r): Source => ({ id: r.hotel_id, text: r.raw_text || r.snippet || '' }));
+            }),
+    )).then((parts) => parts.flat()),
+  ]);
   return { venues, info, sources };
 }
 
@@ -170,12 +173,14 @@ export async function loadGlutenHub(): Promise<GlutenHubData> {
     return { slug: a.slug as string, kind, ids, publishedAt: (a.published_at as string | null) ?? null };
   });
 
-  const idsOf = (kind: GuideKind) => [...new Set(articles.filter((a) => a.kind === kind).flatMap((a) => a.ids))];
-  const needSources = new Set(articles.filter((a) => hidesPlacesWithoutEvidence(a.slug)).flatMap((a) => a.ids));
+  // Review excerpts are only needed for the evidence-reviewed guides (a few).
+  const needSources = (kind: GuideKind) => [
+    ...new Set(articles.filter((a) => a.kind === kind && hidesPlacesWithoutEvidence(a.slug)).flatMap((a) => a.ids)),
+  ];
 
   const [rest, hot] = await Promise.all([
-    loadVenues('restaurant', idsOf('restaurant'), needSources),
-    loadVenues('hotel', idsOf('hotel'), needSources),
+    loadVenues('restaurant', needSources('restaurant')),
+    loadVenues('hotel', needSources('hotel')),
   ]);
 
   const build = (data: typeof rest) => {
