@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Contact form: Reply on the owner's notification reaches the visitor (2026-12-21)
+  - RATIONALE: Reply on the notification went to Resend's shared test sender, so the owner's answer to a restaurant owner never arrived.
+  - HOW-TO: `send-contact-email` sets `reply_to` to the validated visitor address and sends from the verified domain. Deploy the Edge Function after merge (it is not deployed by the site workflow). Open question for the owner: turn on the visitor's confirmation email (needs the verified-domain sender and a rate limit, since the form is public).
+  - DoD: a [TEST] submission to the owner's own inbox shows the visitor's address as Reply-To and the domain sender as From.
+
 - [ ] Evidence tags, quoted Quick answer and FAQ: roll out to all guides (2026-12-21)
   - RATIONALE: the "Allergy score" was a keyword-classifier bucket (3.8/5 on most places) and read as a system default in a food-safety niche; owner asked for evidence-based tags, a quoted Quick answer, FAQs and a listing policy, in batches he checks.
   - HOW-TO: tags and score removal are live on every guide. Batch 1 = `EVIDENCE_GUIDE_SLUGS` in `src/data/evidenceGuides.ts` (quoted Quick answer + hiding places with no allergy evidence) and hand edits of those 11 guides' text (originals in `seo_articles_backup_20261221`). Next batch: add slugs, rewrite each guide's text from its cards only, add a "## Frequently asked questions" section. `content-pipeline` prompts should also stop writing claims beyond the quotes.
