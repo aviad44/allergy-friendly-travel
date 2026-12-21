@@ -66,14 +66,19 @@ function guideLabel(g: HubGuide) {
 }
 
 function CityLinks({ city }: { city: HubCity }) {
-  const guides = [...city.restaurantGuides, ...city.hotelGuides];
+  // A city can have two guides of the same kind (e.g. two Prague hotel
+  // guides): the second link says so instead of repeating "4 hotels".
+  const guides = [
+    ...city.restaurantGuides.map((g, i) => ({ g, extra: i > 0 })),
+    ...city.hotelGuides.map((g, i) => ({ g, extra: i > 0 })),
+  ];
   return (
     <>
-      {guides.map((g, i) => (
+      {guides.map(({ g, extra }, i) => (
         <span key={g.path}>
           {i > 0 && <span className="text-gray-400"> · </span>}
           <Link to={g.path} className={linkClass}>
-            {guideLabel(g)}
+            {extra ? `${guideLabel(g)} (another guide)` : guideLabel(g)}
           </Link>
         </span>
       ))}
@@ -236,13 +241,23 @@ const GlutenFree = () => {
             </p>
           )}
 
-          <div className="space-y-6">
+          {/* Regions start folded so the buttons and top cities stay close on a
+              phone; the links are in the HTML either way (crawlers, AI agents).
+              Typing a search opens every region that still has a match. */}
+          <div className="space-y-2">
             {regions.map((group) => (
-              <div key={group.slug}>
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500 mb-2">
-                  {group.label} <span className="font-normal">({group.cities.length})</span>
-                </h3>
-                <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+              <details
+                key={`${group.slug}-${query ? 'q' : ''}`}
+                open={query.trim() !== '' || undefined}
+                className="group rounded-lg border border-gray-200"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+                  <span>
+                    {group.label} <span className="font-normal text-gray-500">({group.cities.length})</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-gray-400 transition-transform group-open:rotate-90" aria-hidden="true" />
+                </summary>
+                <ul className="divide-y divide-gray-100 border-t border-gray-100">
                   {group.cities.map((c) => (
                     <li key={c.key} className="px-4 py-3 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
                       <span className="font-medium text-gray-900">
@@ -257,7 +272,7 @@ const GlutenFree = () => {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             ))}
           </div>
         </section>
@@ -296,23 +311,23 @@ const GlutenFree = () => {
                 const main = c.restaurantGuides[0] ?? c.hotelGuides[0];
                 return (
                   <li key={c.key} className="rounded-lg border border-gray-200 p-4">
-                    <Link to={main.path} className="font-semibold text-gray-900 hover:text-blue-800 hover:underline">
+                    <Link to={main.path} className="block font-semibold text-gray-900 hover:text-blue-800 hover:underline">
                       {c.city}
                       {c.country && c.country.toLowerCase() !== c.city.toLowerCase() && (
                         <span className="font-normal text-gray-500">, {c.country}</span>
                       )}
                     </Link>
-                    <p className="text-sm mt-1">
+                    <div className="text-sm mt-1">
                       <CityLinks city={c} />
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">
                       {plural(
                         [...c.restaurantGuides, ...c.hotelGuides].reduce((n, g) => n + g.glutenCount, 0),
                         'place',
                         'places',
                       )}{' '}
                       with a gluten-free or celiac guest review
-                    </p>
+                    </div>
                   </li>
                 );
               })}
