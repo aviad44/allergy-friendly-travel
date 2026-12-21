@@ -54,6 +54,13 @@ const Body = () => (
       seating area. Some stop serving peanuts when told about an allergic passenger. Some make cabin announcements or
       create buffer zones. Others say plainly that they cannot change onboard food service because of an allergy.
     </p>
+    <p>
+      For the policies of 56 airlines side by side, each linked to the airline's own page, see our{' '}
+      <Link to="/destinations/airlines/" className="text-blue-700 underline hover:text-blue-900">
+        airline food allergy policy comparison
+      </Link>
+      .
+    </p>
 
     <h2>What is changing for airline passengers with food allergies in 2026?</h2>
     <p>
