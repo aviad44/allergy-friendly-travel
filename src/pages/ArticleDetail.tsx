@@ -10,7 +10,8 @@ import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderRead
 import { loadPublishedGuide, loadRelatedGuides, type RelatedGuide } from "@/utils/guideData";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
-import { placesItemListJsonLd, faqJsonLdFromMarkdown } from "@/utils/jsonld";
+import { placesItemListJsonLd, faqJsonLdFromMarkdown, guestReportDescription } from "@/utils/jsonld";
+import { GuideSummaryTable, type SummaryRow } from "@/components/GuideSummaryTable";
 import { QuickAnswer } from "@/components/QuickAnswer";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 import { GuideCtaBlock } from "@/components/GuideCtaBlock";
@@ -53,6 +54,7 @@ const ArticleDetail = () => {
   const { slug } = useParams<{ slug: string }>();
   const [article, setArticle] = useState<Article | null>(null);
   const [hotels, setHotels] = useState<Hotel[]>([]);
+  const [summaryRows, setSummaryRows] = useState<SummaryRow[]>([]);
   const [reviewsByHotel, setReviewsByHotel] = useState<Record<string, PlaceReview[]>>({});
   const [destinationCity, setDestinationCity] = useState<string | null>(null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
@@ -144,6 +146,18 @@ const ArticleDetail = () => {
             };
           });
           setHotels(mergedHotels);
+          setSummaryRows(listed.map((hotel, i) => ({
+            evidence: reviewsOf(hotel.id).evidence,
+            warningQuote: mergedHotels[i].warningQuote,
+            id: hotel.id,
+            name: hotel.name,
+            city: hotel.city,
+            country: hotel.country,
+            address: hotel.address || undefined,
+            features: mergedHotels[i].features || [],
+            quote: mergedHotels[i].quote,
+            link: mergedHotels[i].bookingUrl,
+          })));
           setVenueCities(listed.map((h) => [h.name, h.city]));
           const firstCity = (hotelRows as HotelRow[]).find((h) => h.city)?.city;
           if (firstCity) setDestinationCity(firstCity);
@@ -205,7 +219,7 @@ const ArticleDetail = () => {
   // Real entities listed on the page (name + address only — no Review /
   // AggregateRating markup; see placesItemListJsonLd for why).
   const hotelsList = placesItemListJsonLd(
-    hotels.map((p) => ({ name: p.name, address: p.address || undefined })),
+    hotels.map((p) => ({ name: p.name, address: p.address || undefined, description: guestReportDescription(p.features) })),
     { type: "LodgingBusiness", name: `Allergy-friendly hotels in ${placeName}`, pageUrl: articleUrl },
   );
   // Only when the article itself has a visible FAQ section.
@@ -271,6 +285,14 @@ const ArticleDetail = () => {
           {article.meta_description && (
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
+
+          <GuideSummaryTable
+            kind="hotel"
+            rows={summaryRows}
+            placeName={placeName}
+            guideUrl={articleUrl}
+            guideTitle={article.title}
+          />
 
           {evidenceQuickAnswer}
 
