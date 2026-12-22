@@ -19,6 +19,8 @@ export interface HotelCardProps {
   imageUrl?: string;
   /** Restaurants reuse this card but link to their own website — Booking.com doesn't list restaurants. */
   category?: 'hotel' | 'restaurant';
+  /** Shown right after the guest review, e.g. details the owner sent us. */
+  afterQuote?: ReactNode;
   /** Shown under the booking/website button, e.g. reviews from site visitors. */
   footerExtra?: ReactNode;
 }
@@ -44,6 +46,7 @@ export const HotelCard = ({
   warningQuote,
   bookingUrl,
   category = 'hotel',
+  afterQuote,
   footerExtra,
 }: HotelCardProps) => {
   // Re-render the Booking.com link when the visitor picks stay dates.
@@ -138,6 +141,7 @@ export const HotelCard = ({
             </p>
           </div>
         )}
+        {afterQuote}
       </CardContent>
       <CardFooter className="pt-0 pb-4 px-4">
         {linkTarget && (

@@ -425,6 +425,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content Integrity
 
+- [ ] Owner-provided details on a restaurant card, first one OLYN in Athens (2026-12-22)
+  - RATIONALE: OLYN's owner sent details guests can't confirm (certification, dedicated kitchen, vegan and lactose-free dishes). Useful to celiac travelers, but must not pass as guest evidence or as a safety promise.
+  - HOW-TO: Add an entry to `src/data/ownerProvidedDetails.ts` by restaurant id, only from a message the owner really sent and Aviad approved; no sender name or email. It never feeds tags, the summary table, the Quick answer or JSON-LD.
+  - DoD: [x] box on the OLYN card under its guest review, [x] every count on the guide matches the 18 listed, [ ] PR merged and live page checked.
+
 - [ ] Airline food allergy policies compared: 56 airlines on /destinations/airlines/ (2026-12-21)
   - RATIONALE: The old page ranked airlines (JetBlue #1...) with no official source and quoted "@AllergyTravelr on Spokin", which we can't trace. The owner researched 56 airlines (incl. low-cost) against their own official pages and asked for it to be published, new or in place of the old airline page.
   - HOW-TO: Data in `src/data/airlinePolicies.ts` (generated verbatim from the owner's Markdown; re-check a row on the airline's page before changing it, and bump `AIRLINE_POLICIES_CHECKED_AT`). Page `src/pages/destinations/Airlines.tsx`. Keep "Not clearly published" as written, nuts separate from milk/egg/seafood/sesame, the Alaska lawsuit as allegations only with no dates until checked against the court filing.
