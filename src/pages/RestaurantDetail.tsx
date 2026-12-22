@@ -34,6 +34,8 @@ import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { SITE_AUTHOR } from "@/constants/author";
 import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
+import { OwnerProvidedDetails } from "@/components/OwnerProvidedDetails";
+import { ownerDetailsFor } from "@/data/ownerProvidedDetails";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
 
 interface Article {
@@ -367,7 +369,9 @@ const RestaurantDetail = () => {
                 </aside>
               )}
               <div className="grid gap-6 sm:gap-8 md:gap-10">
-                {restaurants.map((restaurant) => (
+                {restaurants.map((restaurant) => {
+                  const ownerDetails = ownerDetailsFor(restaurant.id);
+                  return (
                   <HotelCard
                     key={restaurant.id}
                     name={restaurant.name}
@@ -377,6 +381,7 @@ const RestaurantDetail = () => {
                     warningQuote={restaurant.warningQuote}
                     bookingUrl={restaurant.bookingUrl || '#'}
                     category="restaurant"
+                    afterQuote={ownerDetails && <OwnerProvidedDetails details={ownerDetails} />}
                     footerExtra={
                       <PlaceReviews
                         placeType="restaurant"
@@ -386,7 +391,8 @@ const RestaurantDetail = () => {
                       />
                     }
                   />
-                ))}
+                  );
+                })}
               </div>
               {destinationCity && <MoreOptionsOnGoogleMaps city={destinationCity} kind="restaurants" />}
             </section>
