@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] "Listed on" badge for listed places (2026-12-22)
+  - RATIONALE: listed places (first: OLYN, Athens) can link back to their guide, with visits measured per place.
+  - HOW-TO: send the snippet from `docs/listed-on-badge.md`; change only the guide URL and the campaign name.
+  - DoD: the PNG opens at its production URL, and a visit through the OLYN snippet shows in GA4 as `badge / referral`, campaign `olyn_athens`.
+
 - [ ] Contact form: Reply on the owner's notification reaches the visitor (2026-12-21)
   - RATIONALE: Reply on the notification went to Resend's shared test sender, so the owner's answer to a restaurant owner never arrived.
   - HOW-TO: `send-contact-email` sets `reply_to` to the validated visitor address and sends from the verified domain. Deploy the Edge Function after merge (it is not deployed by the site workflow). Open question for the owner: turn on the visitor's confirmation email (needs the verified-domain sender and a rate limit, since the form is public).
