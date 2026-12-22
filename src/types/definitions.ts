@@ -31,6 +31,8 @@ export interface Hotel {
   allergyInfo?: string;
   reviews?: Review[];
   quote?: string;
+  /** A different guest review of the same place that reports a problem (shown under the main quote). */
+  warningQuote?: string;
   allergenFriendly?: string[];
   isPurelyAllergyFriendly?: boolean;
   stars?: number;

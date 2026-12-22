@@ -11,6 +11,10 @@ import { MetaManager } from "@/components/MetaManager";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
 import { useBookingDates } from "@/utils/bookingDates";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
+import { ArticleByline } from "@/components/ArticleByline";
+
+// Date of the last real content change to this page (shown in the byline).
+const UPDATED_AT = "2026-12-21";
 
 export default function HotelChains() {
   const imageUrl = DESTINATION_OG_IMAGES['hotel-chains'];
@@ -54,11 +58,22 @@ export default function HotelChains() {
       {/* Main Content */}
       <main className="flex-grow container mx-auto px-4 py-8 md:py-12">
         <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md p-5 sm:p-8">
+          <ArticleByline updatedAt={UPDATED_AT} />
           <div className="prose prose-blue max-w-none">
             {/* Introduction */}
-            <p className="text-lg text-gray-700 mb-8">
-              Traveling with food allergies can be stressful. Luckily, these hotel chains around the world go above and beyond to ensure your safety and comfort when it comes to food allergies and celiac disease.
+            <p className="text-lg text-gray-700 mb-6">
+              Big hotel chains are a common choice for travelers with food allergies, because their brands and booking systems are familiar. This page is a short overview of six global chains and what to ask them, plus real guest reports from hotels of these chains that appear in our city guides.
             </p>
+
+            <aside className="not-prose mb-8 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-semibold mb-1">General overview, not a review-based recommendation</p>
+              <p>
+                Unlike our city guides, this page does not list a chain because of guest reviews. How a hotel handles allergies depends on
+                the individual property and its kitchen team, not on the brand. The links below go to each chain's own pages, which are
+                mostly about hygiene and cleaning programs rather than food allergies. Always confirm your allergen directly with the
+                specific hotel before booking and again on arrival.
+              </p>
+            </aside>
 
             <Separator className="my-8" />
 
@@ -71,8 +86,7 @@ export default function HotelChains() {
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">1. Hyatt Hotels & Resorts</h2>
                   <p className="mb-2"><strong>Notable Programs:</strong> "Food. Thoughtfully Sourced. Carefully Served."</p>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Gluten-Free ✔ Dairy-Free ✔ Nut-Free ✔ Custom Meal Requests</p>
-                  <p className="mb-4">Hyatt offers allergen-aware dining options, gluten-free breakfasts, and trained chefs at many properties globally.</p>
+                  <p className="mb-4">Hyatt's food program page is linked below. We don't yet have a guest review from a Hyatt hotel in our guides that mentions a food allergy. Ask the specific property how its kitchen handles your allergen.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://www.hyatt.com/info/food-thoughtfully-sourced-carefully-served?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       Hyatt Allergy Policy <ExternalLink className="ml-1 h-3 w-3" />
@@ -96,8 +110,7 @@ export default function HotelChains() {
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">2. Marriott International</h2>
                   <p className="mb-2"><strong>Brands Include:</strong> Ritz-Carlton, Westin, Sheraton, JW Marriott</p>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Gluten-Free ✔ Vegan ✔ Nut-Free ✔ Custom Meal Handling</p>
-                  <p className="mb-4">Marriott properties provide labeled allergen menus and dedicated gluten-free prep zones in many locations.</p>
+                  <p className="mb-4">The Marriott page linked below is about its cleanliness program, not food allergies. We don't yet have a guest review from a Marriott hotel in our guides that mentions a food allergy. Ask the specific property about allergen menus and separate preparation.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://clean.marriott.com/?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       Marriott Cleanliness & Allergy Info <ExternalLink className="ml-1 h-3 w-3" />
@@ -120,8 +133,7 @@ export default function HotelChains() {
                 </div>
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">3. Four Seasons Hotels & Resorts</h2>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Celiac-Safe ✔ Egg-Free ✔ Nut-Free ✔ Dairy-Free</p>
-                  <p className="mb-4">Four Seasons provides exceptional custom dining options with cross-contamination precautions and staff trained in allergy protocols.</p>
+                  <p className="mb-4">The Four Seasons page linked below is about wellness dining. We don't yet have a guest review from a Four Seasons hotel in our guides that mentions a food allergy. Ask the specific property how it prevents cross-contact for your allergen.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://www.fourseasons.com/wellness/?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       Four Seasons Wellness Dining <ExternalLink className="ml-1 h-3 w-3" />
@@ -145,8 +157,8 @@ export default function HotelChains() {
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">4. Hilton Hotels & Resorts</h2>
                   <p className="mb-2"><strong>Brands Include:</strong> Waldorf Astoria, Conrad, DoubleTree</p>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Shellfish-Free ✔ Gluten-Free ✔ Milk-Free ✔ Personalized Meals</p>
-                  <p className="mb-4">Hilton's CleanStay initiative includes allergy-friendly services and guest profile customization to note allergens in advance.</p>
+                  <p className="mb-4">The Hilton CleanStay page linked below is about cleaning standards, not food allergies.</p>
+                  <p className="mb-4"><strong>Guest reports from our guides:</strong> at The Gantry London, Curio Collection by Hilton, a guest with a gluten allergy wrote that staff made them a fresh plate of the buffet items they wanted, to be safe. At Hilton London Angel Islington, a guest wrote that breakfast had suitable options for allergens. Both are in our <Link to="/destinations/london/" className="text-blue-600 hover:text-blue-800 underline">London hotel guide</Link>.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://www.hilton.com/en/hilton-cleanstay/?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       Hilton CleanStay Program <ExternalLink className="ml-1 h-3 w-3" />
@@ -170,8 +182,8 @@ export default function HotelChains() {
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">5. Accor Hotels</h2>
                   <p className="mb-2"><strong>Brands Include:</strong> Sofitel, Novotel, Fairmont, Pullman</p>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Vegan ✔ Soy-Free ✔ Gluten-Free ✔ On-Demand Safe Meals</p>
-                  <p className="mb-4">The ALLSAFE program ensures enhanced hygiene, and many properties offer allergy-safe kitchen handling and labeling.</p>
+                  <p className="mb-4">The ALLSAFE label linked below is a hygiene program, not a food allergy program.</p>
+                  <p className="mb-4"><strong>Guest report from our guides:</strong> at the Mercure Tokyo Hibiya, a guest wrote that the hotel had some gluten-free bread at breakfast. It is in our <Link to="/destinations/exploring-tokyo-food-allergies/" className="text-blue-600 hover:text-blue-800 underline">Tokyo hotel guide</Link>.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://group.accor.com/en/Actualites/2020/06/allsafe-label?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       Accor ALLSAFE Program <ExternalLink className="ml-1 h-3 w-3" />
@@ -195,8 +207,8 @@ export default function HotelChains() {
                 <div>
                   <h2 className="text-2xl font-display font-bold text-gray-800 mb-2">6. IHG Hotels & Resorts</h2>
                   <p className="mb-2"><strong>Brands Include:</strong> InterContinental, Kimpton, Holiday Inn</p>
-                  <p className="mb-4"><strong>Allergy Accommodations:</strong> ✔ Gluten-Free ✔ Dairy-Free ✔ Nut-Free ✔ Vegan</p>
-                  <p className="mb-4">From boutique to business hotels, IHG properties allow guests to customize meals, especially for celiac and dairy-sensitive travelers.</p>
+                  <p className="mb-4">The IHG Clean Promise page linked below is about cleaning standards, not food allergies.</p>
+                  <p className="mb-4"><strong>Guest reports from our guides:</strong> at ANA InterContinental Tokyo by IHG, a guest wrote that their wife has an allergy and that the hotel treated them fantastically. At Kimpton Shinjuku Tokyo, a gluten-free guest found limited options but wrote that staff were careful to make sure they wouldn't get sick. Both are in our <Link to="/destinations/exploring-tokyo-food-allergies/" className="text-blue-600 hover:text-blue-800 underline">Tokyo hotel guide</Link>.</p>
                   <div className="flex flex-wrap gap-3">
                     <a href="https://www.ihg.com/content/us/en/customer-care/clean-promise?utm_source=allergy-free-travel.com&utm_medium=chatbot&utm_campaign=hotel_recommendation" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm text-blue-600 hover:text-blue-800">
                       IHG Clean Promise <ExternalLink className="ml-1 h-3 w-3" />
@@ -215,7 +227,7 @@ export default function HotelChains() {
             {/* Final Thoughts */}
             <section className="mb-10 bg-blue-50 p-6 rounded-xl">
               <h2 className="text-2xl font-display font-bold text-gray-800 mb-4">🌐 Final Thoughts</h2>
-              <p className="mb-4">Whether you're traveling for business or pleasure, these hotel chains provide safe, allergy-aware options worldwide. Always call ahead to confirm allergen handling procedures and alert staff upon arrival.</p>
+              <p className="mb-4">A chain's name tells you little about how one of its hotels will handle your allergy. Call the specific property ahead to ask how it prepares food for your allergen, and alert staff again on arrival. For hotels with real guest reviews that mention food allergies, see our <Link to="/destinations/" className="text-blue-600 hover:text-blue-800 underline">city guides</Link>.</p>
               <p className="mb-2"><strong>Want personalized allergy-friendly hotel suggestions?</strong></p>
               <div className="bg-white p-4 rounded-lg shadow-sm">
                 <Link to="/direct-chat/" className="flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium">

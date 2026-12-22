@@ -1,12 +1,28 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { Resend } from "npm:resend@2.0.0";
+import { cleanReplyToEmail, escapeHtml } from "./email.ts";
 
 // Initialize Resend with API key
 const resendApiKey = Deno.env.get("RESEND_API_KEY");
 console.log("RESEND_API_KEY defined:", resendApiKey ? "Yes" : "No");
 
 const resend = new Resend(resendApiKey);
+
+// Sender for the notification to the site owner. Prefer an address on the
+// verified Resend domain (news.allergy-free-travel.com, same domain as
+// NEWSLETTER_FROM); Resend's shared onboarding@resend.dev only works as long
+// as the recipient is the Resend account owner.
+const OWNER_NOTIFY_FROM =
+  Deno.env.get("CONTACT_FROM") ||
+  Deno.env.get("NEWSLETTER_FROM") ||
+  "Allergy Free Travel <onboarding@resend.dev>";
+
+// The visitor's copy keeps the shared test sender on purpose: Resend refuses
+// to send it to anyone but the account owner, so visitors get no automatic
+// email until the owner decides to turn that on (it would let anyone make the
+// site email any address).
+const VISITOR_COPY_FROM = "Allergy Free Travel <onboarding@resend.dev>";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,11 +44,11 @@ serve(async (req) => {
     try {
       requestData = await req.json();
       const { name, email, message } = requestData;
-      console.log(`✅ Request data parsed: ${name} (${email})`);
+      console.log("✅ Request data parsed");
 
       // Validate required fields
       if (!name || !email || !message) {
-        console.error("❌ Missing required fields", { name, email, message: message ? "provided" : "missing" });
+        console.error("❌ Missing required fields", { name: name ? "provided" : "missing", email: email ? "provided" : "missing", message: message ? "provided" : "missing" });
         return new Response(
           JSON.stringify({ 
             error: "Missing required fields: name, email, and message are required",
@@ -62,19 +78,32 @@ serve(async (req) => {
         );
       }
       
+      // Reply-To = the visitor, so pressing Reply on the notification answers
+      // them and not the sending address. Skipped if the address isn't a
+      // single valid email.
+      const replyTo = cleanReplyToEmail(email);
+      if (!replyTo) {
+        console.warn("⚠️ Submitted email is not a valid address; notification goes without Reply-To");
+      }
+      const safeName = escapeHtml(name);
+      const safeEmail = escapeHtml(email);
+      const safeMessage = escapeHtml(message).replace(/\n/g, '<br>');
+
       // Send email to admin
       console.log("📧 Sending admin email to aviad44@gmail.com...");
       try {
         const adminEmailResponse = await resend.emails.send({
-          from: "Allergy Free Travel <onboarding@resend.dev>",
+          from: OWNER_NOTIFY_FROM,
           to: ["aviad44@gmail.com"],
+          ...(replyTo ? { reply_to: replyTo } : {}),
           subject: "New Contact Form Submission - Allergy Free Travel",
           html: `
             <h2>New Contact Form Submission</h2>
-            <p><strong>Name:</strong> ${name}</p>
-            <p><strong>Email:</strong> ${email}</p>
+            <p><strong>Name:</strong> ${safeName}</p>
+            <p><strong>Email:</strong> ${safeEmail}</p>
             <p><strong>Message:</strong></p>
-            <p>${message.replace(/\n/g, '<br>')}</p>
+            <p>${safeMessage}</p>
+            ${replyTo ? "" : "<p><em>The email address above did not look valid, so Reply will not reach the visitor.</em></p>"}
           `,
         });
 
@@ -99,16 +128,17 @@ serve(async (req) => {
         console.log("📧 Sending user confirmation email...");
         let userEmailResponse;
         try {
+          if (!replyTo) throw new Error("Invalid visitor email; confirmation not sent");
           userEmailResponse = await resend.emails.send({
-            from: "Allergy Free Travel <onboarding@resend.dev>",
-            to: [email],
+            from: VISITOR_COPY_FROM,
+            to: [replyTo],
             subject: "We've received your message - Allergy Free Travel",
             html: `
               <h2>Thank you for contacting Allergy Free Travel!</h2>
-              <p>Dear ${name},</p>
+              <p>Dear ${safeName},</p>
               <p>We've received your message and will get back to you as soon as possible.</p>
               <p>Here's a copy of your message:</p>
-              <p>${message.replace(/\n/g, '<br>')}</p>
+              <p>${safeMessage}</p>
               <p>Best regards,</p>
               <p>The Allergy Free Travel Team</p>
             `,

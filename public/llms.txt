@@ -16,12 +16,17 @@ Hotel recommendations by city/region, each including real guest reviews that men
 - [Tokyo](https://www.allergy-free-travel.com/destinations/exploring-tokyo-food-allergies/)
 - [Top allergy-friendly hotel chains worldwide](https://www.allergy-free-travel.com/destinations/hotel-chains/)
 - [Best cruise lines for food allergies](https://www.allergy-free-travel.com/destinations/cruise-lines/)
+- [Airline food allergy policies compared: 56 airlines, nuts, buffer zones and early boarding, each row linked to the airline's official page (checked 2026-12-21)](https://www.allergy-free-travel.com/destinations/airlines/)
 - [Flying with EpiPens: airport and airline rules](https://www.allergy-free-travel.com/destinations/flying-with-epipens/)
 
 ## Restaurant guides
 Restaurant recommendations by city, built the same way as the hotel guides above — only from real Google reviews that specifically mention food allergies.
 
 - [All restaurant guides](https://www.allergy-free-travel.com/restaurants/)
+
+## Gluten-free & celiac
+- [Gluten-free & celiac travel guides](https://www.allergy-free-travel.com/gluten-free/) — one hub listing every city guide (hotels and restaurants) with at least one real guest review about gluten-free food or celiac disease, searchable by city and grouped by region, with the number of places in each guide, the free celiac card (28 languages) and airline allergy policies.
+- [Gluten-free hotels by country](https://www.allergy-free-travel.com/gluten-free-hotels/) — hotels whose guest reviews describe a gluten-free option, with mixed reports and guest warnings shown separately.
 
 ## News
 Fact-checked news on airline, hotel and travel policy for people with food allergies. Every factual claim links to its primary source (regulators, legislators' published letters, airlines' own policy pages), and each article shows its publish/update date.

@@ -15,6 +15,7 @@ import puppeteer from 'puppeteer';
 import { createClient } from '@supabase/supabase-js';
 import { STATIC_PATHS } from '../netlify/functions/sitemap.cjs';
 import { buildLlmsTxt } from './llms-txt.mjs';
+import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } from './hotels-feed.mjs';
 import { buildPinterestFeed, scheduledPins, allergenLabels } from './pinterest-feed.mjs';
 import { renderPins } from './pin-image.mjs';
 
@@ -108,6 +109,28 @@ async function writeLlmsTxt(articles) {
   }
 }
 
+// Writes dist/hotels.json and dist/hotels.txt from the hotel rows read off
+// the rendered guide pages, and points llms.txt at them. Best effort: a
+// failure never fails the build. Skipped when no guide rendered a table, so
+// a broken build never publishes an empty feed.
+async function writeHotelsFeed(rows) {
+  try {
+    const hotels = collectHotels(rows);
+    if (hotels.length === 0) {
+      console.warn('[prerender] hotels feed: no hotel rows found, not writing hotels.json');
+      return;
+    }
+    const now = new Date();
+    await writeFile(path.join(DIST, 'hotels.json'), buildHotelsJson(hotels, now));
+    await writeFile(path.join(DIST, 'hotels.txt'), buildHotelsTxt(hotels, now));
+    const llms = path.join(DIST, 'llms.txt');
+    await writeFile(llms, (await readFile(llms, 'utf8')).trimEnd() + '\n' + llmsTxtFeedSection(hotels.length));
+    console.log(`[prerender] hotels feed: ${hotels.length} hotels from ${rows.length} guide rows`);
+  } catch (err) {
+    console.warn('[prerender] Could not write the hotels feed:', err.message);
+  }
+}
+
 // Renders this week's vertical pin images into dist/pins/ (scripts/pin-image.mjs)
 // and writes dist/pinterest-feed.xml for Pinterest's RSS auto-publish
 // (scripts/pinterest-feed.mjs). Best effort: a failure never fails the build.
@@ -170,6 +193,34 @@ async function renderRoute(browser, route, attempt = 1) {
     await page.goto(`${ORIGIN}${route}`, { waitUntil: 'load', timeout: 30000 });
     await new Promise((r) => setTimeout(r, 500)); // let React mount before the first check
     await waitForReady(page);
+    // Hotel rows of the guide's "At a glance" table, for /hotels.json and
+    // /hotels.txt (scripts/hotels-feed.mjs). The long excerpt attributes are
+    // only for the feed: they're removed before the HTML is saved (the same
+    // excerpts are already visible on the hotel's card).
+    const agentRows = GUIDE_ROUTE_RE.test(route)
+      ? await page.evaluate(() => {
+          const table = document.querySelector('[data-agent-table="hotel"]');
+          if (!table) return [];
+          const rows = [...table.querySelectorAll('tr[data-agent-name]')].map((tr) => ({
+            guideUrl: table.getAttribute('data-agent-guide-url'),
+            guideTitle: table.getAttribute('data-agent-guide-title'),
+            name: tr.getAttribute('data-agent-name'),
+            city: tr.getAttribute('data-agent-city'),
+            country: tr.getAttribute('data-agent-country'),
+            address: tr.getAttribute('data-agent-address'),
+            tags: tr.getAttribute('data-agent-tags'),
+            excerpt: tr.getAttribute('data-agent-excerpt'),
+            warningExcerpt: tr.getAttribute('data-agent-warning-excerpt'),
+            evidence: tr.getAttribute('data-agent-evidence') === 'true',
+            booking: tr.getAttribute('data-agent-booking'),
+          }));
+          table.querySelectorAll('[data-agent-excerpt]').forEach((el) => {
+            el.removeAttribute('data-agent-excerpt');
+            el.removeAttribute('data-agent-warning-excerpt');
+          });
+          return rows;
+        })
+      : [];
     // index.html loads Google Fonts non-render-blocking via
     // media="print" onload="this.media='all'". By snapshot time that onload
     // has already fired in headless Chrome, so page.content() serializes
@@ -200,7 +251,7 @@ async function renderRoute(browser, route, attempt = 1) {
     const outDir = route === '/' ? DIST : path.join(DIST, route);
     await mkdir(outDir, { recursive: true });
     await writeFile(path.join(outDir, 'index.html'), html);
-    return { route, ok: true, bytes: html.length };
+    return { route, ok: true, bytes: html.length, agentRows };
   } catch (err) {
     if (attempt < 2) return renderRoute(browser, route, attempt + 1);
     return { route, ok: false, error: err.message };
@@ -245,6 +296,7 @@ async function main() {
       : `[prerender] FAIL ${route}: ${result.error}`);
   }
 
+  await writeHotelsFeed(results.flatMap((r) => r.agentRows || []));
   await writePinterestFeed(browser, articles);
   await browser.close();
   server.close();

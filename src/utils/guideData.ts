@@ -135,3 +135,88 @@ export async function loadRelatedGuides(current: { slug: string; title: string }
     return [];
   }
 }
+
+// ---------------------------------------------------------------------------
+// Nearby restaurant guides (conversion blocks on restaurant guides, owner
+// 2026-12-20): 2-3 other restaurant guides in the same country first, then the
+// same region, each labelled with its city. City/country come from each
+// guide's first restaurant row, like the region hubs (/restaurants/region/...).
+
+export interface NearbyRestaurantGuide {
+  slug: string;
+  city: string;
+  country: string;
+  href: string;
+}
+
+// The restaurants table spells some countries two ways.
+const COUNTRY_SAME_AS: Record<string, string> = {
+  "united states": "usa",
+  "united kingdom": "uk",
+  scotland: "uk",
+  england: "uk",
+  wales: "uk",
+  "united arab emirates": "uae",
+};
+
+export function normalizeCountry(country: string | null | undefined): string {
+  const c = (country ?? "").trim().toLowerCase();
+  return COUNTRY_SAME_AS[c] ?? c;
+}
+
+export function pickNearbyRestaurantGuides(
+  currentSlug: string,
+  all: { slug: string; city: string; country: string }[],
+  regionOf: (country: string) => string | undefined,
+  limit = 3,
+): NearbyRestaurantGuide[] {
+  const me = all.find((g) => g.slug === currentSlug);
+  if (!me) return [];
+  const myCountry = normalizeCountry(me.country);
+  const myRegion = regionOf(myCountry);
+  const myCity = me.city.trim().toLowerCase();
+  const others = all
+    .filter((g) => g.slug !== currentSlug && g.city && g.city.trim().toLowerCase() !== myCity)
+    .map((g) => ({ g, h: hash(`${currentSlug}|${g.slug}`) }));
+  const sameCountry = others.filter((x) => normalizeCountry(x.g.country) === myCountry).sort((a, b) => a.h - b.h);
+  const sameRegion = myRegion
+    ? others
+        .filter((x) => normalizeCountry(x.g.country) !== myCountry && regionOf(normalizeCountry(x.g.country)) === myRegion)
+        .sort((a, b) => a.h - b.h)
+    : [];
+  return [...sameCountry, ...sameRegion]
+    .slice(0, limit)
+    .map(({ g }) => ({ ...g, href: guideHref(g.slug, "restaurant") }));
+}
+
+export async function loadNearbyRestaurantGuides(
+  currentSlug: string,
+  regionOf: (country: string) => string | undefined,
+): Promise<NearbyRestaurantGuide[]> {
+  try {
+    const { data: rows, error } = await supabase
+      .from("seo_articles")
+      .select("slug, restaurant_ids")
+      .eq("status", "published")
+      .eq("content_type", "restaurant")
+      .limit(1000);
+    if (error || !rows) return [];
+    const firstIds = rows.map((r) => r.restaurant_ids?.[0]).filter((id): id is string => Boolean(id));
+    if (firstIds.length === 0) return [];
+    const { data: places, error: placesError } = await supabase
+      .from("restaurants")
+      .select("id, city, country")
+      .in("id", firstIds);
+    if (placesError || !places) return [];
+    const byId = new Map(places.map((p) => [p.id, p]));
+    const guides = rows
+      .map((r) => {
+        const p = r.restaurant_ids?.[0] ? byId.get(r.restaurant_ids[0]) : undefined;
+        return p?.city && p?.country ? { slug: r.slug, city: p.city, country: p.country } : null;
+      })
+      .filter((g): g is { slug: string; city: string; country: string } => g !== null);
+    return pickNearbyRestaurantGuides(currentSlug, guides, regionOf);
+  } catch {
+    return [];
+  }
+}

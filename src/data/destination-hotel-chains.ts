@@ -2,17 +2,17 @@
 import { DestinationContent } from '@/types/definitions';
 
 export const hotelChainsContent: DestinationContent = {
-  intro: "Global hotel chains that offer consistent allergy-friendly policies and protocols across their properties worldwide.",
+  intro: "A general overview of global hotel chains for travelers with food allergies. Not a review-based recommendation: allergy handling depends on the individual property, so confirm your allergen with the specific hotel.",
   hotels: [
     {
       id: "four-seasons",
       name: "Four Seasons Hotels and Resorts",
       location: "Global",
       address: "Global Locations",
-      features: ["⭐ 5-star luxury chain", "🍽️ Global allergen protocols", "👨‍🍳 Chef consultation program"],
-      description: "Four Seasons implements consistent allergen protocols across all properties worldwide, with chefs trained to accommodate virtually any dietary restriction.",
+      features: ["⭐ 5-star luxury chain", "ℹ️ General overview, no guest review in our guides yet"],
+      description: "Luxury hotel chain. We have no guest review from a Four Seasons hotel in our guides that mentions a food allergy yet; ask the specific property how it handles your allergen.",
       bookingUrl: "https://www.fourseasons.com/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=hotel_chains",
-      allergenFriendly: ["Gluten-Free", "Dairy-Free", "Nut-Free", "Multiple Allergies"],
+      allergenFriendly: [],
       amenities: ["WiFi", "Fine Dining", "24-hour Room Service", "Spa Services"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -22,10 +22,10 @@ export const hotelChainsContent: DestinationContent = {
       name: "Hyatt Hotels",
       location: "Global",
       address: "Global Locations",
-      features: ["⭐ 4-5 star luxury chain", "🍽️ Dedicated allergen menus", "📱 Digital allergen tracking"],
-      description: "Hyatt properties feature comprehensive allergen menus and implement consistent training across their global portfolio for handling dietary restrictions.",
+      features: ["⭐ 4-5 star luxury chain", "ℹ️ General overview, no guest review in our guides yet"],
+      description: "Hotel chain with a published food program. We have no guest review from a Hyatt hotel in our guides that mentions a food allergy yet; ask the specific property how it handles your allergen.",
       bookingUrl: "https://www.hyatt.com/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=hotel_chains",
-      allergenFriendly: ["Gluten-Free", "Dairy-Free", "Multiple Allergies"],
+      allergenFriendly: [],
       amenities: ["WiFi", "Restaurant", "Room Service", "Business Centers"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -33,12 +33,12 @@ export const hotelChainsContent: DestinationContent = {
   ],
   faqs: [
     {
-      question: "Which hotel chains have the best global allergy policies?",
-      answer: "Four Seasons, Hyatt, and Marriott are consistently rated highly for their standardized allergy protocols across their global properties."
+      question: "Is one hotel chain safer for food allergies than another?",
+      answer: "We can't say. Allergy handling depends on each property and its kitchen team, not the brand. Our city guides list individual hotels with real guest reviews that mention food allergies; always confirm your allergen with the specific hotel."
     },
     {
       question: "Do hotel chain loyalty programs offer any special allergy accommodations?",
-      answer: "Yes, many hotel loyalty programs allow you to store dietary preferences in your profile, ensuring consistent handling of your allergies across all properties."
+      answer: "Some loyalty programs let you note preferences in your profile, but that does not guarantee how a kitchen will handle your allergy. Tell each hotel directly before booking and again on arrival."
     }
   ]
 };

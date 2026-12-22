@@ -52,6 +52,7 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsB
                 features={hotel.features || hotel.amenities}
                 description={hotel.description}
                 quote={hotel.guestReview || hotel.quote}
+                warningQuote={hotel.warningQuote}
                 bookingUrl={hotel.bookingUrl || hotel.website}
                 imageUrl={hotel.image || hotel.imageUrl}
                 footerExtra={

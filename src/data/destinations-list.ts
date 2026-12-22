@@ -78,8 +78,8 @@ export const destinations: Destination[] = [
     id: 'airlines',
     name: 'Airlines',
     country: 'Worldwide',
-    description: 'Best Airlines for Food Allergy Sufferers',
-    subtitle: 'Safe Flying Tips & Allergy-Friendly Airline Rankings',
+    description: 'Airline Food Allergy Policies Compared',
+    subtitle: '56 airlines: nuts, buffer zones and early boarding',
     region: 'worldwide'
   },
   {

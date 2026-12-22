@@ -19,10 +19,25 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Contact form: Reply on the owner's notification reaches the visitor (2026-12-21)
+  - RATIONALE: Reply on the notification went to Resend's shared test sender, so the owner's answer to a restaurant owner never arrived.
+  - HOW-TO: `send-contact-email` sets `reply_to` to the validated visitor address and sends from the verified domain. Deploy the Edge Function after merge (it is not deployed by the site workflow). Open question for the owner: turn on the visitor's confirmation email (needs the verified-domain sender and a rate limit, since the form is public).
+  - DoD: a [TEST] submission to the owner's own inbox shows the visitor's address as Reply-To and the domain sender as From.
+
+- [ ] Evidence tags, quoted Quick answer and FAQ: roll out to all guides (2026-12-21)
+  - RATIONALE: the "Allergy score" was a keyword-classifier bucket (3.8/5 on most places) and read as a system default in a food-safety niche; owner asked for evidence-based tags, a quoted Quick answer, FAQs and a listing policy, in batches he checks.
+  - HOW-TO: tags and score removal are live on every guide. Batch 1 = `EVIDENCE_GUIDE_SLUGS` in `src/data/evidenceGuides.ts` (quoted Quick answer + hiding places with no allergy evidence) and hand edits of those 11 guides' text (originals in `seo_articles_backup_20261221`). Next batch: add slugs, rewrite each guide's text from its cards only, add a "## Frequently asked questions" section. `content-pipeline` prompts should also stop writing claims beyond the quotes.
+  - DoD: every published guide is in the list (or the list is replaced by "all"), title/meta/body counts match the cards, each has an FAQ section, and no card shows a score.
+
 - [ ] Deploy the site from GitHub Actions instead of Netlify builds (2026-12-18)
   - RATIONALE: the legacy free Netlify plan's build minutes ran out on 2026-12-16 and every Netlify build has failed since; upgrading moves the account to a credit plan for good (one-way), which the owner doesn't want. Uploading prebuilt files with the Netlify CLI uses no build minutes.
   - HOW-TO: `.github/workflows/deploy-site.yml` builds (`build` + `prerender` + `verify-seo`) and runs `netlify deploy --no-build --prod`; Netlify's own builds are skipped with `ignore = "exit 0"` in `netlify.toml`. Needs repo secrets `NETLIFY_AUTH_TOKEN` (personal access token) and `NETLIFY_SITE_ID`.
   - DoD: secrets added, a production run of "Deploy site" is green, and the live site shows the commit it deployed.
+
+- [ ] Restaurant guide conversion blocks: roll out to all city guides (2026-12-20)
+  - RATIONALE: the ~79 city restaurant guides had no email signup of their own, the allergy card box sat at the very end, and their internal links weren't by country/region. Owner asked for the Christmas-guide treatment on every one, in batches, without touching guide text, restaurants or scores.
+  - HOW-TO: `src/data/restaurantGuideConversion.ts` `ROLLOUT` lists batch 1 (the 10 cities with an allergy card language page). After the owner's spot-check, set `ROLLOUT = "all"`. Blocks render from `RestaurantDetail` at view time.
+  - DoD: every published restaurant guide shows the card box after the intro, the email signup (Kit `<city>-guide` tag) with the WhatsApp line, the SafetyWing line with guide UTMs, and 2-3 same-country/region guides plus the index link; GA4 shows `guide_cta_click` (`restaurant-guide-card-block`) and `utm_source=guide` landings.
 
 - [ ] Christmas markets guide CTAs: measure (2026-12-18)
   - RATIONALE: paid-ad visitors on the Christmas markets guide left without clicking; the guide now has city-hotel buttons and a tagged allergy card link.
@@ -83,6 +98,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Content quality
 
+- [ ] Places from a same-named city in another country stay out of guides (2026-12-21)
+  - RATIONALE: six restaurants in Athens, Georgia (USA) were listed in the Athens, Greece guide because places were matched by city name only.
+  - HOW-TO: `supabase/functions/content-pipeline/country.ts` (address country vs. guide country), used by `content-pipeline` and `RestaurantDetail`; test `node --experimental-strip-types scripts/test-place-country.mjs`. Open: the Geneva guide's text still describes Riganato (Geneva, Illinois).
+  - DoD: the six are absent from the live Athens HTML and mobile page, the Greek places are all there, and no guide shows a place whose address is in another country.
+
 - [x] Re-audit all published guides with the quality fact-check (2026-12-10)
   - RATIONALE: The pre-publish gate (2026-12-09) only checks new articles; ~154 older guides were never fact-checked (Austin shipped 13 invented links).
   - HOW-TO: Actions → "Article audit" (`dry_run=false`) → Edge Function `article-audit`. Sentence-level edits only, re-checked before saving; never unpublishes; results in `article_quality_checks` (`audit_*`).
@@ -112,6 +132,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## SEO
+
+- [ ] Turn `/gluten-free/` into the one gluten-free & celiac hub (2026-12-21)
+  - RATIONALE: Owner: a celiac traveler who lands on one city guide should find a short path to the other cities, the free card and the airline policies, and come back before the next trip, without new pages or a busier site. The old page was a long card grid with no search, FAQ or byline.
+  - HOW-TO: `src/pages/GlutenFree.tsx` (title, Quick answer with 3 live facts, search over a region-grouped A-Z city list, 3 buttons, top 12 most-visited cities, FAQ + FAQPage schema, newsletter source `gluten-free` -> Kit tag `gluten-free`, WhatsApp line, `TravelEssentials`), data in `src/utils/glutenHub.ts` (same listing rule as the guides; gluten evidence via `classifyGlutenEvidence`, positive or mixed), popularity via RPC `popular_guide_paths` (migration `20261221180000`, path + rank only), `src/constants/allergyCard.ts`, sitemap/Sitemap.tsx/llms.txt.
+  - DoD: merged and deployed; prerendered `/gluten-free/` shows real counts and passes `verify-seo`; in 2-4 weeks Search Console shows the page getting impressions for gluten-free / celiac travel queries and clicks to city guides (GA4 page path).
 
 - [ ] Get every published guide indexed: no noindex from failed data loads, all guides inspected, weekly manual request list (2026-12-12)
   - RATIONALE: 19 guides "Excluded by noindex" in fresh Google crawls (detail pages rendered NotFound on any request error), 43 guides never inspected (tracker starved by its own newest-first order), guides with no internal links. Owner asked for follow-up on all articles and a list to request indexing by hand.
@@ -399,6 +424,16 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Content Integrity
+
+- [ ] Owner-provided details on a restaurant card, first one OLYN in Athens (2026-12-22)
+  - RATIONALE: OLYN's owner sent details guests can't confirm (certification, dedicated kitchen, vegan and lactose-free dishes). Useful to celiac travelers, but must not pass as guest evidence or as a safety promise.
+  - HOW-TO: Add an entry to `src/data/ownerProvidedDetails.ts` by restaurant id, only from a message the owner really sent and Aviad approved; no sender name or email. It never feeds tags, the summary table, the Quick answer or JSON-LD.
+  - DoD: [x] box on the OLYN card under its guest review, [x] every count on the guide matches the 18 listed, [ ] PR merged and live page checked.
+
+- [ ] Airline food allergy policies compared: 56 airlines on /destinations/airlines/ (2026-12-21)
+  - RATIONALE: The old page ranked airlines (JetBlue #1...) with no official source and quoted "@AllergyTravelr on Spokin", which we can't trace. The owner researched 56 airlines (incl. low-cost) against their own official pages and asked for it to be published, new or in place of the old airline page.
+  - HOW-TO: Data in `src/data/airlinePolicies.ts` (generated verbatim from the owner's Markdown; re-check a row on the airline's page before changing it, and bump `AIRLINE_POLICIES_CHECKED_AT`). Page `src/pages/destinations/Airlines.tsx`. Keep "Not clearly published" as written, nuts separate from milk/egg/seafood/sesame, the Alaska lawsuit as allegations only with no dates until checked against the court filing.
+  - DoD: [x] page built, FAQPage + Article JSON-LD, mobile cards / desktop table, [ ] PR merged and deployed, [ ] live URL checked, [ ] social drafts approved by the owner (not posted).
 
 - [ ] Pre-publish quality gate: score every new article, auto-fix once, never publish a failing one (2026-12-09)
   - RATIONALE: Articles are AI-written daily and go live with no human look. On an allergy site an unsupported claim ("safe for nut allergies" from a gluten-only review) is a safety risk, and the only existing guard checked hotel names, not claims. Calibration found a live example of the gap: `austin-food-allergy-restaurants` (2026-12-08) shipped 13 invented, dead `goo.gl/maps` links. The owner wants this fully automatic, no approvals.

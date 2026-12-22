@@ -47,15 +47,27 @@ export function isAffiliateActive(): boolean {
 // call useBookingDates() so they re-render when the dates change.
 export function withBookingAffiliate(url: string, placement: string): string {
   if (!isBookingUrl(url)) return url;
-  const dated = applyBookingDates(url, getBookingDates());
-  if (!isAffiliateActive()) return dated;
+  return wrapAffiliate(applyBookingDates(url, getBookingDates()), placement);
+}
+
+// Same tracking, without the visitor's stay dates: for links published as
+// data rather than clicked on the page (the hotels feed for AI agents,
+// /hotels.json, built by scripts/prerender.mjs with placement "agent", so CJ
+// reports show which bookings came through an agent).
+export function withBookingAffiliateNoDates(url: string, placement: string): string {
+  if (!isBookingUrl(url)) return url;
+  return wrapAffiliate(url, placement);
+}
+
+function wrapAffiliate(url: string, placement: string): string {
+  if (!isAffiliateActive()) return url;
   try {
-    const destination = new URL(dated.trim()).toString();
+    const destination = new URL(url.trim()).toString();
     return BOOKING_DEEPLINK_TEMPLATE
       .replace('{url}', encodeURIComponent(destination))
       .replace('{sid}', encodeURIComponent(`aft-${placement}`));
   } catch {
-    return dated;
+    return url;
   }
 }
 

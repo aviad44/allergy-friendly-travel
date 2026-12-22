@@ -68,11 +68,15 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 
 ## Where things live
 
+- **No "Allergy score" on the site** (2026-12-21). `hotels/restaurants.allergy_score` is a keyword-classifier bucket (3.8 = "mentions a food allergy"), used only for sorting; never show it as a rating. Card tags come only from the quoted excerpt (`src/utils/venueEvidence.ts`); the quoted Quick answer, hiding places with no allergy evidence, and hand-checked guide text are rolled out in owner-approved batches (`src/data/evidenceGuides.ts`). Listing policy wording is on `/about/#listing-policy`.
 - **Reviews from site visitors** (2026-12-17): table `place_reviews` + Edge Function `place-review`.
   A visitor's review shows on a guide's hotel/restaurant card only after they confirmed their email
   AND the owner approved it from his email. Never insert or approve reviews from code or automation,
   and never show `place_reviews.email`. These are the only first-party reviews on the site; every
   other quote still comes from a stored Google excerpt.
+- **Match places by country, not only city name** (2026-12-21): Google returns Athens, GA for "Athens", and
+  the stored `country` is just the destination searched for. Use `isInAnotherCountry(address, country)`
+  (`supabase/functions/content-pipeline/country.ts`) wherever places are collected for a city or guide.
 - **Edge Functions** (`supabase/functions/*`): `hotel-search`,
   `restaurants-search` (Google Places, budget-gated), `tripadvisor-reviews`
   (retired 2026-12-12, 410 stub), `content-pipeline` (daily article generation + FB/IG/Pinterest posting on

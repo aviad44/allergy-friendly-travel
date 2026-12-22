@@ -42,6 +42,10 @@ export function isRegionSlug(value: string | undefined): value is RegionSlug {
 const COUNTRY_TO_REGION: Record<string, RegionSlug> = {
   // Europe
   austria: 'europe',
+  bulgaria: 'europe',
+  iceland: 'europe',
+  slovenia: 'europe',
+  scotland: 'europe',
   belgium: 'europe',
   croatia: 'europe',
   'czech republic': 'europe',
@@ -90,9 +94,11 @@ const COUNTRY_TO_REGION: Record<string, RegionSlug> = {
   japan: 'asia',
   singapore: 'asia',
   'south korea': 'asia',
+  taiwan: 'asia',
   thailand: 'asia',
   // Middle East
   uae: 'middle-east',
+  'united arab emirates': 'middle-east',
   israel: 'middle-east',
   // Oceania
   australia: 'oceania',
