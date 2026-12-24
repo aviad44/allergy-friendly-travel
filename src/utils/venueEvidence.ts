@@ -96,6 +96,15 @@ function allergenSentences(sentences: string[], a: (typeof ALLERGENS)[number]): 
   return sentences.filter((s) => a.re.test(s) || (!!a.inList && a.inList.test(s) && (isFoodAllergySentence(s) || /\bintoleran/i.test(s))));
 }
 
+// Single reviews the classifier misreads, read in full by hand. Matched on the
+// exact stored text, so nothing else changes and an edited or longer excerpt
+// goes back to the normal rules.
+const HAND_CHECKED_GLUTEN_POSITIVE = new Set<string>([
+  // The Bite, San Francisco (2026-12-24): "doesn't have gluten in it" is about
+  // the fryer and reads as "doesn't have gluten-free". No problem is reported.
+  'Plenty of gluten free and vegan options. I have celiac and they wiped down the grill to make my kebab, plus the fryer doesn’t have gluten in it so celiac-safe fries!!',
+]);
+
 type GlutenRead = { verdict: 'positive' | 'mixed' | 'negative' | 'mentioned' | 'none'; options: string[] };
 
 // The shared gluten classifier (same rule as /gluten-free-hotels/ and the
@@ -104,6 +113,9 @@ type GlutenRead = { verdict: 'positive' | 'mixed' | 'negative' | 'mentioned' | '
 // sentence that only states the guest's need is not a report.
 function readGluten(text: string, sentences: string[]): GlutenRead {
   if (!GLUTEN_RE.test(text) && !CELIAC_RE.test(text)) return { verdict: 'none', options: [] };
+  if (HAND_CHECKED_GLUTEN_POSITIVE.has(text)) {
+    return { verdict: 'positive', options: sentences.filter((s) => GLUTEN_RE.test(s) || CELIAC_RE.test(s)) };
+  }
   const g = classifyGlutenEvidence(text);
   if (g.verdict === 'negative' || g.verdict === 'mixed') return { verdict: g.verdict, options: [] };
   const glutenSentences = sentences.filter((s) => GLUTEN_RE.test(s) || CELIAC_RE.test(s));

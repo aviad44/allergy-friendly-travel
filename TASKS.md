@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] The Bite (San Francisco): remove the wrong "another guest reported a problem" warning (2026-12-24)
+  - RATIONALE: the review is positive; the classifier misread "the fryer doesn't have gluten in it".
+  - HOW-TO: exact-text entry in `HAND_CHECKED_GLUTEN_POSITIVE` (`src/utils/venueEvidence.ts`); classifier unchanged.
+  - DoD: both San Francisco restaurant guides show The Bite without a warning, with the celiac guest's review on the card.
 - [ ] Contact form: Reply on the owner's notification reaches the visitor (2026-12-21)
   - RATIONALE: Reply on the notification went to Resend's shared test sender, so the owner's answer to a restaurant owner never arrived.
   - HOW-TO: `send-contact-email` sets `reply_to` to the validated visitor address and sends from the verified domain. Deploy the Edge Function after merge (it is not deployed by the site workflow). Open question for the owner: turn on the visitor's confirmation email (needs the verified-domain sender and a rate limit, since the form is public).
