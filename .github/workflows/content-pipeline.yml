@@ -68,30 +68,58 @@ jobs:
           SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
           SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
 
-          # jq builds the body so city/country/contentType are safely
-          # JSON-escaped regardless of what's typed into the dispatch inputs.
-          REQUEST_BODY=$(jq -n \
-            --arg contentType "$CONTENT_TYPE" \
-            --arg city "$CITY" \
-            --arg country "$COUNTRY" \
-            '{}
-             + (if $contentType != "" then {contentType: $contentType} else {} end)
-             + (if $city != "" and $country != "" then {city: $city, country: $country} else {} end)')
+          call_pipeline() {
+            # jq builds the body so city/country/contentType are safely
+            # JSON-escaped regardless of what's typed into the dispatch inputs.
+            REQUEST_BODY=$(jq -n \
+              --arg contentType "$1" \
+              --arg city "$CITY" \
+              --arg country "$COUNTRY" \
+              '{}
+               + (if $contentType != "" then {contentType: $contentType} else {} end)
+               + (if $city != "" and $country != "" then {city: $city, country: $country} else {} end)')
 
-          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
-            -H "Content-Type: application/json" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-            -H "x-cron-secret: $CRON_SHARED_SECRET" \
-            -d "$REQUEST_BODY")
+            RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/content-pipeline" \
+              -H "Content-Type: application/json" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "x-cron-secret: $CRON_SHARED_SECRET" \
+              -d "$REQUEST_BODY")
 
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
+            HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+            BODY=$(echo "$RESPONSE" | sed '$d')
+            echo "HTTP status: $HTTP_CODE"
+            echo "Response: $BODY"
+          }
 
-          echo "HTTP status: $HTTP_CODE"
-          echo "Response: $BODY"
-          echo "body=$BODY" >> "$GITHUB_OUTPUT"
+          call_pipeline "$CONTENT_TYPE"
           printf '%s' "$BODY" > "$RUNNER_TEMP/pipeline-response.json"
+
+          # Up to two more tries on a day with no new article (owner,
+          # 2026-12-25). Each call gets its own ~150s Edge Function limit;
+          # one call only has time for 1-2 cities, and on 23-25.12 every
+          # daily run drew hotel cities with too little evidence. The retries
+          # alternate hotel/restaurant, starting with the type the first call
+          # didn't try. Not for manual city runs, and never once the monthly
+          # Google ceiling is reached (the function's own guard still stops
+          # every Google call at the ceiling).
+          if [ -z "$CITY" ] && [ "$HTTP_CODE" -lt 400 ]; then
+            for RETRY in 1 2; do
+              FILE="$RUNNER_TEMP/pipeline-response.json"
+              jq -e '.newArticlePublished == true or .budgetLimitReached == true' "$FILE" >/dev/null 2>&1 && break
+              LAST_TYPE=$(jq -r '.contentType // "hotel"' "$FILE" 2>/dev/null || echo hotel)
+              if [ "$LAST_TYPE" = "hotel" ]; then NEXT_TYPE=restaurant; else NEXT_TYPE=hotel; fi
+              echo "::notice::No new article yet: extra attempt $RETRY of 2 ($NEXT_TYPE)"
+              PREV_REJECTED=$(jq -c '.rejectedByQualityCheck // []' "$FILE" 2>/dev/null || echo '[]')
+              call_pipeline "$NEXT_TYPE"
+              [ "$HTTP_CODE" -ge 400 ] && break
+              # Keep every attempt's rejected drafts in the summary.
+              printf '%s' "$BODY" | jq --argjson prev "$PREV_REJECTED" '.rejectedByQualityCheck = ($prev + (.rejectedByQualityCheck // []))' > "$FILE.new" \
+                && mv "$FILE.new" "$FILE" || printf '%s' "$BODY" > "$FILE"
+            done
+          fi
+
+          echo "body=$(jq -c . "$RUNNER_TEMP/pipeline-response.json" 2>/dev/null || printf '%s' "$BODY")" >> "$GITHUB_OUTPUT"
 
           if [ "$HTTP_CODE" -ge 400 ]; then
             echo "::error::content-pipeline returned HTTP $HTTP_CODE"
