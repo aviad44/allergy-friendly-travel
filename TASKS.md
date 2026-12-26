@@ -145,6 +145,8 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## SEO
 
+- [ ] **Technical SEO audit follow-ups (2026-12-26, PR 159).** RATIONALE: the CI page audit (`npm run audit-seo`) found no indexing blockers but a few content-level suggestions. HOW-TO: owner decides whether to shorten the 3 long titles (`/allergy-translation-card/`, `/destinations/swiss-alps/`, `/gluten-free-hotels/`) and whether `/verified/` gets a footer link; after deploy, confirm in Search Console that unknown URLs now report "Not found (404)" instead of soft 404. DoD: the audit job summary shows 0 errors and only accepted warnings.
+
 - [ ] Turn `/gluten-free/` into the one gluten-free & celiac hub (2026-12-21)
   - RATIONALE: Owner: a celiac traveler who lands on one city guide should find a short path to the other cities, the free card and the airline policies, and come back before the next trip, without new pages or a busier site. The old page was a long card grid with no search, FAQ or byline.
   - HOW-TO: `src/pages/GlutenFree.tsx` (title, Quick answer with 3 live facts, search over a region-grouped A-Z city list, 3 buttons, top 12 most-visited cities, FAQ + FAQPage schema, newsletter source `gluten-free` -> Kit tag `gluten-free`, WhatsApp line, `TravelEssentials`), data in `src/utils/glutenHub.ts` (same listing rule as the guides; gluten evidence via `classifyGlutenEvidence`, positive or mixed), popularity via RPC `popular_guide_paths` (migration `20261221180000`, path + rank only), `src/constants/allergyCard.ts`, sitemap/Sitemap.tsx/llms.txt.

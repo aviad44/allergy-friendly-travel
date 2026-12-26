@@ -97,6 +97,14 @@ jobs:
         if: steps.mode.outputs.mode != 'hook'
         run: npm run build && npm run prerender && npm run verify-seo
 
+      # Every prerendered page as Google gets it without JavaScript: fails on
+      # indexing blockers (noindex on a public page, two canonicals, broken
+      # JSON-LD), lists the rest (titles, descriptions, OG, H1, breadcrumbs)
+      # in the job summary. scripts/audit-seo-pages.mjs, 2026-12-26.
+      - name: SEO page audit
+        if: steps.mode.outputs.mode != 'hook'
+        run: npm run audit-seo
+
       - name: Upload to Netlify
         if: steps.mode.outputs.mode == 'cli'
         env:
