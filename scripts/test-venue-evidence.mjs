@@ -64,6 +64,8 @@ const picks = [
     (r) => r.primary.startsWith('They go out') && !r.warning && r.evidence],
   ['Bio Hotel Panorama (non-food allergies)', ['But I sought it out because it is allergy friendly.', 'But I sought it out because it is allergy friendly. And this is super important to me, because my allergies are severe. Here, I felt safe. - they use no chemical cleaning products\n- All soap and bathing products are organic'],
     (r) => !r.evidence],
+  ['The Bite SF (hand-checked: "fryer doesn’t have gluten in it" is good news)', ['Plenty of gluten free and vegan options.', 'Plenty of gluten free and vegan options. I have celiac and they wiped down the grill to make my kebab, plus the fryer doesn’t have gluten in it so celiac-safe fries!!'],
+    (r) => r.primary.includes('I have celiac') && !r.warning && r.evidence && !labels(r.primary).some((l) => /problem|mixed/i.test(l))],
 ];
 for (const [name, texts, ok] of picks) {
   const r = pickReviews(texts);
