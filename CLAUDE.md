@@ -47,6 +47,12 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   the Netlify build after prerender) fails the build if any prerendered
   page's canonical doesn't match its real location — this is a real,
   proven guard (already caught one regression in production).
+  `npm run audit-seo` (after it, 2026-12-26) fails on noindex on a public
+  page, two canonicals or invalid JSON-LD. Unknown URLs are a real 404
+  (`/* -> /404.html 404` in `netlify.toml`); only `/destinations/*`,
+  `/restaurants/*`, `/news/*` and the client-only noindex routes fall back to
+  the plain shell `spa.html` (never to `index.html`, which is the
+  prerendered homepage). A new client-only route needs its own rewrite there.
 
 - **The hotel badge program is hands-off for automated SEO/content work**
   (PR #109, 2026-12-12, `docs/hotel-badge-outreach.md`). Daily/weekly SEO,

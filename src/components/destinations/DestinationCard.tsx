@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { ArrowRight } from 'lucide-react';
 import { DESTINATION_IMAGES } from '@/constants/destinations';
+import { placeLabel, sameAsCountry } from '@/utils/placeLabel';
 
 interface DestinationCardProps {
   id: string;
@@ -94,7 +95,7 @@ export const DestinationCard = ({
               ? `Beautiful beachfront resort in Cyprus with crystal clear turquoise waters - Allergy-friendly Mediterranean destination`
               : id === 'athens' 
                 ? `Luxurious hotel lobby in Athens with elegant furnishings - Allergy-friendly Greek accommodation`
-                : `${name}, ${country} - Allergy-friendly destination`}
+                : `${placeLabel(name, country)} - Allergy-friendly destination`}
             className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
             onLoad={() => {
               console.log(`DestinationCard: Successfully loaded image for ${name}: ${imgSrc}`);
@@ -145,7 +146,7 @@ export const DestinationCard = ({
           {/* Destination title overlay */}
           <div className="absolute bottom-3 left-3 right-3">
             <h3 className="text-white font-bold text-xl">{name}</h3>
-            <p className="text-gray-200 text-sm">{country}</p>
+            {!sameAsCountry(name, country) && <p className="text-gray-200 text-sm">{country}</p>}
           </div>
         </div>
         <div className="p-4">

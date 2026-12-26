@@ -169,12 +169,12 @@
 # URL normalization redirects
 [[redirects]]
   from = "/destinations/abudhabi"
-  to = "/destinations/abu-dhabi"
+  to = "/destinations/abu-dhabi/"
   status = 301
 
 [[redirects]]
   from = "/destinations/newyork"
-  to = "/destinations/new-york"
+  to = "/destinations/new-york-holiday-season-allergy-friendly-hotels/"
   status = 301
 
 # "Travel Guides" (/articles) was folded into the Destinations category —
@@ -211,11 +211,100 @@
   status = 200
   force = true
 
-# Default handling for regular users - MUST come after all specific redirects
+# Client-rendered routes, MUST come after all specific redirects. Every
+# public page is prerendered to dist/<route>/index.html, which Netlify serves
+# before reaching these rules. What is left (2026-12-26):
+# - guides under /destinations/, /restaurants/, /news/ published after the
+#   last build (the sitemap function lists them from the database at once);
+#   an unknown slug there renders NotFound (noindex), never a 404 for a real
+#   guide that the next deploy hasn't picked up yet;
+# - the client-only, noindex pages (search, newsletter and review links,
+#   trip pack thank-you, badge confirmation, /latest/).
+# spa.html is the plain SPA shell (scripts/prerender.mjs). index.html is no
+# longer the fallback: since prerender it is the homepage, so these routes
+# used to start with the homepage's canonical, title and content.
+[[redirects]]
+  from = "/destinations/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/restaurants/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/news/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/latest"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/latest/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/search-results"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/search-results/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/reviews/confirm"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/reviews/confirm/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/reviews/moderate"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/reviews/moderate/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/newsletter/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/trip-pack/*"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/get-the-badge/confirm"
+  to = "/spa.html"
+  status = 200
+
+[[redirects]]
+  from = "/get-the-badge/confirm/*"
+  to = "/spa.html"
+  status = 200
+
+# Everything else is a real HTTP 404 (before: 200 with a noindex NotFound
+# page, which Search Console reports as a soft 404). 404.html is the same SPA
+# shell, so visitors still get the site's own "page not found" page.
 [[redirects]]
   from = "/*"
-  to = "/index.html"
-  status = 200
+  to = "/404.html"
+  status = 404
 
 # Add security headers
 [[headers]]

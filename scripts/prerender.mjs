@@ -150,8 +150,11 @@ async function writePinterestFeed(browser, articles) {
   }
 }
 
-// Static-file server with SPA fallback, mirroring Netlify's own `/* -> /index.html`
-// redirect so client-side routing resolves the same way during prerendering.
+// Static-file server with SPA fallback, mirroring Netlify's rewrites to the
+// plain shell (spa.html, written by main() before any route renders) so
+// client-side routing resolves the same way during prerendering. Before
+// spa.html existed this fell back to dist/index.html, which is the
+// prerendered homepage once '/' has rendered.
 function startServer() {
   return new Promise((resolve) => {
     const server = createServer(async (req, res) => {
@@ -160,7 +163,10 @@ function startServer() {
       if (!existsSync(filePath) || urlPath.endsWith('/')) {
         filePath = path.join(DIST, urlPath, 'index.html');
       }
-      if (!existsSync(filePath)) filePath = path.join(DIST, 'index.html');
+      if (!existsSync(filePath)) {
+        const spa = path.join(DIST, 'spa.html');
+        filePath = existsSync(spa) ? spa : path.join(DIST, 'index.html');
+      }
 
       try {
         const body = await readFile(filePath);
@@ -249,8 +255,8 @@ async function renderRoute(browser, route, attempt = 1) {
     // page fell back to NotFound (which is noindex). Google then sees noindex
     // on a real guide: seen live for the Innsbruck restaurant guide in Search
     // Console ("Excluded by 'noindex' tag", 2026-12-04). Retry once; if it is
-    // still noindex, write nothing so Netlify serves the SPA shell (no robots
-    // meta, indexable) and the browser renders the real page.
+    // still noindex, main() writes the plain SPA shell there instead (no
+    // robots meta, indexable) and the browser renders the real page.
     if (GUIDE_ROUTE_RE.test(route) && NOINDEX_RE.test(html)) {
       throw new Error('rendered with robots noindex (article data probably failed to load)');
     }
@@ -286,6 +292,21 @@ async function main() {
     process.exit(1);
   }
 
+  // The client-only SPA shell, kept before '/' overwrites dist/index.html
+  // with the prerendered homepage. Written three ways (see the rewrites at
+  // the end of netlify.toml):
+  //   spa.html  served (200) for the client-only routes and for guides
+  //             published after this build. Before, those got dist/index.html,
+  //             i.e. the prerendered homepage with the homepage's canonical,
+  //             title and content until JavaScript replaced them.
+  //   404.html  served with a real HTTP 404 for every other unknown URL
+  //             (before: 200 + noindex NotFound, a "soft 404").
+  //   <route>/index.html  for any route that fails to prerender, so it still
+  //             loads normally instead of falling through to either of those.
+  const shell = await readFile(path.join(DIST, 'index.html'), 'utf8');
+  await writeFile(path.join(DIST, 'spa.html'), shell);
+  await writeFile(path.join(DIST, '404.html'), shell);
+
   const { routes, articles } = await getRoutes();
   await writeLlmsTxt(articles);
   console.log(`[prerender] Rendering ${routes.length} routes`);
@@ -314,6 +335,12 @@ async function main() {
   server.close();
 
   const failed = results.filter((r) => !r.ok);
+  for (const { route } of failed) {
+    if (route === '/') continue; // dist/index.html is still the shell
+    const outDir = path.join(DIST, route);
+    await mkdir(outDir, { recursive: true });
+    await writeFile(path.join(outDir, 'index.html'), shell);
+  }
   console.log(`[prerender] Done: ${results.length - failed.length}/${results.length} succeeded`);
   if (failed.length > 0) {
     console.warn('[prerender] Failed routes:', failed.map((f) => f.route).join(', '));

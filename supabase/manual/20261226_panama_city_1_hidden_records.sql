@@ -121,7 +121,7 @@ values ('bbade504-52d5-5690-b645-906129548d21', '1bb2c752-60a3-5161-8a0d-ee0dab1
 on conflict (id) do nothing;
 
 insert into public.seo_articles (id, title, slug, meta_description, focus_keyword, related_keywords, content_markdown, restaurant_ids, word_count, status, ai_generated, content_type, newsletter_title, newsletter_summary)
-values ('690ae003-7f37-5264-9698-0f3da7b0b6b8', 'Panama City Gluten-Free and Food Allergy Restaurant Guide', 'panama-city-gluten-free-food-allergy-restaurants', 'Eight Panama City restaurants where guests mention gluten-free food, coeliac disease or a food allergy, quoted from Google reviews, cautions included.', 'gluten free restaurants Panama City',
+values ('690ae003-7f37-5264-9698-0f3da7b0b6b8', 'Panama City Gluten-Free and Food Allergy Guide: 8 Restaurants', 'panama-city-gluten-free-food-allergy-restaurants', 'Eight Panama City restaurants where guests mention gluten-free food, coeliac disease or a food allergy, quoted from Google reviews, cautions included.', 'gluten free restaurants Panama City',
   array['celiac Panama City','sin gluten Panama','Casco Viejo gluten free','food allergy restaurants Panama City'],
   $body$In Panama City, travelers with coeliac disease or a food allergy can start with eight places where a guest review mentions gluten-free food or an allergy. Guests describe Celikateses, AVOCAT Organic Deli, Vegano-O-No and Tokyo Station as fully or dedicated gluten-free. At Mahalo and Jero, guests with allergies wrote that staff accommodated them. Cake Fit is listed with a warning.
 

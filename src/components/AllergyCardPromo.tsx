@@ -35,6 +35,9 @@ for (const l of ALLERGY_CARD_LANGUAGES) {
     LANGUAGE_BY_COUNTRY[k] ??= l;
   }
 }
+// Panama (2026-12-26): the Spanish card works there, but the Spanish page's
+// emergency number and food traps are about Spain, so the label says so.
+READY_MADE_CARDS.panama = [{ to: "/allergy-translation-card/spanish/", label: "Spanish allergy card: allergen words and phrases for staff (the emergency number and food tips on that page are for Spain)" }];
 READY_MADE_CARDS.thailand.push({ to: "/allergy-translation-card/thai-peanut-allergy/", label: "Peanut allergy? Get the ready-made Thai card" });
 
 // `refTag` (optional) adds ?ref=<tag> to the button's link, for guides whose

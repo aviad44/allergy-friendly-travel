@@ -9,7 +9,9 @@
 // which GA4 fills in with a delay of some hours.
 //
 // `kit` lists the newest confirmed trip pack signups with the tags Kit really
-// has on them, next to the ones we expect. Never returns an email address.
+// has on them, next to the ones we expect. `mail` is what Resend recorded for
+// our latest trip pack emails (delivered, bounced...). Neither returns an
+// email address.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { JWT } from "npm:google-auth-library@9";
@@ -58,6 +60,27 @@ async function kitTags() {
   }
 }
 
+async function packMail() {
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (!key) return { error: "RESEND_API_KEY not configured" };
+  try {
+    const res = await fetch("https://api.resend.com/emails?limit=100", { headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return { error: `Resend HTTP ${res.status} ${body?.name ?? ""}`.trim() };
+    }
+    const { data } = await res.json();
+    return (data ?? [])
+      .filter((m: { subject?: string }) => m.subject?.includes("London trip pack"))
+      .slice(0, 10)
+      .map((m: { subject: string; created_at: string; last_event: string }) => ({
+        subject: m.subject, sentAt: m.created_at, lastEvent: m.last_event,
+      }));
+  } catch {
+    return { error: "Resend check failed" };
+  }
+}
+
 serve(async (req) => {
   const secret = Deno.env.get("CRON_SHARED_SECRET");
   if (!secret || req.headers.get("x-cron-secret") !== secret) return json({ error: "Unauthorized" }, 401);
@@ -95,7 +118,7 @@ serve(async (req) => {
     };
 
     const today = { dateRanges: [{ startDate: "today", endDate: "today" }] };
-    const [realtime, allRealtime, pages, byPageSource, byForm, kit] = await Promise.all([
+    const [realtime, allRealtime, pages, byPageSource, byForm, kit, mail] = await Promise.all([
       query("runRealtimeReport", ["eventName", "minutesAgo"]),
       // Every event on the site in the last 30 minutes, and the pages seen.
       query("runRealtimeReport", ["eventName", "minutesAgo", "deviceCategory"], { dimensionFilter: undefined }),
@@ -103,8 +126,9 @@ serve(async (req) => {
       query("runReport", ["eventName", "customEvent:page_source"], today),
       query("runReport", ["eventName", "customEvent:form"], today),
       kitTags(),
+      packMail(),
     ]);
-    return json({ checkedAt: new Date().toISOString(), realtime, allRealtime, pages, today: { byPageSource, byForm }, kit });
+    return json({ checkedAt: new Date().toISOString(), realtime, allRealtime, pages, today: { byPageSource, byForm }, kit, mail });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "failed" }, 500);
   }

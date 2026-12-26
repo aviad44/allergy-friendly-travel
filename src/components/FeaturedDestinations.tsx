@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Shield } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { DESTINATION_IMAGES } from "@/constants/destinations";
+import { placeLabel, sameAsCountry } from '@/utils/placeLabel';
 
 const FEATURED_DESTINATIONS = [
   {
@@ -220,7 +221,7 @@ export const FeaturedDestinations = () => {
                       ? "Beautiful beachfront resort in Cyprus with crystal clear turquoise waters - Allergy-friendly Mediterranean destination"
                       : destination.name === "Hotel Chains"
                         ? "Luxury hotel exterior with swimming pool - Top allergy-friendly hotel chains worldwide"
-                        : `${destination.name}, ${destination.country} - Allergy-friendly travel destination with ${destination.commonAllergies.join(" and ")} free options`
+                        : `${placeLabel(destination.name, destination.country)} - Allergy-friendly travel destination with ${destination.commonAllergies.join(" and ")} free options`
                     }
                     className={`object-cover w-full h-full group-hover:scale-110 transition-transform duration-500 brightness-110 saturate-105 ${loadedImages[destination.id] ? 'opacity-100' : 'opacity-0'}`}
                     onLoad={() => handleImageLoaded(destination.id)}
@@ -233,7 +234,7 @@ export const FeaturedDestinations = () => {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                   <div className="absolute bottom-0 left-0 p-4 text-white">
                     <h3 className="font-display text-2xl md:text-2xl lg:text-3xl font-bold mb-1 drop-shadow-md">{destination.name}</h3>
-                    <p className="text-sm md:text-base text-white/90">{destination.country}</p>
+                    {!sameAsCountry(destination.name, destination.country) && <p className="text-sm md:text-base text-white/90">{destination.country}</p>}
                   </div>
                 </div>
                 <div className="p-4">

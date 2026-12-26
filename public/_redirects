@@ -103,5 +103,8 @@ https://allergy-free-travel.netlify.app/* https://www.allergy-free-travel.com/:s
 # NOTE: All bot handling is now in edge-functions/optimize-static-assets.js
 # This file contains only non-bot related redirects
 
-# Handle 404 errors - This must come after the bot redirects
-/*    /index.html   200
+# No catch-all here (2026-12-26). The SPA fallback and the real 404 for
+# unknown URLs are the last rules in netlify.toml. A "/* /index.html 200" line
+# in this file runs before every netlify.toml rule, so it served the
+# prerendered homepage (200, index) for unknown URLs and for /src/*,
+# /.well-known/* and /sitemap.xml once netlify.toml had its own catch-all.

@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DestinationId } from "@/types/definitions";
 import { DESTINATION_IMAGES } from "@/constants/destinations";
 import { destinations } from "@/data/destinations-list";
+import { placeLabel, sameAsCountry } from '@/utils/placeLabel';
 
 export interface RelatedDestinationsProps {
   currentDestination: DestinationId;
@@ -68,7 +69,9 @@ export const RelatedDestinations = ({ currentDestination, textAlignment = "text-
           const imageUrl = getImageSource(destination.id);
           
           // Determine the appropriate alt text
-          let altText = `${destination.name} - Allergy-friendly destination in ${destination.country}`;
+          let altText = sameAsCountry(destination.name, destination.country)
+            ? `${destination.name} - Allergy-friendly destination`
+            : `${destination.name} - Allergy-friendly destination in ${destination.country}`;
           if (destination.id === 'hotel-chains') {
             altText = `Luxury resort with swimming pool - Top allergy-friendly hotel chains worldwide`;
           }
@@ -104,9 +107,11 @@ export const RelatedDestinations = ({ currentDestination, textAlignment = "text-
                   <h3 className="font-semibold group-hover:text-primary transition-colors">
                     {destination.name}
                   </h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {destination.country}
-                  </p>
+                  {!sameAsCountry(destination.name, destination.country) && (
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {destination.country}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>

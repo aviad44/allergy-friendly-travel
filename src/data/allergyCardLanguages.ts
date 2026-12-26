@@ -95,7 +95,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇯🇵',
     title: 'Free Japanese Allergy Card: Printable, No Signup',
     description:
-      'Free Japanese allergy card you can print or show on your phone. Allergen words in Japanese with romaji, phrases for staff, the 119 ambulance number, and soy sauce, dashi and soba traps.',
+      'Free Japanese allergy card: allergen words in Japanese with romaji, phrases for staff, the 119 ambulance number, and soy sauce, dashi and soba traps.',
     h1: 'Free Japanese Allergy Card',
     answer:
       'Make a free Japanese allergy card below: pick your allergens, and the card is written in Japanese for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Japan, call 119 for an ambulance.',
@@ -174,7 +174,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇹🇭',
     title: 'Free Thai Allergy Card: Printable, No Signup',
     description:
-      'Free Thai allergy card you can print or show on your phone. Allergen words in Thai with transliteration, phrases for staff, the 1669 ambulance number, and fish sauce, peanut and wok traps.',
+      'Free Thai allergy card: allergen words in Thai with transliteration, phrases for staff, the 1669 ambulance number, and fish sauce, peanut and wok traps.',
     h1: 'Free Thai Allergy Card',
     answer:
       'Make a free Thai allergy card below: pick your allergens, and the card is written in Thai for you. It is printable, needs no signup, and you show it to restaurant and street-food staff before you order. In Thailand, call 1669 for an ambulance.',
@@ -253,7 +253,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇮🇹',
     title: 'Free Italian Allergy Card: Printable, No Signup',
     description:
-      'Free Italian allergy card you can print or show on your phone. Allergen words in Italian with pronunciation, phrases for staff, the 112 emergency number, and pasta water and pizzeria flour traps.',
+      'Free Italian allergy card: allergen words in Italian with pronunciation, phrases for staff, the 112 emergency number, and pasta water and pizzeria flour traps.',
     h1: 'Free Italian Allergy Card',
     answer:
       'Make a free Italian allergy card below: pick your allergens, and the card is written in Italian for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Italy, call 112 or 118 for an ambulance.',
@@ -333,7 +333,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇪🇸',
     title: 'Free Spanish Allergy Card: Printable, No Signup',
     description:
-      'Free Spanish allergy card to print or show on your phone. Allergen words in Spanish with pronunciation, phrases for waiters, Spain\'s 112 emergency number, and fryer, nut and hidden-milk traps.',
+      'Free Spanish allergy card: allergen words in Spanish with pronunciation, phrases for waiters, Spain\'s 112 emergency number, and fryer, nut and hidden-milk traps.',
     h1: 'Free Spanish Allergy Card',
     answer:
       'Make a free Spanish allergy card below: pick your allergens, and the card is written in Spanish for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Spain, call 112 for an ambulance.',
@@ -406,7 +406,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇫🇷',
     title: 'Free French Allergy Card: Printable, No Signup',
     description:
-      'Free French allergy card to print or show on your phone. Allergen words in French with pronunciation, phrases for waiters, the 15 and 112 emergency numbers, and butter, nut oil and bakery traps.',
+      'Free French allergy card: allergen words in French with pronunciation, phrases for waiters, the 15 and 112 emergency numbers, and butter, nut oil and bakery traps.',
     h1: 'Free French Allergy Card',
     answer:
       'Make a free French allergy card below: pick your allergens, and the card is written in French for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In France, call 15 (SAMU) or 112 for an ambulance.',
@@ -480,7 +480,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇩🇪',
     title: 'Free German Allergy Card: Printable, No Signup',
     description:
-      'Free German allergy card to print or show on your phone. Allergen words in German with pronunciation, phrases for staff, Germany\'s 112 emergency number, and bakery nut, beer, malt and grill traps.',
+      'Free German allergy card: allergen words in German with pronunciation, phrases for staff, Germany\'s 112 emergency number, and bakery nut, beer, malt and grill traps.',
     h1: 'Free German Allergy Card',
     answer:
       'Make a free German allergy card below: pick your allergens, and the card is written in German for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Germany, call 112 for an ambulance.',
@@ -554,7 +554,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇨🇳',
     title: 'Free Chinese Allergy Card: Printable, No Signup',
     description:
-      'Free Chinese allergy card to print or show on your phone. Allergen words in Chinese with pinyin, phrases for staff, the 120 ambulance number (999 in Hong Kong), and peanut oil, soy sauce, wok and hotpot traps.',
+      'Free Chinese allergy card: allergen words in Chinese with pinyin, phrases for staff, the 120 ambulance number (999 in Hong Kong), and peanut oil, soy sauce and hotpot traps.',
     h1: 'Free Chinese Allergy Card',
     answer:
       'Make a free Chinese allergy card below: pick your allergens, and the card is written in Chinese for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In mainland China, call 120 for an ambulance; in Hong Kong, call 999.',
@@ -629,7 +629,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇰🇷',
     title: 'Free Korean Allergy Card: Printable, No Signup',
     description:
-      'Free Korean allergy card to print or show on your phone. Allergen words in Korean with romanization, phrases for staff, the 119 ambulance number, and sesame, fermented shrimp and shared grill traps.',
+      'Free Korean allergy card: allergen words in Korean with romanization, phrases for staff, the 119 ambulance number, and sesame, fermented shrimp and shared grill traps.',
     h1: 'Free Korean Allergy Card',
     answer:
       'Make a free Korean allergy card below: pick your allergens, and the card is written in Korean for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In South Korea, call 119 for an ambulance.',
@@ -704,7 +704,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇵🇹',
     title: 'Free Portuguese Allergy Card: Printable, No Signup',
     description:
-      'Free Portuguese allergy card to print or show on your phone. Allergen words in Portuguese with pronunciation, phrases for waiters, Portugal\'s 112 emergency number, and seafood rice, almond dessert and fryer traps.',
+      'Free Portuguese allergy card: allergen words in Portuguese with pronunciation, phrases for waiters, the 112 emergency number, and seafood rice, almond dessert and fryer traps.',
     h1: 'Free Portuguese Allergy Card',
     answer:
       'Make a free Portuguese allergy card below: pick your allergens, and the card is written in Portuguese for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Portugal, call 112 for an ambulance.',
@@ -777,7 +777,7 @@ export const ALLERGY_CARD_LANGUAGES: AllergyCardLanguage[] = [
     flag: '🇹🇷',
     title: 'Free Turkish Allergy Card: Printable, No Signup',
     description:
-      'Free Turkish allergy card to print or show on your phone. Allergen words in Turkish with pronunciation, phrases for staff, Turkey\'s 112 emergency number, and pistachio, walnut, sesame and shared oven traps.',
+      'Free Turkish allergy card: allergen words in Turkish with pronunciation, phrases for staff, the 112 emergency number, and pistachio, walnut, sesame and shared oven traps.',
     h1: 'Free Turkish Allergy Card',
     answer:
       'Make a free Turkish allergy card below: pick your allergens, and the card is written in Turkish for you. It is printable, needs no signup, and you show it to restaurant staff before you order. In Turkey, call 112 for an ambulance.',

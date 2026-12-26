@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { HotelCard } from './HotelCard';
+import { placeLabel } from '@/utils/placeLabel';
 
 interface Hotel {
   id: number;
@@ -28,7 +29,7 @@ const HotelSection: React.FC<HotelSectionProps> = ({ hotels }) => {
           <HotelCard
             key={hotel.id}
             name={hotel.name}
-            address={`${hotel.city}, ${hotel.country}`}
+            address={placeLabel(hotel.city, hotel.country)}
             features={[
               `⭐ ${hotel.rating}-star hotel`,
               `📍 ${hotel.city}`,
