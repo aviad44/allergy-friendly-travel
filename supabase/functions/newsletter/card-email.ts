@@ -96,21 +96,36 @@ function slug(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
-export function cardEmail(card: CardInput, confirmUrl: string | null) {
+/**
+ * optIn: the visitor ticked "Also send me new allergy-friendly travel guides"
+ * on the form (2026-12-26). Their email then opens with a clear confirm
+ * button. Before this, the only ask was one small line at the bottom, and
+ * none of the first 9 card emails (2026-12-20..25) led to a confirmation.
+ * Without the tick the email keeps that one quiet line. Either way nobody is
+ * added unless they click the link.
+ */
+export function cardEmail(card: CardInput, confirmUrl: string | null, optIn = false) {
+  const leadConfirm = optIn && confirmUrl !== null;
   const guideUrl =
     `${SITE_URL}${card.guidePath}?utm_source=allergy_card&utm_medium=email&utm_campaign=${slug(card.languageName)}`;
   const english = englishCardText(card.allergies);
   const dir = RTL.has(card.language) ? "rtl" : "ltr";
-  const subject = `Your allergy translation card (${card.languageName})`;
+  const subject = leadConfirm
+    ? `Your allergy translation card (${card.languageName}) + confirm your subscription`
+    : `Your allergy translation card (${card.languageName})`;
 
   const text =
+    (leadConfirm
+      ? `You asked for our allergy-friendly travel guides too. Confirm your subscription with one click ` +
+        `(you're only added if you do, and you can unsubscribe anytime):\n${confirmUrl}\n\n`
+      : "") +
     `Here is your allergy translation card. Keep this email for your trip.\n\n` +
     `--- ENGLISH ---\n${english}\n\n` +
     `--- ${card.languageName.toUpperCase()} ---\n${card.translatedText}\n\n` +
     `Made free at allergy-free-travel.com\n\n` +
     `Traveling soon? See restaurants other guests with food allergies rated well:\n${guideUrl}\n\n` +
     `Get one allergy-friendly travel tip a week on WhatsApp:\n${WHATSAPP_CHANNEL_URL}\n` +
-    (confirmUrl
+    (confirmUrl && !leadConfirm
       ? `\nWant our allergy-friendly travel guides by email too? Confirm here (you're only added if you do):\n${confirmUrl}\n`
       : "") +
     `\nYou got this email because someone asked for this card to be sent to this address on ` +
@@ -118,6 +133,15 @@ export function cardEmail(card: CardInput, confirmUrl: string | null) {
 
   const html = `<!doctype html>
 <html><body style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:600px;margin:0 auto;padding:20px">
+  ${
+    leadConfirm
+      ? `<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:16px;margin:0 0 20px">
+    <p style="margin:0 0 12px;font-weight:bold;color:#115e59">One more step: confirm your subscription</p>
+    <p style="margin:0 0 16px;font-size:14px">You asked for our allergy-friendly travel guides too. You're only added if you click the button, and you can unsubscribe anytime.</p>
+    <p style="margin:0"><a href="${esc(confirmUrl as string)}" style="background:#0d9488;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">Confirm my subscription</a></p>
+  </div>`
+      : ""
+  }
   <p style="margin:0 0 16px">Here is your allergy translation card. Keep this email for your trip.</p>
   <div style="border:2px solid #cccccc;border-radius:12px;padding:20px;background:#ffffff">
     <h1 style="color:#1e40af;font-size:22px;text-align:center;margin:0 0 20px">Allergy Translation Card</h1>
@@ -133,7 +157,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null) {
   <p style="margin:24px 0 8px">Traveling soon? <a href="${esc(guideUrl)}" style="color:#0d9488">See restaurants other guests with food allergies rated well.</a></p>
   <p style="margin:0 0 8px"><a href="${WHATSAPP_CHANNEL_URL}" style="color:#0d9488;text-decoration:underline"><img src="${WHATSAPP_ICON_URL}" width="24" height="24" alt="WhatsApp" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:8px">Get one allergy-friendly travel tip a week on WhatsApp</a></p>
   ${
-    confirmUrl
+    confirmUrl && !leadConfirm
       ? `<p style="margin:20px 0 8px;font-size:14px">Want our allergy-friendly travel guides by email too? <a href="${esc(confirmUrl)}" style="color:#0d9488">Confirm here</a>. You're only added if you click it.</p>`
       : ""
   }

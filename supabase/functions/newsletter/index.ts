@@ -528,6 +528,9 @@ serve(async (req) => {
         : "allergy-card";
     const card = parseCardInput(body);
     if (!card) return json(req, { ok: false, code: "invalid_card" }, 400);
+    // Ticked "Also send me travel guides" (2026-12-26). Only changes how the
+    // email asks: the confirm button moves to the top. Still double opt-in.
+    const optIn = body.newsletter_opt_in === true;
 
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("NEWSLETTER_FROM");
@@ -596,7 +599,7 @@ serve(async (req) => {
     }
 
     const confirmUrl = confirmToken ? `${SITE_URL}/newsletter/confirm/?token=${confirmToken}` : null;
-    const msg = cardEmail(card, confirmUrl);
+    const msg = cardEmail(card, confirmUrl, optIn);
     try {
       const resend = new Resend(resendApiKey);
       const res = await resend.emails.send({ from, to: [email], subject: msg.subject, html: msg.html, text: msg.text });

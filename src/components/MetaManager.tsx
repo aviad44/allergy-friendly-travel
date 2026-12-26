@@ -145,8 +145,12 @@ const routeMeta: Record<string, RouteMeta> = {
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/destinations": {
-    title: "Allergy-Friendly Destinations | Hotels & Dining",
-    description: "Discover destinations with allergy-friendly hotels and restaurants.",
+    // 2026-12-26: 631 impressions / 4 weeks at position ~13 and a 1.6% CTR
+    // with the old one-line description; the title now names what the page
+    // lists. Baseline: docs/seo-title-test-2026-12-26.md.
+    title: "Allergy-Friendly Hotels & Restaurants by Destination",
+    description:
+      "City and country guides to hotels and restaurants for travelers with food allergies or celiac disease, built from real guest reviews. Free allergy translation cards too.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
   // Rewritten 2026-11-09 (weekly GSC audit): 0 clicks across 78 impressions
@@ -157,7 +161,11 @@ const routeMeta: Record<string, RouteMeta> = {
   // chains.ts) instead of an unspecific "worldwide" claim, to make the
   // snippet both more compelling and more accurate.
   "/destinations/hotel-chains": {
-    title: "Four Seasons & Hyatt: Allergy-Friendly Hotel Chain Policies",
+    // 2026-12-26: 544 impressions / 4 weeks at position ~6 but a 1.1% CTR.
+    // Its queries are "hotels+allergies", "allergy friendly hotel rooms" and
+    // how Marriott handles allergies; the old title led with Four Seasons.
+    // Baseline: docs/seo-title-test-2026-12-26.md.
+    title: "How Hotel Chains Handle Food Allergies: Marriott, Hilton, Hyatt",
     description:
       "A general overview of six hotel chains (Hyatt, Marriott, Four Seasons, Hilton, Accor, IHG) for travelers with food allergies, with real guest reports where we have them.",
     image: DEFAULT_SOCIAL_IMAGE,

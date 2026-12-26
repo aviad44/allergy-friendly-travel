@@ -32,6 +32,10 @@ const ERROR_MESSAGES: Record<string, string> = {
 export function CardEmailAndShare({ languageCode, selectedAllergies, translatedCard }: CardEmailAndShareProps) {
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState(''); // honeypot, see NewsletterSignup
+  // Unticked by default: ticking it only changes the card email, which then
+  // opens with a clear "confirm your subscription" button. Still double
+  // opt-in: nobody is added until they click that link (2026-12-26).
+  const [wantsGuides, setWantsGuides] = useState(false);
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -75,10 +79,11 @@ export function CardEmailAndShare({ languageCode, selectedAllergies, translatedC
       allergies: selectedAllergies,
       translated_text: translatedCard,
       guide_path: primaryGuidePath(languageCode),
+      newsletter_opt_in: wantsGuides,
     });
     if (result.ok) {
       setStatus('sent');
-      trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.emailCardSubmitted);
+      trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.emailCardSubmitted, { newsletter_opt_in: wantsGuides });
       return;
     }
     setStatus('idle');
@@ -103,8 +108,9 @@ export function CardEmailAndShare({ languageCode, selectedAllergies, translatedC
             <p className="flex items-start gap-2 text-sm text-foreground" role="status">
               <CheckCircle2 className="h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
               <span>
-                Sent! Your card is on its way to your inbox. (Check your spam folder if it
-                doesn't arrive in a few minutes.)
+                {wantsGuides
+                  ? "Sent! Your card is on its way. To get the travel guides, click the confirm button at the top of that email. (Check your spam folder if it doesn't arrive in a few minutes.)"
+                  : "Sent! Your card is on its way to your inbox. (Check your spam folder if it doesn't arrive in a few minutes.)"}
               </span>
             </p>
           ) : (
@@ -162,9 +168,20 @@ export function CardEmailAndShare({ languageCode, selectedAllergies, translatedC
                   {error}
                 </p>
               )}
+              <label className="flex items-start gap-2 mt-3 text-sm text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wantsGuides}
+                  onChange={(e) => setWantsGuides(e.target.checked)}
+                  disabled={status === 'sending'}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-teal-600"
+                />
+                <span>Also send me new allergy-friendly travel guides by email (about once a week).</span>
+              </label>
               <p className="text-xs text-muted-foreground mt-2">
-                We'll email you the card. The same email has a link to also get our travel
-                guides; you're only added if you click it.
+                {wantsGuides
+                  ? "We'll email you the card with a button to confirm your subscription. You're only added if you click it, and you can unsubscribe anytime."
+                  : "We'll email you the card. Tick the box above if you'd also like our travel guides."}
               </p>
             </form>
           )}
