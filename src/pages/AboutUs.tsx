@@ -11,8 +11,8 @@ const AboutUs = () => {
 
       <StructuredData
         type="article"
-        title="About Allergy-Free Travel - Our Mission to Make Travel Safe for Everyone"
-        description="Learn about the mission behind Allergy-Free Travel and how it uses real guest reviews mentioning food allergies to help travelers find safe places to stay."
+        title="About Allergy-Free Travel - Why This Site Exists"
+        description="Learn about the mission behind Allergy-Free Travel and how it uses real guest reviews mentioning food allergies to help travelers find places to stay and eat."
         url="https://www.allergy-free-travel.com/about"
         image="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80"
         author="Aviad Beit Halachmi"
@@ -35,7 +35,7 @@ const AboutUs = () => {
           <section>
             <h1 className="text-3xl font-display font-bold text-blue-800 mb-5">About Allergy-Free Travel</h1>
             <p className="text-base leading-relaxed text-gray-700">
-              Welcome to Allergy-Free Travel, a resource for safe and enjoyable travel experiences for people with food allergies. My goal is to make travel accessible, stress-free, and inclusive by connecting travelers with hotels and restaurants that understand and accommodate dietary restrictions.
+              Welcome to Allergy-Free Travel, a travel resource for people with food allergies. My goal is to make travel accessible, stress-free, and inclusive by connecting travelers with hotels and restaurants that understand and accommodate dietary restrictions.
             </p>
           </section>
 
@@ -101,7 +101,7 @@ const AboutUs = () => {
 
           <section className="text-center pt-4">
             <p className="text-lg font-medium text-blue-700">
-              I hope this makes your next trip a little safer and a lot less stressful.
+              I hope this makes your next trip a little easier to plan.
             </p>
           </section>
         </div>

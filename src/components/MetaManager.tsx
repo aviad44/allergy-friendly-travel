@@ -75,7 +75,7 @@ const routeMeta: Record<string, RouteMeta> = {
   "/reviews": {
     title: "Traveler Reviews | Allergy-Friendly Travel Guide",
     description:
-      "Read authentic traveler reviews about allergy-friendly hotels worldwide. Share your own experience to help others find safe accommodations.",
+      "Read authentic traveler reviews about allergy-friendly hotels worldwide. Share your own experience to help other travelers choose.",
     image: DEFAULT_SOCIAL_IMAGE,
     type: "website",
   },
@@ -111,7 +111,7 @@ const routeMeta: Record<string, RouteMeta> = {
   },
   "/about": {
     title: "About Us | Allergy-Free Travel",
-    description: "Learn about our mission to make travel safe and accessible for travelers with food allergies.",
+    description: "Why Allergy-Free Travel exists and how it uses real guest reviews that mention food allergies.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/sitemap": {
@@ -120,7 +120,7 @@ const routeMeta: Record<string, RouteMeta> = {
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/allergy-translation-card": {
-    title: "Allergy Translation Card Generator | Travel Safely",
+    title: "Allergy Translation Card Generator | Free, No Signup",
     description:
       "Create multilingual allergy translation cards to communicate dietary needs while traveling.",
     image: DEFAULT_SOCIAL_IMAGE,
@@ -145,7 +145,7 @@ const routeMeta: Record<string, RouteMeta> = {
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/destinations": {
-    title: "Allergy-Friendly Destinations | Safe Hotels & Dining",
+    title: "Allergy-Friendly Destinations | Hotels & Dining",
     description: "Discover destinations with allergy-friendly hotels and restaurants.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
@@ -254,7 +254,7 @@ const computed: RouteMeta = useMemo(() => {
         : `${dest.description}. Reviews and tips for food-allergy travelers.`;
       if (description.length > 160) description = `${dest.description}.`;
     } else {
-      title = `Allergy-Friendly Hotels in ${prettyName} | Safe Dining Guide`;
+      title = `Allergy-Friendly Hotels in ${prettyName} | Dining Guide`;
       description = `Discover the best allergy-friendly hotels in ${prettyName}. Expert reviews of accommodations catering to gluten-free, dairy-free, and other dietary needs.`;
     }
 
@@ -274,8 +274,8 @@ const computed: RouteMeta = useMemo(() => {
     const allergiesParam = params.get("allergies") || "allergies";
     const allergiesDisplay = allergiesParam.includes(',') ? allergiesParam.replace(/,/g, ', ') : allergiesParam;
     return {
-      title: `Allergy-Friendly Hotels in ${dest} | Safe Dining for ${allergiesDisplay} Allergies`,
-      description: `Discover the best allergy-friendly hotels in ${dest} for travelers with ${allergiesDisplay} allergies. Expert recommendations for safe accommodations.`,
+      title: `Allergy-Friendly Hotels in ${dest} | Dining with ${allergiesDisplay} Allergies`,
+      description: `Discover the best allergy-friendly hotels in ${dest} for travelers with ${allergiesDisplay} allergies. Based on what guests reported.`,
       image: DEFAULT_SOCIAL_IMAGE,
       type: "article",
       canonical: `${BASE_URL}/search-results?destination=${encodeURIComponent(dest)}&allergies=${encodeURIComponent(allergiesParam)}`,

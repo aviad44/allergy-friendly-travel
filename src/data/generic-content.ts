@@ -3,14 +3,14 @@ import { DestinationContent, FAQ } from '@/types/definitions';
 
 // Generic placeholder content for destinations without specific content yet
 export const genericDestinationContent: DestinationContent = {
-  intro: "Find safe and comfortable accommodations for travelers with dietary restrictions.",
+  intro: "Find places to stay for travelers with dietary restrictions.",
   hotels: [],
   faqs: [],
   languageTable: { headers: [], rows: [] }
 };
 
 // Generic intro text that can be reused
-export const genericIntro = "Find safe and comfortable accommodations for travelers with dietary restrictions.";
+export const genericIntro = "Find places to stay for travelers with dietary restrictions.";
 
 // Generic FAQs that can be reused
 export const genericFaqs: FAQ[] = [

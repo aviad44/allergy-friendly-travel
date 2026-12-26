@@ -18,6 +18,8 @@ import { GuideCtaBlock } from "@/components/GuideCtaBlock";
 import { GUIDE_CTAS } from "@/data/guideCtas";
 import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
+import { tripPackPageFor } from "@/constants/tripPack";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -226,6 +228,7 @@ const ArticleDetail = () => {
   const faqJsonLd = faqJsonLdFromMarkdown(article.content_markdown);
   const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
   const ctas = GUIDE_CTAS[article.slug];
+  const tripPackPage = tripPackPageFor(article.slug);
   // Quoted Quick answer (3 facts from the cards below), guide by guide while
   // the owner reviews each batch (src/data/evidenceGuides.ts). Falls back to
   // the generic one-paragraph answer when no excerpt qualifies.
@@ -286,6 +289,8 @@ const ArticleDetail = () => {
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
 
+          {tripPackPage && <TripPackOffer page={tripPackPage} placement="intro" />}
+
           <GuideSummaryTable
             kind="hotel"
             rows={summaryRows}
@@ -327,7 +332,11 @@ const ArticleDetail = () => {
           </div>
 
           <div className="mb-10">
-            <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
+            {tripPackPage ? (
+              <TripPackOffer page={tripPackPage} placement="end" />
+            ) : (
+              <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
+            )}
             <WhatsAppChannelLink placement="guide" className="mt-3 px-1" />
           </div>
 

@@ -9,6 +9,7 @@ import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
 import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
+import { tripPackPageFor } from "@/constants/tripPack";
 
 // Card page + its language landing pages (no trailing slash): they embed the
 // generator, whose thank-you block already has the email signup.
@@ -26,7 +27,10 @@ export const Footer = () => {
   // Same on the language landing pages (/allergy-translation-card/japanese/ ...), which embed the generator.
   // Restaurant guides with the conversion blocks have their own email signup (city tag) and WhatsApp line.
   const restaurantGuide = pathname.match(/^\/restaurants\/([^/]+)\/?$/)?.[1];
+  // The London guides end with the trip pack form, which is the same email list.
+  const guideSlug = pathname.match(/^\/(?:restaurants|destinations)\/([^/]+)\/?$/)?.[1];
   const hideSignup =
+    tripPackPageFor(guideSlug) !== undefined ||
     CARD_SIGNUP_FREE_PATHS.has(pathname.replace(/\/+$/, '')) ||
     (restaurantGuide !== undefined && restaurantGuide !== 'region' && hasConversionBlocks(restaurantGuide));
   
@@ -39,7 +43,7 @@ export const Footer = () => {
               {HOME_CONTENT.navigation.brand}
             </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Helping travelers with allergies and dietary restrictions find safe accommodations worldwide.
+              Helping travelers with allergies and dietary restrictions find places to stay and eat, with real guest reviews.
             </p>
             <p className="text-sm text-muted-foreground" itemProp="copyrightNotice">
               © {currentYear} {HOME_CONTENT.navigation.brand}. All rights reserved by <span itemProp="author" itemScope itemType="https://schema.org/Organization"><span itemProp="name">Allergy-Free Travel Team</span></span>

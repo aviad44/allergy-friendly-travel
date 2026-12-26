@@ -7,7 +7,7 @@ export const destinations: Destination[] = [
     name: 'London',
     country: 'United Kingdom',
     description: 'Best Allergy-Friendly Hotels in London',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {
@@ -15,7 +15,7 @@ export const destinations: Destination[] = [
     name: 'Cyprus',
     country: 'Cyprus',
     description: 'Best Allergy-Friendly Hotels in Cyprus',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {
@@ -23,7 +23,7 @@ export const destinations: Destination[] = [
     name: 'Rome',
     country: 'Italy',
     description: 'Top 5 Allergy-Friendly Hotels in Rome',
-    subtitle: 'Safe & Comfortable Stays for Travelers with Food Sensitivities',
+    subtitle: 'Hotels for Travelers with Food Sensitivities',
     region: 'europe'
   },
   {
@@ -31,7 +31,7 @@ export const destinations: Destination[] = [
     name: 'Abu Dhabi',
     country: 'UAE',
     description: 'Best Allergy-Friendly Hotels in Abu Dhabi',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'middle-east'
   },
   {
@@ -39,7 +39,7 @@ export const destinations: Destination[] = [
     name: 'Crete',
     country: 'Greece',
     description: 'Best Allergy-Friendly Hotels in Crete',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {
@@ -47,7 +47,7 @@ export const destinations: Destination[] = [
     name: 'Hotel Chains',
     country: 'Worldwide',
     description: 'Best Allergy-Friendly Hotel Chains',
-    subtitle: 'Safe Hotel Chains for Food Allergies',
+    subtitle: 'Hotel Chains and Food Allergies',
     region: 'worldwide'
   },
   {
@@ -55,7 +55,7 @@ export const destinations: Destination[] = [
     name: 'Portugal',
     country: 'Portugal',
     description: 'Best Allergy-Friendly Hotels in Portugal',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {
@@ -63,7 +63,7 @@ export const destinations: Destination[] = [
     name: 'Swiss Alps',
     country: 'Switzerland',
     description: 'Best Allergy-Friendly Hotels in the Swiss Alps',
-    subtitle: 'Safe Mountain Accommodations for Food Allergies',
+    subtitle: 'Mountain Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {
@@ -71,7 +71,7 @@ export const destinations: Destination[] = [
     name: 'Cruise Lines',
     country: 'Worldwide',
     description: 'Best Allergy-Friendly Cruise Lines',
-    subtitle: 'Safe Cruising for Food Allergies',
+    subtitle: 'Cruising with Food Allergies',
     region: 'worldwide'
   },
   {
@@ -87,7 +87,7 @@ export const destinations: Destination[] = [
     name: 'Madrid',
     country: 'Spain',
     description: 'Top 10 Allergy-Friendly Hotels in Madrid',
-    subtitle: 'Safe Accommodations for Food Allergies',
+    subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
   {

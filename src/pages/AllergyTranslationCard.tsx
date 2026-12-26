@@ -25,7 +25,7 @@ const AllergyTranslationCard = () => {
             same pattern already used correctly below for every meta
             content="" attribute. */}
         <title>{`Free Allergy Translation Card Generator | ${SUPPORTED_LANGUAGE_COUNT} Languages | Food Allergy Travel Cards`}</title>
-        <meta name="description" content={`Create free allergy translation cards instantly. Download printable food allergy cards in ${SUPPORTED_LANGUAGE_COUNT} languages for safe restaurant dining while traveling. No registration required.`} />
+        <meta name="description" content={`Create free allergy translation cards instantly. Download printable food allergy cards in ${SUPPORTED_LANGUAGE_COUNT} languages for eating out while traveling. No registration required.`} />
         <meta name="keywords" content="allergy translation card, food allergy card, allergy travel card, dining card, restaurant allergy card, travel with allergies, food allergy translation, allergy communication card, gluten free card, dairy free card" />
         <link rel="canonical" href="https://www.allergy-free-travel.com/allergy-translation-card/" />
         <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />
@@ -46,7 +46,7 @@ const AllergyTranslationCard = () => {
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Free Allergy Translation Card Generator" />
-        <meta name="twitter:description" content={`Create free printable allergy cards in ${SUPPORTED_LANGUAGE_COUNT} languages for safe restaurant dining while traveling.`} />
+        <meta name="twitter:description" content={`Create free printable allergy cards in ${SUPPORTED_LANGUAGE_COUNT} languages for eating out while traveling.`} />
         <meta name="twitter:image" content="https://www.allergy-free-travel.com/assets/og/allergy-translation-card.png" />
         <meta name="twitter:creator" content="@AllergyFreeTravel" />
 
@@ -67,7 +67,7 @@ const AllergyTranslationCard = () => {
             "name": "Free Allergy Translation Card Generator",
             "alternateName": ["Food Allergy Card Generator", "Allergy Dining Card", "Travel Allergy Card"],
             "url": "https://www.allergy-free-travel.com/allergy-translation-card/",
-            "description": `Free online tool to create printable allergy translation cards in ${SUPPORTED_LANGUAGE_COUNT} languages for safe restaurant dining while traveling`,
+            "description": `Free online tool to create printable allergy translation cards in ${SUPPORTED_LANGUAGE_COUNT} languages for eating out while traveling`,
             "applicationCategory": "HealthApplication",
             "applicationSubCategory": "Food Allergy Management",
             "operatingSystem": "Web",
@@ -158,7 +158,7 @@ const AllergyTranslationCard = () => {
             Free <strong>Allergy Translation Card</strong> Generator - {SUPPORTED_LANGUAGE_COUNT} Languages
           </h1>
           <p className="text-lg text-gray-600 mb-4 max-w-3xl mx-auto">
-            Create printable <strong>food allergy cards</strong> in multiple languages for safe restaurant dining while traveling. 
+            Create printable <strong>food allergy cards</strong> in multiple languages for eating out while traveling. 
             Download your custom <strong>allergy translation card</strong> instantly - no registration required.
           </p>
           <div className="flex gap-3 justify-center flex-wrap">
@@ -398,7 +398,7 @@ const AllergyTranslationCard = () => {
           <div className="grid md:grid-cols-2 gap-4">
             <Link to="/destinations/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
               <h4 className="font-semibold text-primary mb-2">🏨 Allergy-Friendly Hotels</h4>
-              <p className="text-sm text-gray-600">Find safe accommodation with allergy-friendly dining options worldwide</p>
+              <p className="text-sm text-gray-600">Find hotels where guests reported on food allergies</p>
             </Link>
             <Link to="/reviews/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
               <h4 className="font-semibold text-primary mb-2">⭐ Traveler Reviews</h4>
@@ -406,7 +406,7 @@ const AllergyTranslationCard = () => {
             </Link>
             <Link to="/restaurants/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
               <h4 className="font-semibold text-primary mb-2">🍽️ Restaurant Safety Tips</h4>
-              <p className="text-sm text-gray-600">Essential guidelines for dining safely with food allergies while traveling</p>
+              <p className="text-sm text-gray-600">What to ask and check when you eat out with food allergies</p>
             </Link>
             <Link to="/contact/" className="block p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
               <h4 className="font-semibold text-primary mb-2">💬 Allergy Travel Consultation</h4>

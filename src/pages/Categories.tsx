@@ -93,7 +93,7 @@ const Categories = () => {
           Our Services
         </h1>
         <p className="text-lg text-muted-foreground mb-12 text-center max-w-2xl mx-auto">
-          Explore our comprehensive range of services designed to make your travel experience safe and enjoyable
+          Explore our comprehensive range of services designed to help you plan a trip with food allergies
         </p>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">

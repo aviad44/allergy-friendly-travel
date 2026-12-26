@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 export const LoadingState = () => {
   const loadingMessages = [
     "Searching for allergy-friendly hotels...",
-    "Finding safe dining options...",
+    "Finding dining options...",
     "Checking allergy accommodation protocols...",
     "Reviewing guest experiences...",
     "Verifying allergy-friendly amenities..."

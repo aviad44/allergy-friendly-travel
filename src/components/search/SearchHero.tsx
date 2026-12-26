@@ -16,7 +16,7 @@ export const SearchHero: React.FC<SearchHeroProps> = ({ destination, allergies }
         Allergy-Friendly Hotels in {destination}
       </h1>
       <p className="text-gray-600 text-sm sm:text-base">
-        Safe accommodations for visitors with {allergiesDisplay} allergies
+        Hotels for visitors with {allergiesDisplay} allergies
       </p>
     </div>
   );

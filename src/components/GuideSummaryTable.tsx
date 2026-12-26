@@ -110,7 +110,14 @@ export const GuideSummaryTable = ({ kind, rows, placeName, guideUrl, guideTitle 
                     "data-agent-evidence": row.evidence ? "true" : "false",
                     "data-agent-booking": withBookingAffiliateNoDates(target, "agent"),
                   }
-                : {};
+                : {
+                    // Read by scripts/prerender.mjs for the trip pack PDF and
+                    // removed before the page is saved.
+                    "data-agent-name": name,
+                    "data-agent-address": row.address || "",
+                    "data-agent-excerpt": row.quote || "",
+                    "data-agent-warning-excerpt": row.warningQuote || "",
+                  };
               return (
                 <tr key={row.id || i} className="border-t align-top" {...agentAttrs}>
                   <th scope="row" className="px-3 py-2 text-left font-medium">{name}</th>

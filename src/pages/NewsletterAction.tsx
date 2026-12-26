@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MetaManager } from "@/components/MetaManager";
 import { callNewsletter } from "@/utils/newsletter";
+import { TRIP_PACK_THANKS_PATH, isTripPackPage } from "@/constants/tripPack";
 
 type Action = "confirm" | "unsubscribe";
+type Copy = { title: string; heading: string; intro: string; button: string; success: string };
 
-const COPY: Record<Action, { title: string; heading: string; intro: string; button: string; success: string }> = {
+const COPY: Record<Action, Copy> = {
   confirm: {
     title: "Confirm your subscription | Allergy-Free Travel",
     heading: "Confirm your subscription",
@@ -24,6 +26,15 @@ const COPY: Record<Action, { title: string; heading: string; intro: string; butt
   },
 };
 
+/** Confirm links from the London trip pack email carry &pack=london. */
+const TRIP_PACK_COPY: Copy = {
+  title: "Confirm your email | Allergy-Free Travel",
+  heading: "Get your London trip pack",
+  intro: "Confirm your email and you can download it right away. You'll also get our travel guides by email, about once a week.",
+  button: "Confirm and get the pack",
+  success: "Your email is confirmed.",
+};
+
 const ERRORS: Record<string, string> = {
   invalid_token: "This link isn't valid. It may be incomplete or already replaced by a newer one.",
   expired: "This confirmation link has expired. Please sign up again to get a fresh one.",
@@ -37,7 +48,8 @@ const ERRORS: Record<string, string> = {
 export default function NewsletterAction({ action }: { action: Action }) {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
-  const copy = COPY[action];
+  const navigate = useNavigate();
+  const copy = action === "confirm" && params.get("pack") === "london" ? TRIP_PACK_COPY : COPY[action];
   const [status, setStatus] = useState<"idle" | "working" | "done" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -45,6 +57,10 @@ export default function NewsletterAction({ action }: { action: Action }) {
     setStatus("working");
     const result = await callNewsletter({ action, token });
     if (result.ok) {
+      if (action === "confirm" && isTripPackPage(result.trip_pack_page)) {
+        navigate(`${TRIP_PACK_THANKS_PATH}?from=${result.trip_pack_page}`, { replace: true });
+        return;
+      }
       setStatus("done");
     } else {
       setErrorMessage(ERRORS[result.code ?? ""] ?? "Something went wrong. Please try again in a moment.");

@@ -1,0 +1,129 @@
+{
+  "about": "London trip pack (owner, 2026-12-26). The places in the PDF, hand-picked from the two live London guides: only those whose guest review says something concrete. No review text here or in the PDF (Google Maps Platform Terms 3.2.3): `summary` says in our own words what the guest reported, and the PDF links to the guide for the quote. `reviewHash` ties a summary to the review it was written from (reviewHash() in scripts/trip-pack.mjs): if the guide shows a different review, the deploy keeps the previous PDF until someone rereads the review and updates both. The offer block takes its counts from this file.",
+  "hotels": [
+    {
+      "name": "One Aldwych",
+      "area": "Aldwych",
+      "summary": "A guest said nothing on the restaurant's menu contains gluten, and that other intolerances were catered for too.",
+      "question": "Is the whole restaurant menu still gluten-free, and does that include breakfast?",
+      "reviewHash": "55fcef945ea6"
+    },
+    {
+      "name": "H10 London Waterloo",
+      "area": "Waterloo",
+      "summary": "A guest with food allergies said a member of staff checked all of their food for them.",
+      "question": "Who should I speak to at breakfast about my allergens, and can they check each dish with the kitchen?",
+      "reviewHash": "f8e37bc09ae0"
+    },
+    {
+      "name": "Clayton Hotel City of London",
+      "area": "Aldgate",
+      "summary": "A guest said breakfast had gluten-free choices and a toaster kept only for them.",
+      "question": "Is there still a separate toaster for gluten-free bread, and where is it at breakfast?",
+      "reviewHash": "ae20ac028425"
+    },
+    {
+      "name": "The Blackbird, Earl's Court",
+      "area": "Earl's Court",
+      "summary": "A guest who eats gluten-free said the digital menu can be filtered by allergen, and that dessert came in a gluten-free version too.",
+      "question": "Does the allergen filter on your electronic menu cover my allergens, and how do you handle cross-contact?",
+      "reviewHash": "a1575d7d0a45"
+    },
+    {
+      "name": "The Gantry London, Curio Collection by Hilton",
+      "area": "East Village, Stratford",
+      "summary": "A guest with a gluten allergy said staff would freshly plate the buffet dishes they asked for.",
+      "question": "Can the kitchen make me a fresh plate instead of the buffet, and how much notice do you need?",
+      "reviewHash": "cf6f16c6a41f"
+    },
+    {
+      "name": "Hotel Riu Plaza London The Westminster",
+      "area": "Westminster",
+      "summary": "A guest said the breakfast buffet keeps its gluten-free food in an area of its own, with its own toaster.",
+      "question": "Is the gluten-free breakfast area still separate, with its own toaster?",
+      "reviewHash": "c6e816d40a81"
+    },
+    {
+      "name": "The Clermont London, Charing Cross",
+      "area": "Charing Cross",
+      "summary": "A guest said the hotel made a real effort for people in their group who eat gluten-free or vegetarian, and for one with a seafood allergy.",
+      "question": "How does the kitchen handle a seafood allergy, and gluten-free orders?",
+      "reviewHash": "097db7fbb000"
+    }
+  ],
+  "restaurants": [
+    {
+      "name": "Cream Dream – Plant-Based and Gluten Free Cafe",
+      "area": "Covent Garden",
+      "summary": "A guest said everything on offer is plant-based and made without gluten.",
+      "reviewHash": "110a3bbb10f0"
+    },
+    {
+      "name": "Tendril - A (mostly) Vegan Kitchen & Bar",
+      "area": "Near Oxford Circus",
+      "summary": "A guest who avoids gluten and dairy said their server checked whether an aubergine dish could be made gluten-free, and brought them gluten-free sourdough.",
+      "reviewHash": "7af0aa4c80fb"
+    },
+    {
+      "name": "Wild Thyme London",
+      "area": "Shepherd's Bush",
+      "summary": "A guest said both meals at their table were gluten-free. Their tip for the full breakfast: say that you want the sausage and the toast gluten-free as well.",
+      "reviewHash": "d2688278f3d2"
+    },
+    {
+      "name": "Natural Kitchen",
+      "area": "Tower Hill",
+      "summary": "A guest said there was a good choice of gluten-free food.",
+      "reviewHash": "1ff843808137"
+    },
+    {
+      "name": "Niche Gluten-free Dining",
+      "area": "Clerkenwell",
+      "summary": "A guest who avoids gluten, dairy and soy praised the staff and said there was plenty to choose from.",
+      "reviewHash": "116d71192eb5"
+    },
+    {
+      "name": "Dirty Bones Soho",
+      "area": "Soho",
+      "summary": "A guest said there was a wide choice of gluten-free dishes.",
+      "reviewHash": "0a2a8764ee3a"
+    },
+    {
+      "name": "CAJP Japanese Pancakes",
+      "area": "Victoria",
+      "summary": "A guest said there are choices without gluten, dairy or lactose, and vegan ones.",
+      "reviewHash": "3fc3b7b0aaab"
+    },
+    {
+      "name": "Ugly Dumpling",
+      "area": "Carnaby",
+      "summary": "A guest had a gluten-free set deal: five dumplings in two flavours, with a side.",
+      "reviewHash": "041606bf254b"
+    },
+    {
+      "name": "Tofu Vegan Islington",
+      "area": "Islington",
+      "summary": "A guest said there is a gluten-free menu, but you have to ask for it.",
+      "reviewHash": "431ac6a3de53"
+    },
+    {
+      "name": "Vantra",
+      "area": "Soho",
+      "summary": "A guest said they had a very good meal that was both vegan and gluten-free.",
+      "reviewHash": "7a40c939d34b"
+    },
+    {
+      "name": "Bubala Soho",
+      "area": "Soho",
+      "summary": "A guest with a soy allergy said staff helped them work out what else to order. They also described the food as gluten-free by nature.",
+      "reviewHash": "4d20d6866b0e"
+    },
+    {
+      "name": "Indigo at One Aldwych Restaurant",
+      "area": "Aldwych",
+      "summary": "A guest said nothing on the menu contains gluten or dairy.",
+      "note": "This is the restaurant inside One Aldwych, the hotel on page 3. Treat the two reports as being about one place.",
+      "reviewHash": "0590c3708b46"
+    }
+  ]
+}
