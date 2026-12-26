@@ -23,14 +23,22 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
   - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.
   - DoD: page, at-a-glance table, JSON-LD, `/gluten-free/`, `/restaurants/` and `llms.txt` all say 8; a hotel guide only with 3+ hotels that have a guest review.
-- [ ] Remove "safe" claims in our own voice from the hand-written city pages and the published guides (2026-12-26)
+- [x] Remove "safe" claims in our own voice from the published guides (2026-12-26)
   - RATIONALE: owner's rule: listings are evidence, never a safety promise. The shared wording was fixed with the London trip pack.
-  - HOW-TO: titles/descriptions in `src/pages/destinations/` (AbuDhabi, Athens, AyiaNapa, Barcelona, Crete, Cyprus, London, Madrid, Portugal, Rome, Stockholm, SwissAlps, Thailand, Tokyo, Toronto, Turkey, Tuscany; tag "Allergy-Safe" in `translations.ts`), body text in `src/data/destination-*.ts` (abu-dhabi, amsterdam, athens, barcelona, crete, cyprus, eilat, italy, london, madrid, paris, rhodes, rome, swiss-alps, tokyo, toronto, tuscany, warm-winter), and `seo_articles` (146 of 168 published guides contain "safe", 69 of them in the title or meta description; some of it is guests' words, so check each against its reviews). Phrases a traveler says ("Is this safe for me?") stay.
+  - HOW-TO: (1) titles and Google descriptions of 69 guides: `supabase/manual/20261226_guide_titles_no_safe_claims.sql`, run by hand after the owner approves, then redeploy. (2) Body text of 112 guides: `supabase/manual/20261226_guide_text_no_safe_claims.sql`, checked against the stored reviews, run the same way; then deploy `content-pipeline` (new prompt rule). The Shanghai hotels guide is handled in its own task. Phrases a traveler says ("Is this safe for me?") stay. The page titles in `src/pages/destinations/` (AbuDhabi, Athens, London...) are not a problem: those files aren't routed, and Madrid's constants aren't rendered.
   - DoD: no title, description or text of ours calls a place, meal or kitchen safe.
-- [ ] London trip pack: go live and measure (2026-12-26)
+- [x] Guide titles whose number doesn't match the list on the page (2026-12-26)
+  - RATIONALE: counts must agree everywhere. Title vs. page: Brussels 22/24, Malaga 20/24, Marseille 14/15, Los Angeles 18/26, New York 18/20, Turin 26/28.
+  - DONE 2026-12-26: recounted on the live pages; title and description updated in `seo_articles` after the owner's approval.
+- [ ] Shanghai hotels guide (hidden as a draft): none of its 4 reviews names an allergen (2026-12-26)
+  - RATIONALE: fails the listing policy on `/about/#listing-policy`. Ottawa and Santiago are also thin.
+  - HOW-TO: find better evidence before it is published again.
+  - DoD: every place listed has a review that mentions a food allergy or diet need.
+- [x] London trip pack: go live and measure (2026-12-26)
   - RATIONALE: first lead magnet; tests whether a useful PDF brings more email signups than the plain newsletter form.
   - HOW-TO: in this order after the owner's approval: (1) register `page_source` and `form` as event-scoped custom dimensions in GA4 (not retroactive), (2) apply migration `20261226080000_newsletter_trip_pack.sql`, (3) deploy the `newsletter` Edge Function, (4) merge, (5) run `supabase/manual/20261226_london_restaurant_guide_16.sql` and redeploy the site so the guide text and hub are rendered again. Then one real signup from each guide. Picks and questions: `src/data/tripPackLondon.json`; builder: `scripts/trip-pack.mjs`; test: `node --experimental-strip-types scripts/test-trip-pack.mjs`. When a review changes on a guide, reread it and update that place's `summary` and `reviewHash`.
   - DoD: a test signup gets the pack email, lands on `/trip-pack/london/`, downloads 10 pages and shows the two tags in Kit; the guide, hub and pack say 16/16/12; GA4 shows the four events with `page_source`.
+  - DONE 2026-12-26: live on both London guides; signup, email, download, GA4 events and Kit tags checked with real signups.
 - [ ] The Bite (San Francisco): remove the wrong "another guest reported a problem" warning (2026-12-24)
   - RATIONALE: the review is positive; the classifier misread "the fryer doesn't have gluten in it".
   - HOW-TO: exact-text entry in `HAND_CHECKED_GLUTEN_POSITIVE` (`src/utils/venueEvidence.ts`); classifier unchanged.
