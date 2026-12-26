@@ -242,6 +242,13 @@
     Cache-Control = "public, max-age=0, must-revalidate"
     X-Robots-Tag = "noindex"
 
+# Thank-you page after the trip pack signup. The page sets noindex itself once
+# it runs in a browser; the header says so in the first response too.
+[[headers]]
+  for = "/trip-pack/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
 # Hotels feed for AI agents (scripts/hotels-feed.mjs, built at prerender).
 # Readable from any origin so browser-based agents and tools can fetch it.
 [[headers]]
