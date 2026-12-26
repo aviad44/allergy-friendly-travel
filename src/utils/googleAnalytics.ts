@@ -8,6 +8,7 @@ import { getBookingDates } from './bookingDates';
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
+    loadAnalytics?: () => void;
   }
 }
 
@@ -18,6 +19,18 @@ export function trackGAEvent(eventName: string, params?: Record<string, unknown>
     }
   } catch {
     // Never let a tracking failure break the actual feature (booking links, etc.)
+  }
+}
+
+// index.html waits for the first interaction before loading the analytics
+// scripts. Call this on a page whose first tap opens a file or leaves the
+// site: there the page can be gone before the scripts arrive, and everything
+// queued on it is lost.
+export function loadAnalyticsNow() {
+  try {
+    window.loadAnalytics?.();
+  } catch {
+    // Tracking must never break the page.
   }
 }
 
