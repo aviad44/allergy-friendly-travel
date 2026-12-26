@@ -157,6 +157,8 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## SEO
 
+- [ ] **Growth test: card email opt-in + titles on 5 pages (2026-12-26).** RATIONALE: owner wants more visitors and subscribers before revenue. All 9 "Email me my card" requests (2026-12-20..25) stayed pending because the only subscribe ask was one small line at the bottom of the card email; 5 pages at average position 6-13 had CTRs of 0-1.6%. HOW-TO: after merge, deploy the `newsletter` Edge Function, then run `supabase/manual/20261226_seo_titles_batch_1.sql` by hand when the owner says so. DoD: measured at 4 and 8 weeks against `docs/seo-title-test-2026-12-26.md`.
+
 - [ ] **Technical SEO audit follow-ups (2026-12-26, PR 159).** RATIONALE: the CI page audit (`npm run audit-seo`) found no indexing blockers but a few content-level suggestions. HOW-TO: owner decides whether to shorten the 3 long titles (`/allergy-translation-card/`, `/destinations/swiss-alps/`, `/gluten-free-hotels/`) and whether `/verified/` gets a footer link; after deploy, confirm in Search Console that unknown URLs now report "Not found (404)" instead of soft 404. DoD: the audit job summary shows 0 errors and only accepted warnings.
 
 - [ ] Turn `/gluten-free/` into the one gluten-free & celiac hub (2026-12-21)

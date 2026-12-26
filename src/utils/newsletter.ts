@@ -26,6 +26,8 @@ type NewsletterRequest =
       translated_text: string | null;
       /** Site path of the matched guide, e.g. "/destinations/rome/". */
       guide_path: string;
+      /** Visitor ticked "Also send me travel guides" (2026-12-26): the email leads with the confirm button. */
+      newsletter_opt_in?: boolean;
     };
 
 /**
