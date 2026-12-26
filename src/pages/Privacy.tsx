@@ -44,8 +44,10 @@ const Privacy = () => {
           <p className="mb-6">
             <strong>Newsletter.</strong> If you subscribe to our newsletter we store your email address, the
             date you confirmed your subscription and which signup form you used. We only email you after you
-            confirm via a link we send you (double opt-in), every email includes an unsubscribe link, and we
-            use an email delivery provider (Resend) solely to send these emails on our behalf. We never sell
+            confirm via a link we send you (double opt-in), and every email includes an unsubscribe link. We
+            use two providers solely to send these emails on our behalf: Resend for the confirmation email and
+            Kit for the newsletter. Kit also stores a label for the signup form you used. Asking for a free
+            download, such as the London trip pack, adds you to the same newsletter. We never sell
             or share your address for marketing by others. Unsubscribed addresses are kept only as an
             opt-out record so we don't email you again; contact us to have it erased entirely.
           </p>

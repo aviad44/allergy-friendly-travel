@@ -2,7 +2,10 @@
 //
 // One public endpoint, three actions (POST JSON body {action, ...}):
 //   subscribe   {email, source?, website?}  -> stores a *pending* row and emails
-//                                              a confirmation link
+//                                              a confirmation link. A London trip pack
+//                                              source (trip-pack.ts) gets the pack's own
+//                                              email; someone already confirmed is
+//                                              emailed the pack link instead
 //   confirm     {token}                     -> pending -> confirmed (the consent record)
 //   unsubscribe {token}                     -> any -> unsubscribed
 //   email_card  {email, source, language, allergies, translated_text, guide_path, website?}
@@ -41,6 +44,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
 import { kitConfigured, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
 import { cardEmail, parseCardInput } from "./card-email.ts";
+import { tripPackConfirmEmail, tripPackLinkEmail, tripPackPage, tripPackTags } from "./trip-pack.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -109,8 +113,8 @@ function confirmationEmail(confirmUrl: string) {
 type Db = ReturnType<typeof createClient>;
 
 /**
- * Addresses this function emailed in the last hour (confirmation emails and
- * translation-card emails share one budget, MAX_CONFIRMATION_EMAILS_PER_HOUR).
+ * Addresses this function emailed in the last hour (confirmation,
+ * translation-card and trip pack emails share one budget, MAX_CONFIRMATION_EMAILS_PER_HOUR).
  * null = couldn't check, and callers then refuse (fail closed).
  */
 async function emailsSentLastHour(db: Db): Promise<number | null> {
@@ -118,7 +122,7 @@ async function emailsSentLastHour(db: Db): Promise<number | null> {
   const { count, error } = await db
     .from("newsletter_subscribers")
     .select("id", { count: "exact", head: true })
-    .or(`confirmation_sent_at.gt.${hourAgo},card_sent_at.gt.${hourAgo}`);
+    .or(`confirmation_sent_at.gt.${hourAgo},card_sent_at.gt.${hourAgo},trip_pack_sent_at.gt.${hourAgo}`);
   if (error || count === null) {
     console.error("newsletter cap check failed:", error?.message);
     return null;
@@ -130,10 +134,15 @@ async function emailsSentLastHour(db: Db): Promise<number | null> {
  * Pushes one confirmed subscriber to Kit (see kit.ts) and records the outcome
  * on the row. Never throws: a Kit problem must not fail the visitor's confirm.
  */
-async function syncToKit(db: Db, row: { id: string; email: string; source: string | null }): Promise<boolean> {
+async function syncToKit(
+  db: Db,
+  row: { id: string; email: string; source: string | null; trip_pack_source: string | null },
+): Promise<boolean> {
   if (!kitConfigured()) return false;
   try {
-    await kitSubscribe(row.email, kitTagsFor(row.source));
+    // The pack tags are added even when a later signup elsewhere replaced `source`.
+    const tags = new Set([...kitTagsFor(row.source), ...tripPackTags(row.trip_pack_source)]);
+    await kitSubscribe(row.email, [...tags]);
     await db
       .from("newsletter_subscribers")
       .update({ kit_synced_at: new Date().toISOString(), kit_unsubscribed_at: null, kit_error: null })
@@ -167,6 +176,47 @@ async function unsubscribeInKit(db: Db, row: { id: string; email: string }): Pro
     await db.from("newsletter_subscribers").update({ kit_error: msg.slice(0, 500) }).eq("id", row.id);
     return false;
   }
+}
+
+/**
+ * Emails the trip pack link to someone already on the list who asked for it,
+ * and adds the pack tags in Kit. Returns an error code, or null when done (or
+ * when the address got the link within the cooldown).
+ */
+async function sendPackToSubscriber(
+  db: Db,
+  resendApiKey: string,
+  from: string,
+  sub: { id: string; email: string; source: string; page: string; lastSentAt: string | null },
+): Promise<string | null> {
+  if (sub.lastSentAt && Date.now() - new Date(sub.lastSentAt).getTime() < RESEND_COOLDOWN_MS) return null;
+  const { error } = await db
+    .from("newsletter_subscribers")
+    .update({ trip_pack_source: sub.source, trip_pack_sent_at: new Date().toISOString() })
+    .eq("id", sub.id);
+  if (error) {
+    console.error("newsletter trip pack update failed:", error.message);
+    return "server_error";
+  }
+  const msg = tripPackLinkEmail(sub.page);
+  try {
+    const resend = new Resend(resendApiKey);
+    const res = await resend.emails.send({ from, to: [sub.email], subject: msg.subject, html: msg.html, text: msg.text });
+    if ("error" in res && res.error) throw new Error(JSON.stringify(res.error));
+  } catch (e) {
+    console.error("newsletter trip pack send failed:", e instanceof Error ? e.message : e);
+    // Release the cooldown/cap reservation so the visitor can retry.
+    await db.from("newsletter_subscribers").update({ trip_pack_sent_at: sub.lastSentAt }).eq("id", sub.id);
+    return "send_failed";
+  }
+  if (kitConfigured()) {
+    try {
+      await kitSubscribe(sub.email, tripPackTags(sub.source));
+    } catch (e) {
+      console.error("newsletter: Kit trip pack tag failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  return null;
 }
 
 serve(async (req) => {
@@ -243,7 +293,7 @@ serve(async (req) => {
 
     const { data: row, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, status, confirmation_sent_at, kit_synced_at")
+      .select("id, email, source, trip_pack_source, status, confirmation_sent_at, kit_synced_at")
       .eq("confirm_token", token)
       .maybeSingle();
     if (error) {
@@ -251,10 +301,13 @@ serve(async (req) => {
       return json(req, { ok: false, code: "server_error" }, 500);
     }
     if (!row) return json(req, { ok: false, code: "invalid_token" }, 404);
+    // Tells the confirm page to continue to the trip pack download.
+    const packPage = tripPackPage(row.trip_pack_source);
+    const pack = packPage ? { trip_pack_page: packPage } : {};
     if (row.status === "confirmed") {
       // Confirmed before Kit was connected, or the first Kit push failed.
       if (!row.kit_synced_at) await syncToKit(supabase, row);
-      return json(req, { ok: true, already: true });
+      return json(req, { ok: true, already: true, ...pack });
     }
     // An old confirmation link must not resurrect someone who unsubscribed.
     if (row.status !== "pending") return json(req, { ok: false, code: "invalid_token" }, 404);
@@ -275,7 +328,7 @@ serve(async (req) => {
     }
     // Only now, after the double opt-in click, does the address reach Kit.
     await syncToKit(supabase, row);
-    return json(req, { ok: true });
+    return json(req, { ok: true, ...pack });
   }
 
   // ------------------------------------------------------------ unsubscribe
@@ -322,6 +375,7 @@ serve(async (req) => {
     const email = rawEmail;
     const source =
       typeof body.source === "string" && SOURCE_RE.test(body.source) ? body.source : null;
+    const packPage = tripPackPage(source);
 
     // Fail closed: without a configured sender we could not deliver the
     // confirmation, so don't collect addresses we can't confirm.
@@ -343,7 +397,7 @@ serve(async (req) => {
 
     const { data: existing, error: selErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id, status, confirmation_sent_at")
+      .select("id, status, confirmation_sent_at, trip_pack_sent_at")
       .eq("email", email)
       .maybeSingle();
     if (selErr) {
@@ -358,7 +412,13 @@ serve(async (req) => {
     if (!existing) {
       const { data: inserted, error: insErr } = await supabase
         .from("newsletter_subscribers")
-        .insert({ email, source, status: "pending", confirmation_sent_at: nowIso })
+        .insert({
+          email,
+          source,
+          status: "pending",
+          confirmation_sent_at: nowIso,
+          ...(packPage ? { trip_pack_source: source } : {}),
+        })
         .select("id, confirm_token")
         .single();
       if (insErr || !inserted) {
@@ -372,12 +432,33 @@ serve(async (req) => {
     } else {
       // Already confirmed: say nothing, send nothing (no mail-bombing a
       // subscriber, and no hint to a third party that they're on the list).
-      if (existing.status === "confirmed") return json(req, { ok: true });
+      // The one exception is the trip pack, which they asked for: they get its
+      // link by email. The answer to the browser is the same either way.
+      if (existing.status === "confirmed") {
+        if (packPage) {
+          const code = await sendPackToSubscriber(supabase, resendApiKey, from, {
+            id: existing.id,
+            email,
+            source: source as string,
+            page: packPage,
+            lastSentAt: existing.trip_pack_sent_at,
+          });
+          if (code) return json(req, { ok: false, code }, 502);
+        }
+        return json(req, { ok: true });
+      }
 
       const lastSent = existing.confirmation_sent_at
         ? new Date(existing.confirmation_sent_at).getTime()
         : 0;
       if (lastSent && Date.now() - lastSent < RESEND_COOLDOWN_MS) {
+        // No second email, but the link they already have still leads to the pack.
+        if (packPage && existing.status === "pending") {
+          await supabase
+            .from("newsletter_subscribers")
+            .update({ trip_pack_source: source })
+            .eq("id", existing.id);
+        }
         return json(req, { ok: true });
       }
 
@@ -392,6 +473,7 @@ serve(async (req) => {
           confirmation_sent_at: nowIso,
           unsubscribed_at: null,
           ...(source ? { source } : {}),
+          ...(packPage ? { trip_pack_source: source } : {}),
         })
         .eq("id", existing.id)
         .select("id, confirm_token")
@@ -404,8 +486,8 @@ serve(async (req) => {
       confirmToken = updated.confirm_token;
     }
 
-    const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${confirmToken}`;
-    const msg = confirmationEmail(confirmUrl);
+    const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${confirmToken}${packPage ? "&pack=london" : ""}`;
+    const msg = packPage ? tripPackConfirmEmail(confirmUrl) : confirmationEmail(confirmUrl);
     try {
       const resend = new Resend(resendApiKey);
       const res = await resend.emails.send({
@@ -560,7 +642,7 @@ serve(async (req) => {
     const dryRun = body.dry_run !== false;
     const { data: rows, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source")
+      .select("id, email, source, trip_pack_source")
       .eq("status", "confirmed")
       .is("kit_synced_at", null)
       .limit(200);

@@ -19,6 +19,8 @@ export const EVIDENCE_GUIDE_SLUGS = new Set<string>([
   'allergy-friendly-dining-prague',
   'vienna-food-allergy-guide',
   'food-allergy-dining-hong-kong',
+  // Owner, 2026-12-26: Mildreds Camden's review names no allergen, 17 -> 16.
+  'exploring-london-food-allergies-guide',
 ]);
 
 export const usesEvidenceQuickAnswer = (slug: string | undefined | null) =>

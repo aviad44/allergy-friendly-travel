@@ -56,8 +56,10 @@ export function trackRestaurantClick(restaurantName: string, url?: string) {
 // idle) is not identical to a tab's sessionStorage lifetime.
 const firedThisSession = new Set<string>();
 
-export function trackGAEventOncePerSession(eventName: string, params?: Record<string, unknown>) {
-  const key = `ga_once_${eventName}`;
+// `onceKey` narrows "once" to something finer than the event name, e.g. once
+// per session for each page.
+export function trackGAEventOncePerSession(eventName: string, params?: Record<string, unknown>, onceKey = eventName) {
+  const key = `ga_once_${onceKey}`;
   if (firedThisSession.has(key)) return;
   firedThisSession.add(key);
   try {
@@ -94,3 +96,31 @@ export const TRANSLATION_CARD_EVENTS = {
   /** "Send this to another allergy traveler" (share sheet or link copied). */
   shared: 'translation_card_shared',
 } as const;
+
+// London trip pack (owner, 2026-12-26). `page_source` is the guide it came
+// from ('london-hotels' / 'london-restaurants'); register it as a custom
+// dimension in GA4 before launch, it doesn't apply to earlier events. Never
+// pass an email address or an allergen in these events.
+export const TRIP_PACK_EVENTS = {
+  /** The offer box was on screen. Once per session and page. */
+  view: 'trip_pack_view',
+  /** Form accepted by the server (before the confirmation click). */
+  signup: 'trip_pack_signup',
+  /** Clicked the PDF button on the thank-you page. Once per session. */
+  download: 'trip_pack_download',
+} as const;
+
+/**
+ * `email_signup`: any email signup form on the site was accepted by the server
+ * (the visitor still has to confirm). `form` is a coarse placement, not the
+ * stored source: the allergy card's source carries the card's language, which
+ * never goes to GA4.
+ */
+export function trackEmailSignup(source: string) {
+  let form = 'guide';
+  if (source === 'footer' || source === 'trip-pack') form = source;
+  else if (source.startsWith('allergy-card')) form = 'allergy-card';
+  else if (source === 'gluten-free') form = 'hub';
+  else if (source === 'airline_policies') form = 'airlines';
+  trackGAEvent('email_signup', { form });
+}

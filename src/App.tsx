@@ -49,6 +49,7 @@ const GlutenFreeHotels = lazy(() => import('@/pages/GlutenFreeHotels'));
 const NewsIndex = lazy(() => import('@/pages/news/NewsIndex'));
 const NewsArticle = lazy(() => import('@/pages/news/NewsArticle'));
 const NewsletterAction = lazy(() => import('@/pages/NewsletterAction'));
+const TripPackThanks = lazy(() => import('@/pages/TripPackThanks'));
 const PlaceReviewAction = lazy(() => import('@/pages/PlaceReviewAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
 const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
@@ -134,6 +135,7 @@ const AppContent = () => {
                 deliberately not in STATIC_PATHS (sitemap/prerender). */}
             <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
             <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
+            <Route path="/trip-pack/london" element={<TripPackThanks />} />
             {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
             <Route path="/get-the-badge" element={<GetTheBadge />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />

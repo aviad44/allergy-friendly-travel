@@ -15,6 +15,8 @@
 //
 // Email addresses are never written to logs.
 
+import { tripPackTags } from "./trip-pack.ts";
+
 const KIT_API = "https://api.kit.com/v4";
 const TAG_RE = /^[a-z0-9_-]{1,64}$/;
 
@@ -66,9 +68,12 @@ const CARD_TAG = "allergy-card";
  * All Kit tags for a stored signup source. Signups from the translation card
  * page (source "allergy-card" or "allergy-card-<language>", 2026-12-20) get
  * the shared "allergy-card" tag plus the language one, e.g.
- * ["allergy-card", "allergy-card-thai"]. Every other source gets one tag.
+ * ["allergy-card", "allergy-card-thai"]. London trip pack signups get
+ * "london-trip-pack" plus the one naming the guide (trip-pack.ts). Every other source gets one tag.
  */
 export function kitTagsFor(source: string | null | undefined): string[] {
+  const packTags = tripPackTags(source);
+  if (packTags.length > 0) return packTags;
   const tag = kitTagFor(source);
   if (tag === CARD_TAG) return [CARD_TAG];
   if (tag.startsWith(`${CARD_TAG}-`)) return [CARD_TAG, tag];

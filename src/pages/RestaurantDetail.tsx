@@ -20,6 +20,8 @@ import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
 import { getRegionForCountry } from "@/utils/regions";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
+import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
+import { tripPackPageFor } from "@/constants/tripPack";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown, guestReportDescription } from "@/utils/jsonld";
 import { GuideSummaryTable } from "@/components/GuideSummaryTable";
@@ -246,6 +248,7 @@ const RestaurantDetail = () => {
   // Trailing slash: matches the URL this route actually resolves to without
   // a redirect (see buildCanonical in utils/seo.ts for why).
   const articleUrl = `https://www.allergy-free-travel.com/restaurants/${article.slug}/`;
+  const tripPackPage = tripPackPageFor(article.slug);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -335,9 +338,11 @@ const RestaurantDetail = () => {
             <p className="text-lg text-muted-foreground mb-8">{article.meta_description}</p>
           )}
 
+          {tripPackPage && <TripPackOffer page={tripPackPage} placement="intro" />}
+
           <GuideSummaryTable
             kind="restaurant"
-            rows={restaurants.map((r) => ({ id: r.id, name: r.name, city: r.city, address: r.address, features: r.features, link: r.bookingUrl }))}
+            rows={restaurants.map((r) => ({ id: r.id, name: r.name, city: r.city, address: r.address, features: r.features, link: r.bookingUrl, quote: r.quote, warningQuote: r.warningQuote }))}
             placeName={destinationCity || article.title}
             guideUrl={articleUrl}
             guideTitle={article.title}
@@ -423,6 +428,7 @@ const RestaurantDetail = () => {
             </div>
           ) : (
             <div className="mb-10">
+              {tripPackPage && <TripPackOffer page={tripPackPage} placement="end" />}
               <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
             </div>
           )}

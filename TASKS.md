@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] London trip pack: go live and measure (2026-12-26)
+  - RATIONALE: first lead magnet; tests whether a useful PDF brings more email signups than the plain newsletter form.
+  - HOW-TO: in this order after the owner's approval: (1) register `page_source` and `form` as event-scoped custom dimensions in GA4 (not retroactive), (2) apply migration `20261226080000_newsletter_trip_pack.sql`, (3) deploy the `newsletter` Edge Function, (4) merge, (5) run `supabase/manual/20261226_london_restaurant_guide_16.sql` and redeploy the site so the guide text and hub are rendered again. Then one real signup from each guide. Picks and questions: `src/data/tripPackLondon.json`; builder: `scripts/trip-pack.mjs`; test: `node --experimental-strip-types scripts/test-trip-pack.mjs`. Open question for the owner: Google Maps Platform Terms 3.2.3 vs. Google review quotes inside a downloadable file.
+  - DoD: a test signup gets the pack email, lands on `/trip-pack/london/`, downloads 10 pages and shows the two tags in Kit; the guide, hub and pack say 16/16/12; GA4 shows the four events with `page_source`.
 - [ ] The Bite (San Francisco): remove the wrong "another guest reported a problem" warning (2026-12-24)
   - RATIONALE: the review is positive; the classifier misread "the fryer doesn't have gluten in it".
   - HOW-TO: exact-text entry in `HAND_CHECKED_GLUTEN_POSITIVE` (`src/utils/venueEvidence.ts`); classifier unchanged.

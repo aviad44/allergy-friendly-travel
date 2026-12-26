@@ -18,6 +18,7 @@ import { buildLlmsTxt } from './llms-txt.mjs';
 import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } from './hotels-feed.mjs';
 import { buildPinterestFeed, scheduledPins, allergenLabels } from './pinterest-feed.mjs';
 import { renderPins } from './pin-image.mjs';
+import { writeTripPack, HOTEL_GUIDE_ROUTE, RESTAURANT_GUIDE_ROUTE } from './trip-pack.mjs';
 
 const DIST = path.resolve('dist');
 const PORT = process.env.PRERENDER_PORT || 4173;
@@ -193,15 +194,19 @@ async function renderRoute(browser, route, attempt = 1) {
     await page.goto(`${ORIGIN}${route}`, { waitUntil: 'load', timeout: 30000 });
     await new Promise((r) => setTimeout(r, 500)); // let React mount before the first check
     await waitForReady(page);
-    // Hotel rows of the guide's "At a glance" table, for /hotels.json and
-    // /hotels.txt (scripts/hotels-feed.mjs). The long excerpt attributes are
-    // only for the feed: they're removed before the HTML is saved (the same
-    // excerpts are already visible on the hotel's card).
+    // Rows of the guide's "At a glance" table: hotels for /hotels.json and
+    // /hotels.txt (scripts/hotels-feed.mjs), and both kinds for the London trip
+    // pack PDF (scripts/trip-pack.mjs). The long excerpt attributes, and every
+    // attribute on a restaurant row, are only for these: they're removed before
+    // the HTML is saved (the same excerpts are already visible on the card).
     const agentRows = GUIDE_ROUTE_RE.test(route)
       ? await page.evaluate(() => {
-          const table = document.querySelector('[data-agent-table="hotel"]');
+          const table = document.querySelector('[data-agent-table]');
           if (!table) return [];
+          const kind = table.getAttribute('data-agent-table');
+          const pageText = document.body.textContent;
           const rows = [...table.querySelectorAll('tr[data-agent-name]')].map((tr) => ({
+            kind,
             guideUrl: table.getAttribute('data-agent-guide-url'),
             guideTitle: table.getAttribute('data-agent-guide-title'),
             name: tr.getAttribute('data-agent-name'),
@@ -213,10 +218,15 @@ async function renderRoute(browser, route, attempt = 1) {
             warningExcerpt: tr.getAttribute('data-agent-warning-excerpt'),
             evidence: tr.getAttribute('data-agent-evidence') === 'true',
             booking: tr.getAttribute('data-agent-booking'),
+            onCard: pageText.includes(tr.getAttribute('data-agent-excerpt')),
           }));
           table.querySelectorAll('[data-agent-excerpt]').forEach((el) => {
             el.removeAttribute('data-agent-excerpt');
             el.removeAttribute('data-agent-warning-excerpt');
+            if (kind === 'restaurant') {
+              el.removeAttribute('data-agent-name');
+              el.removeAttribute('data-agent-address');
+            }
           });
           return rows;
         })
@@ -296,8 +306,10 @@ async function main() {
       : `[prerender] FAIL ${route}: ${result.error}`);
   }
 
-  await writeHotelsFeed(results.flatMap((r) => r.agentRows || []));
+  await writeHotelsFeed(results.flatMap((r) => (r.agentRows || []).filter((row) => row.kind === 'hotel')));
   await writePinterestFeed(browser, articles);
+  const rowsOf = (route) => results.find((r) => r.route === route)?.agentRows || [];
+  const tripPackOk = await writeTripPack(browser, DIST, rowsOf(HOTEL_GUIDE_ROUTE), rowsOf(RESTAURANT_GUIDE_ROUTE));
   await browser.close();
   server.close();
 
@@ -311,6 +323,11 @@ async function main() {
   // routes that failed) is still strictly better than blocking every deploy.
   if (failed.length === results.length && results.length > 0) {
     console.error('[prerender] Every route failed — something is fundamentally broken, failing the build');
+    process.exit(1);
+  }
+  // The guides offer this download, so a deploy without it would break the link.
+  if (!tripPackOk) {
+    console.error('[prerender] No London trip pack PDF, failing the build');
     process.exit(1);
   }
 }

@@ -6,6 +6,8 @@ export interface NewsletterResult {
   code?: string;
   /** confirm/unsubscribe: the address was already in the requested state. */
   already?: boolean;
+  /** confirm: the guide this address asked for the London trip pack on, e.g. "london-hotels". */
+  trip_pack_page?: string;
 }
 
 type NewsletterRequest =

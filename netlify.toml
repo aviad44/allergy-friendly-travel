@@ -234,6 +234,14 @@
 # see vite.config.ts) — public/ ships none — so a changed file always gets a
 # new URL and a full year is safe. 7 days was flagged by PageSpeed's "Use
 # efficient cache lifetimes" for repeat visitors.
+# Trip pack PDFs (scripts/trip-pack.mjs). Same URL for every version, so it is
+# revalidated each time; kept out of search results.
+[[headers]]
+  for = "/downloads/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    X-Robots-Tag = "noindex"
+
 # Hotels feed for AI agents (scripts/hotels-feed.mjs, built at prerender).
 # Readable from any origin so browser-based agents and tools can fetch it.
 [[headers]]

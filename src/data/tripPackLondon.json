@@ -1,0 +1,26 @@
+{
+  "about": "London trip pack (owner, 2026-12-26). The places in the PDF, hand-picked from the two live London guides: only those whose guest quote says something concrete. scripts/trip-pack.mjs copies name, address and quote from the rendered guide pages at build time and keeps the previous PDF if a place here is no longer on its guide. The offer block takes its counts from this file.",
+  "hotels": [
+    { "name": "One Aldwych", "question": "Is the whole restaurant menu still gluten-free, and does that include breakfast?" },
+    { "name": "H10 London Waterloo", "question": "Who should I speak to at breakfast about my allergens, and can they check each dish with the kitchen?" },
+    { "name": "Clayton Hotel City of London", "question": "Is there still a separate toaster for gluten-free bread, and where is it at breakfast?" },
+    { "name": "The Blackbird, Earl's Court", "question": "Does the allergen filter on your electronic menu cover my allergens, and how do you handle cross-contact?" },
+    { "name": "The Gantry London, Curio Collection by Hilton", "question": "Can the kitchen make me a fresh plate instead of the buffet, and how much notice do you need?" },
+    { "name": "Hotel Riu Plaza London The Westminster", "question": "Is the gluten-free breakfast area still separate, with its own toaster?" },
+    { "name": "The Clermont London, Charing Cross", "question": "How does the kitchen handle a seafood allergy, and gluten-free orders?" }
+  ],
+  "restaurants": [
+    { "name": "Cream Dream – Plant-Based and Gluten Free Cafe" },
+    { "name": "Tendril - A (mostly) Vegan Kitchen & Bar" },
+    { "name": "Wild Thyme London" },
+    { "name": "Natural Kitchen" },
+    { "name": "Niche Gluten-free Dining" },
+    { "name": "Dirty Bones Soho" },
+    { "name": "CAJP Japanese Pancakes" },
+    { "name": "Ugly Dumpling" },
+    { "name": "Tofu Vegan Islington" },
+    { "name": "Vantra" },
+    { "name": "Bubala Soho" },
+    { "name": "Indigo at One Aldwych Restaurant", "note": "This is the restaurant inside One Aldwych, the hotel on page 3. Treat the two quotes as reports about one place." }
+  ]
+}
