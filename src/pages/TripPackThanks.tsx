@@ -1,10 +1,11 @@
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MetaManager } from "@/components/MetaManager";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { TRIP_PACK_PDF_PATH, isTripPackPage } from "@/constants/tripPack";
-import { TRIP_PACK_EVENTS, trackGAEventOncePerSession } from "@/utils/googleAnalytics";
+import { TRIP_PACK_EVENTS, loadAnalyticsNow, trackGAEventOncePerSession } from "@/utils/googleAnalytics";
 
 /**
  * Where a visitor lands after confirming their email for the London trip pack
@@ -15,6 +16,10 @@ const TripPackThanks = () => {
   const [params] = useSearchParams();
   const from = params.get("from");
   const pageSource = isTripPackPage(from) ? from : "unknown";
+
+  // The first tap here is usually the PDF button, which can take the visitor
+  // off the page before analytics has loaded.
+  useEffect(() => loadAnalyticsNow(), []);
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-xl">

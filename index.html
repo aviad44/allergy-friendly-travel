@@ -120,6 +120,8 @@
           addScript('https://connect.facebook.net/en_US/fbevents.js');
         }
         events.forEach(function (e) { window.addEventListener(e, loadAnalytics, { passive: true }); });
+        // For pages where the first tap can also be the last (TripPackThanks.tsx).
+        window.loadAnalytics = loadAnalytics;
         window.addEventListener('load', function () { setTimeout(loadAnalytics, 5000); });
       })();
     </script>
