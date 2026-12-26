@@ -9,6 +9,7 @@ import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
 import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
+import { isViatorActive } from "@/data/foodTours";
 
 // Card page + its language landing pages (no trailing slash): they embed the
 // generator, whose thank-you block already has the email signup.
@@ -46,7 +47,7 @@ export const Footer = () => {
             </p>
             {(isAffiliateActive() || isSafetyWingActive() || isAmazonActive()) && (
               <p className="text-xs text-muted-foreground mt-2">
-                Some links on this site (Booking.com{isSafetyWingActive() ? ", SafetyWing" : ""}{isAmazonActive() ? ", Amazon" : ""}) are affiliate links: if you book or buy through them we may earn a commission, at no extra cost to you. It never affects which hotels we list or how we rank them.
+                Some links on this site (Booking.com{isSafetyWingActive() ? ", SafetyWing" : ""}{isAmazonActive() ? ", Amazon" : ""}{isViatorActive() ? ", Viator" : ""}) are affiliate links: if you book or buy through them we may earn a commission, at no extra cost to you. It never affects which hotels we list or how we rank them.
                 {isAmazonActive() && " As an Amazon Associate we earn from qualifying purchases."}
               </p>
             )}

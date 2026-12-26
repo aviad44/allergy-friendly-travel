@@ -37,6 +37,8 @@ import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { OwnerProvidedDetails } from "@/components/OwnerProvidedDetails";
 import { ownerDetailsFor } from "@/data/ownerProvidedDetails";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
+import { FoodTourPromo } from "@/components/FoodTourPromo";
+import { foodTourFor } from "@/data/foodTours";
 
 interface Article {
   title: string;
@@ -230,6 +232,8 @@ const RestaurantDetail = () => {
   // Conversion blocks (src/data/restaurantGuideConversion.ts). Only with a real
   // city from the guide's restaurant rows, which the UTMs and Kit tag use.
   const conversion = hasConversionBlocks(article?.slug) && !!destinationCity;
+  // Food tour box (src/data/foodTours.ts), hidden until its affiliate link is set.
+  const foodTour = foodTourFor(article?.slug);
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;
@@ -397,6 +401,8 @@ const RestaurantDetail = () => {
               {destinationCity && <MoreOptionsOnGoogleMaps city={destinationCity} kind="restaurants" />}
             </section>
           )}
+
+          {foodTour && <FoodTourPromo tour={foodTour} />}
 
           <div className="prose prose-blue max-w-none mb-10 border-t pt-8">
             <ArticleMarkdown markdown={article.content_markdown || ''} />

@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Viator food tour box on the Rome restaurant guide (2026-12-26)
+  - RATIONALE: restaurant-guide readers mostly plan from abroad, and a tour pays a percentage of the ticket while table-booking programs pay per diner.
+  - HOW-TO: owner joins Viator's partner program, generates a link for the tour in its dashboard and pastes it into `affiliateUrl` in `src/data/foodTours.ts`. More cities: add an entry keyed by the guide slug, only for a tour whose listing is gluten-free or allergy-aware.
+  - DoD: the box shows on `/restaurants/gluten-free-eating-in-rome/` with the affiliate link, and `affiliate_click` with `partner=viator` appears in GA4.
+
 - [ ] The Bite (San Francisco): remove the wrong "another guest reported a problem" warning (2026-12-24)
   - RATIONALE: the review is positive; the classifier misread "the fryer doesn't have gluten in it".
   - HOW-TO: exact-text entry in `HAND_CHECKED_GLUTEN_POSITIVE` (`src/utils/venueEvidence.ts`); classifier unchanged.
