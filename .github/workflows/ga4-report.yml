@@ -22,7 +22,12 @@ on:
   # No schedule of its own: the Site Agent (site-agent.yml) calls this daily/
   # weekly in a fixed order. Manual runs from the Actions tab still work.
   workflow_call: {}
-  workflow_dispatch: {}    # allow manual trigger from the GitHub Actions UI
+  workflow_dispatch:       # allow manual trigger from the GitHub Actions UI
+    inputs:
+      check_events:
+        description: "Instead of the report, check whether the trip pack and signup events arrived (read-only)"
+        type: boolean
+        default: false
 
 jobs:
   run-ga4-report:
@@ -37,11 +42,12 @@ jobs:
         id: call
         env:
           CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          FUNCTION: ${{ inputs.check_events && 'ga4-events' || 'ga4-report' }}
         run: |
           SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
           SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
 
-          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/ga4-report" \
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/$FUNCTION" \
             -H "Content-Type: application/json" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
@@ -56,7 +62,7 @@ jobs:
           echo "body=$BODY" >> "$GITHUB_OUTPUT"
 
           if [ "$HTTP_CODE" -ge 400 ]; then
-            echo "::error::ga4-report returned HTTP $HTTP_CODE"
+            echo "::error::$FUNCTION returned HTTP $HTTP_CODE"
             exit 1
           fi
 
