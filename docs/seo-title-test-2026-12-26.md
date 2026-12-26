@@ -31,7 +31,7 @@ Search Console, 2026-11-21..12-18 (4 weeks, `seo_search_console_snapshots`):
 | /destinations/ | 631 | 10 | 1.6% | 12.9 | title + description (code) |
 | /restaurants/athens/ | 331 | 1 | 0.3% | 10.9 | "Athens, Greece" (manual SQL) |
 | /restaurants/san-francisco-food-allergies/ | 385 | 0 | 0.0% | 10.4 | title (manual SQL) |
-| /restaurants/gluten-free-dining-bilbao-food-allergy-guide/ | 229 | 2 | 0.9% | 9.1 | title + description (manual SQL) |
+| /restaurants/gluten-free-dining-bilbao-food-allergy-guide/ | 229 | 2 | 0.9% | 9.1 | title (manual SQL; description already changed in PR 162) |
 
 Site-wide in the same 4 weeks: 13,846 impressions, 381 clicks (2.75%).
 

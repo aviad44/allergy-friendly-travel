@@ -27,11 +27,10 @@ where slug = 'san-francisco-food-allergies' and status = 'published'
   and title = 'Gluten-Free Restaurants in San Francisco: A Traveler''s Guide';
 
 -- Bilbao restaurants: 229 impressions, 2 clicks; queries "gluten free bilbao",
--- "restaurantes sin gluten bilbao". Old description promised "safe dining",
--- which the site never claims.
+-- "restaurantes sin gluten bilbao". Title only: its description was already
+-- rewritten on 2026-12-26 (PR 162, no "safe" claims), so it is left as is.
 update public.seo_articles
 set title = 'Gluten-Free Restaurants in Bilbao: Guest Reviews for Food Allergies',
-    meta_description = 'Gluten-free restaurants in Bilbao, with the guest reviews that mention gluten-free food quoted on each card. Always confirm with staff before you order.',
     updated_at = now()
 where slug = 'gluten-free-dining-bilbao-food-allergy-guide' and status = 'published'
   and title = 'Explore Gluten-Free Dining in Bilbao: A Food Allergy Guide';
@@ -41,4 +40,4 @@ commit;
 -- Roll back (old text, 2026-12-26):
 -- update public.seo_articles set title = 'Gluten-Free Restaurants in Athens: A Traveler''s Guide', meta_description = '12 of 18 Athens restaurants here have real guest reviews mentioning gluten-free dining — what diners actually said.' where slug = 'athens';
 -- update public.seo_articles set title = 'Gluten-Free Restaurants in San Francisco: A Traveler''s Guide' where slug = 'san-francisco-food-allergies';
--- update public.seo_articles set title = 'Explore Gluten-Free Dining in Bilbao: A Food Allergy Guide', meta_description = 'Discover top gluten-free restaurants in Bilbao, perfect for those with food allergies. Safe dining options await you in this vibrant city!' where slug = 'gluten-free-dining-bilbao-food-allergy-guide';
+-- update public.seo_articles set title = 'Explore Gluten-Free Dining in Bilbao: A Food Allergy Guide' where slug = 'gluten-free-dining-bilbao-food-allergy-guide';
