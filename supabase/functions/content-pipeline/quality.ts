@@ -777,3 +777,57 @@ export function allergenCounts(r: QualityReport) {
     absolute: r.blockers.filter((b) => b.code === 'absolute-safety-claim').length,
   };
 }
+
+// ------------------------------------------------------------------
+// Drop the places a still-failing article was blocked on (2026-12-20).
+// On 20.12 Salou scored 95/80 but was rejected over one restaurant's
+// gluten line, after one automatic revision. Removing that place's own
+// section (and every other sentence naming it) only takes claims out, it
+// never adds one, and the shorter article is scored again from scratch.
+// ------------------------------------------------------------------
+
+// The entities every blocker points at, or null when any blocker isn't tied
+// to one place (an absolute-safety claim, a broken link, a fact-check that
+// couldn't run): then dropping places can't fix the article.
+export function placesBlamedByBlockers(report: QualityReport, entities: Entity[]): string[] | null {
+  if (!report.blockers.length) return null;
+  const blamed = new Set<string>();
+  for (const b of report.blockers) {
+    const msg = norm(b.message);
+    let hit: Entity | undefined;
+    if (b.code === 'gluten-evidence-not-positive') {
+      hit = entities.find((e) => b.message.startsWith(`${e.name}:`));
+    } else if (b.code === 'unsupported-allergen-claim') {
+      const m = b.message.match(/\[([^\]]+)\]/);
+      const tag = m ? norm(m[1]) : '';
+      hit = tag ? entities.find((e) => { const n = norm(e.name); return n === tag || (tag.length >= 4 && (n.includes(tag) || tag.includes(n))); }) : undefined;
+    }
+    if (!hit && msg) return null;
+    if (hit) blamed.add(hit.name);
+  }
+  return [...blamed];
+}
+
+// Removes each named place's "## " section, and any sentence elsewhere that
+// names it (an intro or conclusion listing the places).
+export function dropPlaceSections(markdown: string, names: string[]): string {
+  const targets = names.map(norm).filter(Boolean);
+  const names_ = (text: string) => { const t = norm(text); return targets.some((n) => t.includes(n)); };
+  const out: string[] = [];
+  let skipping = false;
+  for (const line of (markdown || '').split('\n')) {
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      skipping = h[1].length >= 2 && names_(h[2]);
+      if (skipping) continue;
+      out.push(line);
+      continue;
+    }
+    if (skipping) continue;
+    if (!names_(line)) { out.push(line); continue; }
+    // Keep the sentences of this line that don't name a dropped place.
+    const kept = (line.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || []).filter((s) => !names_(s)).join('').trim();
+    if (kept) out.push(kept);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}

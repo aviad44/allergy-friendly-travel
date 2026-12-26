@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
+import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, placesBlamedByBlockers, dropPlaceSections, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 import { isInAnotherCountry } from "./country.ts";
 
 const corsHeaders = {
@@ -831,6 +831,18 @@ async function publishToPinterest(
 // nothing and the Site Agent summary fails with "No new article today"
 // (budget reached): that is the signal to ask the owner.
 const MONTHLY_BUDGET_ILS = 100;
+// One-month exception (owner approved 2026-12-19 on a decision card): for
+// December 2026 only, up to ₪170 so an article goes up every day until
+// 31.12 (stored evidence ran out on 19.12). Spending stops at ₪170 itself,
+// not at 90% of it. From 2027-01-01 this table no longer matches and the
+// ₪100 ceiling (with its 90% margin) applies again automatically.
+const MONTHLY_BUDGET_OVERRIDES: Record<string, number> = { '2026-12': 170 };
+function budgetForThisMonth(): { limitIls: number; tripAtIls: number } {
+  const override = MONTHLY_BUDGET_OVERRIDES[new Date().toISOString().slice(0, 7)];
+  return override
+    ? { limitIls: override, tripAtIls: override }
+    : { limitIls: MONTHLY_BUDGET_ILS, tripAtIls: MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN };
+}
 const BUDGET_SAFETY_MARGIN = 0.9;
 const COST_PER_CALL_ILS = 0.0342;
 
@@ -855,9 +867,10 @@ async function isMonthlyBudgetExceeded(supabase: any): Promise<boolean> {
 
     const totalCalls = data.reduce((sum: number, row: any) => sum + (row.google_calls_count || 0), 0);
     const costIls = totalCalls * COST_PER_CALL_ILS;
-    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${MONTHLY_BUDGET_ILS}`);
+    const budget = budgetForThisMonth();
+    console.log(`Google spend this month (all modes): ₪${costIls.toFixed(2)} / ₪${budget.limitIls} (stops at ₪${budget.tripAtIls.toFixed(0)})`);
 
-    return costIls >= MONTHLY_BUDGET_ILS * BUDGET_SAFETY_MARGIN;
+    return costIls >= budget.tripAtIls;
   } catch (err) {
     console.log('⚠️ Budget check threw, failing closed:', err);
     return true;
@@ -1401,7 +1414,54 @@ async function runQualityGate(
 // on a later rotation. Links written inside the text are unwrapped before
 // the first score (deterministic: the generator is told never to write any,
 // and the ones it writes are invented, see quality.ts).
+type GateResult = { article: any; report: QualityReport; revised: boolean; firstReport?: QualityReport; ids: string[]; droppedPlaces?: string[] };
+
 async function gateWithAutoFix(
+  supabase: any,
+  article: any,
+  contentType: 'hotel' | 'restaurant',
+  ids: string[],
+  city: string,
+  openaiKey: string | undefined,
+): Promise<GateResult> {
+  const r = await reviseOnce(supabase, article, contentType, ids, city, openaiKey);
+  const result: GateResult = { ...r, ids };
+  if (r.report.passed || !openaiKey) return result;
+  return await dropBlockedPlaces(supabase, result, contentType, city, openaiKey);
+}
+
+// Still failing after the revision, and every blocker points at specific
+// places: take those places out (their section and any sentence naming
+// them) and score the shorter article again from scratch. Only when at
+// least MIN_PLACES_AFTER_DROP places stay, the same minimum a city needs
+// to get an article at all. Removing text only removes claims, so this
+// can't add anything the evidence doesn't support; the re-score is the
+// full gate (fact-check included) on the remaining places only.
+const MIN_PLACES_AFTER_DROP = 3;
+async function dropBlockedPlaces(
+  supabase: any,
+  result: GateResult,
+  contentType: 'hotel' | 'restaurant',
+  city: string,
+  openaiKey: string,
+): Promise<GateResult> {
+  if (remainingMs() < 45_000) return result;
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const { data: rows } = await supabase.from(table).select('id, name').in('id', result.ids);
+  const { entities } = await loadEntities(supabase, contentType, result.ids);
+  const blamed = placesBlamedByBlockers(result.report, entities);
+  if (!blamed?.length) return result;
+  const keepIds = (rows || []).filter((row: any) => !blamed.includes(row.name)).map((row: any) => row.id);
+  if (keepIds.length < MIN_PLACES_AFTER_DROP || keepIds.length === result.ids.length) return result;
+
+  const trimmed = { ...result.article, content_markdown: dropPlaceSections(result.article.content_markdown, blamed) };
+  const report = await runQualityGate(supabase, trimmed, contentType, keepIds, city, openaiKey);
+  console.log(`Dropped ${blamed.join(', ')} from "${trimmed.slug}": ${result.report.score} → ${report.score}, ${report.passed ? 'passed' : 'still failing'}`);
+  if (!report.passed) return result;
+  return { article: trimmed, report, revised: true, firstReport: result.firstReport ?? result.report, ids: keepIds, droppedPlaces: blamed };
+}
+
+async function reviseOnce(
   supabase: any,
   article: any,
   contentType: 'hotel' | 'restaurant',
@@ -1627,6 +1687,13 @@ async function createArticle(
 
     const gate = await gateWithAutoFix(supabase, article, contentType, ids, destination.city, openaiKey);
     const quality = gate.report;
+    // The hero photo came from the lead place's own website; if that place
+    // was dropped from the article, use a destination photo instead.
+    if (businessPhoto && lead && gate.droppedPlaces?.includes(lead.name)) {
+      const photo = await fetchDestinationPhoto(destination.city, ctx.unsplashKey, ctx.pixabayKey);
+      heroImageUrl = photo?.url ?? null;
+      heroImageCredit = photo?.credit ?? null;
+    }
     Object.assign(article, { title: gate.article.title, meta_description: gate.article.meta_description, content_markdown: gate.article.content_markdown });
     const held = !quality.passed;
     if (held && await slugIsLive(supabase, article.slug)) {
@@ -1641,7 +1708,7 @@ async function createArticle(
       related_keywords: article.related_keywords || [],
       content_markdown: article.content_markdown,
       content_type: contentType,
-      ...(contentType === 'hotel' ? { hotel_ids: ids } : { restaurant_ids: ids }),
+      ...(contentType === 'hotel' ? { hotel_ids: gate.ids } : { restaurant_ids: gate.ids }),
       word_count: article.content_markdown.split(/\s+/).length, // after any auto-revision
       status: held ? 'rejected' : 'published',
       ai_generated: true,
@@ -1777,6 +1844,21 @@ async function findBacklogCities(
     if (out.length >= BACKLOG_MAX_TRIES * 2) break;
   }
   return out;
+}
+
+async function cityHasArticle(supabase: any, contentType: 'hotel' | 'restaurant', city: string): Promise<boolean> {
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const idsCol = contentType === 'hotel' ? 'hotel_ids' : 'restaurant_ids';
+  const { data: places } = await supabase.from(table).select('id').eq('city', city).limit(1000);
+  const ids = (places || []).map((p: any) => p.id);
+  if (!ids.length) return false;
+  const { data: existing } = await supabase
+    .from('seo_articles')
+    .select('id')
+    .in('status', ['published', 'pending_review'])
+    .overlaps(idsCol, ids)
+    .limit(1);
+  return (existing || []).length > 0;
 }
 
 async function publishFromBacklog(ctx: ArticleCtx, preferred: 'hotel' | 'restaurant', maxTries = BACKLOG_MAX_TRIES): Promise<{ article: any; rejected: any[]; tried: string[] }> {
@@ -2009,16 +2091,34 @@ serve(async (req) => {
         break;
       }
       if (!manualOverride) {
-        const fromPlan = planCities.shift();
-        if (fromPlan && planId) {
-          destination = { city: fromPlan.city, country: fromPlan.country };
-          planCitiesUsed.push(fromPlan.city);
-          planTried = [...planTried, { type: contentType, city: fromPlan.city, at: new Date().toISOString() }];
-          await supabase.from('content_plan_weekly').update({ tried_cities: planTried }).eq('id', planId);
-          console.log(`Weekly plan pick: ${fromPlan.city} (${(fromPlan.reasons || []).join('; ')})`);
-        } else {
-          destination = DESTINATIONS[(baseCount + rotationIdx) % DESTINATIONS.length];
-          rotationIdx++;
+        // Spend Google calls only where a NEW article can come out (owner,
+        // 2026-12-19: one new article a day within a tight budget). On 19.12
+        // two of three paid attempts went to cities that already had a
+        // guide (Rome, San Francisco) and only added places to it. Cities
+        // whose guide of this type already exists are skipped here, before
+        // any Google call; skipping doesn't use up an attempt.
+        let picked = false;
+        for (let skip = 0; skip < 60 && !picked; skip++) {
+          const fromPlan = planCities.shift();
+          if (fromPlan && planId) {
+            destination = { city: fromPlan.city, country: fromPlan.country };
+            planCitiesUsed.push(fromPlan.city);
+            planTried = [...planTried, { type: contentType, city: fromPlan.city, at: new Date().toISOString() }];
+            await supabase.from('content_plan_weekly').update({ tried_cities: planTried }).eq('id', planId);
+            console.log(`Weekly plan pick: ${fromPlan.city} (${(fromPlan.reasons || []).join('; ')})`);
+          } else {
+            destination = DESTINATIONS[(baseCount + rotationIdx) % DESTINATIONS.length];
+            rotationIdx++;
+          }
+          if (await cityHasArticle(supabase, contentType, destination!.city)) {
+            console.log(`Skipping ${destination!.city}: it already has a ${contentType} guide (no Google calls spent)`);
+            continue;
+          }
+          picked = true;
+        }
+        if (!picked) {
+          console.log('No city without a guide found in the plan or rotation this run');
+          break;
         }
       }
       console.log(`Pipeline run — ${contentType} — destination: ${destination!.city}, ${destination!.country} (attempt ${attempt + 1}/${MAX_ATTEMPTS}, ${results.length}/${TARGET_SUCCESSFUL_CITIES} cities so far)`);
