@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { markPrerenderNotReady, markPrerenderReady } from '@/utils/prerenderReady';
 import { REGIONS } from '@/utils/regions';
 import { NEWS_ARTICLES } from '@/data/news';
+import { placeLabel } from '@/utils/placeLabel';
 
 interface SitemapLink {
   title: string;
@@ -95,7 +96,7 @@ const Sitemap = () => {
 
   const destinationLinks: SitemapLink[] = [
     { title: 'All Destinations', path: '/destinations' },
-    ...destinations.map((d) => ({ title: `${d.name}, ${d.country}`, path: `/destinations/${d.id}` })),
+    ...destinations.map((d) => ({ title: placeLabel(d.name, d.country), path: `/destinations/${d.id}` })),
     ...hotelArticles,
   ];
 
