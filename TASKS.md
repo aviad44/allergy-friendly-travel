@@ -23,10 +23,9 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: owner's rule: listings are evidence, never a safety promise. The shared wording was fixed with the London trip pack.
   - HOW-TO: (1) titles and Google descriptions of 69 guides: `supabase/manual/20261226_guide_titles_no_safe_claims.sql`, run by hand after the owner approves, then redeploy. (2) Body text: 146 of 168 published guides contain "safe"; some of it is guests' words, so check each against its reviews. Phrases a traveler says ("Is this safe for me?") stay. The page titles in `src/pages/destinations/` (AbuDhabi, Athens, London...) are not a problem: those files aren't routed, and Madrid's constants aren't rendered.
   - DoD: no title, description or text of ours calls a place, meal or kitchen safe.
-- [ ] Guide titles whose number doesn't match the list on the page (2026-12-26)
+- [x] Guide titles whose number doesn't match the list on the page (2026-12-26)
   - RATIONALE: counts must agree everywhere. Title vs. page: Brussels 22/24, Malaga 20/24, Marseille 14/15, Los Angeles 18/26, New York 18/20, Turin 26/28.
-  - HOW-TO: recount on the live page, then fix `seo_articles.title` after the owner approves.
-  - DoD: title, H1 and list show the same number.
+  - DONE 2026-12-26: recounted on the live pages; title and description updated in `seo_articles` after the owner's approval.
 - [ ] Shanghai hotels guide: none of its 4 reviews names an allergen (2026-12-26)
   - RATIONALE: fails the listing policy on `/about/#listing-policy`. Ottawa and Santiago are also thin.
   - HOW-TO: owner decides: find better evidence, or hide the guide.
