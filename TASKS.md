@@ -19,6 +19,14 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Daily agent: only reviews that name an allergy, celiac disease or an allergen (2026-12-26)
+  - RATIONALE: listing policy on `/about/#listing-policy`; "dietary needs" alone produced the Shanghai hotels guide.
+  - HOW-TO: merge, then deploy the `content-pipeline` Edge Function (all four files). Rule: `hasAllergyEvidence()`; test: `node --experimental-strip-types scripts/test-allergy-evidence.mjs`.
+  - DoD: the function is deployed and the next new guide has at least 3 places whose review names an allergen.
+- [ ] Older guides with few or no such reviews (2026-12-26)
+  - RATIONALE: the new rule covers new guides only. Taipei hotels has 0 of 4 such places, Ottawa 1 of 3, Lima 1 of 3.
+  - HOW-TO: owner decides: look for better reviews (paid Google calls, ask first) or hide the guide.
+  - DoD: no published guide without a single review that names an allergy, celiac disease or an allergen.
 - [ ] Panama City pilot: publish the restaurant guide, find hotel evidence (2026-12-26)
   - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
   - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.

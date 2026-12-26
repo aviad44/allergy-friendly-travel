@@ -157,3 +157,56 @@ export function excerptMentionsAllergen(text: string | null | undefined, allerge
   const re = ALLERGEN_MENTION[allergen];
   return re ? re.test(text || '') : true;
 }
+
+// ---------------------------------------------------------------------------
+// Does a guest review name a food allergy, celiac disease or a specific
+// allergen? The listing policy on /about/#listing-policy. One set of patterns
+// for the cards (src/utils/venueEvidence.ts) and for the daily agent, which
+// lists a place only when hasAllergyEvidence() is true (owner, 2026-12-26).
+// ---------------------------------------------------------------------------
+export const CELIAC_RE = /\b(celiac|coeliac)\b/i;
+export const GLUTEN_RE = /\bgluten\b|\bgf\b/i;
+// A food allergy without a named allergen. Not hay fever, dust, pets, etc.
+export const FOOD_ALLERGY_RE = /\b(food )?allerg(y|ies|ic|en|ens)\b/i;
+export const NON_FOOD_ALLERGY_RE = /\b(dust|pollen|pets?|cats?|dogs?|feathers?|mould|mold|hay ?fever|bedding|pillows?|fragrance|perfume|smoke|alcohol|chemicals?|cleaning|soap|detergents?|carpets?)\b/i;
+export const FOOD_WORD_RE = /\b(food|meals?|breakfast|dinner|lunch|menu|kitchen|chef|restaurant|eat|ate|dish(es)?|buffet)\b/i;
+
+// Specific allergens. `re` is strict on its own ("great cheese" is not a
+// dairy report, "nuts about this place" is not a nut allergy); `inList` only
+// counts inside a sentence that also talks about an allergy ("food allergies
+// (dairy, eggs, nuts)").
+export const ALLERGENS: { key: string; name: string; re: RegExp; inList?: RegExp }[] = [
+  { key: 'peanuts', name: 'Peanut', re: /\bpeanuts?\b/i },
+  { key: 'nuts', name: 'Nut', re: /\bnut[- ]?(free|allerg\w*)|\btree[- ]?nuts?\b|\ballergic to (\w+ )?nuts\b|\bnuts? allerg\w*/i, inList: /\bnuts\b/i },
+  { key: 'dairy', name: 'Dairy', re: /\bdairy\b|\bmilk allerg\w*|\ballergic to (dairy|milk)\b/i, inList: /\bmilk\b/i },
+  { key: 'lactose', name: 'Lactose', re: /\blactose\b/i },
+  { key: 'eggs', name: 'Egg', re: /\begg[- ]?(free|allerg\w*)|\ballergic to eggs?\b/i, inList: /\beggs?\b/i },
+  { key: 'shellfish', name: 'Shellfish', re: /\b(shellfish|crustaceans?)\b|\b(seafood|shrimp|prawn) allerg\w*|\ballerg\w* to (seafood|shrimp|prawns?|shellfish)\b/i, inList: /\bseafood\b/i },
+  { key: 'fish', name: 'Fish', re: /\bfish allerg\w*|\ballerg\w* to fish\b/i },
+  { key: 'sesame', name: 'Sesame', re: /\bsesame\b/i },
+  { key: 'soy', name: 'Soy', re: /\bsoy[- ]?(free|allerg\w*)|\bsoya\b|\ballerg\w* to soy\b/i },
+];
+
+export const isFoodAllergySentence = (s: string) => FOOD_ALLERGY_RE.test(s) && !NON_FOOD_ALLERGY_RE.test(s);
+
+export function allergenSentences(sentences: string[], a: (typeof ALLERGENS)[number]): string[] {
+  return sentences.filter((s) => a.re.test(s) || (!!a.inList && a.inList.test(s) && (isFoodAllergySentence(s) || /\bintoleran/i.test(s))));
+}
+
+/**
+ * True when at least one of a place's stored reviews names a food allergy,
+ * celiac disease or a specific allergen. "Dietary needs", "intolerance" without
+ * a named allergen, vegan and vegetarian don't count. Pass every stored review
+ * of the place: when one of them is about a non-food allergy (dust, soap), a
+ * bare "allergy" in another one doesn't count (same as pickReviews()).
+ */
+export function hasAllergyEvidence(reviews: (string | null | undefined)[]): boolean {
+  const texts = reviews.map((t) => (t || '').trim()).filter(Boolean);
+  const nonFoodPlace = texts.some((t) => NON_FOOD_ALLERGY_RE.test(t) && FOOD_ALLERGY_RE.test(t) && !FOOD_WORD_RE.test(t));
+  return texts.some((t) => {
+    if (CELIAC_RE.test(t) || GLUTEN_RE.test(t)) return true;
+    const sentences = splitSentences(t);
+    if (ALLERGENS.some((a) => allergenSentences(sentences, a).length > 0)) return true;
+    return !nonFoodPlace && sentences.some(isFoodAllergySentence);
+  });
+}
