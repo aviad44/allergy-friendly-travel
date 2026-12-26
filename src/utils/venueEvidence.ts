@@ -12,7 +12,10 @@
 //
 // Relative import with .ts extension, no "@/": also runs under
 // `node --experimental-strip-types` (scripts/test-venue-evidence.mjs).
-import { classifyGlutenEvidence, splitSentences } from '../../supabase/functions/content-pipeline/evidence.ts';
+import {
+  ALLERGENS, CELIAC_RE, FOOD_ALLERGY_RE, FOOD_WORD_RE, GLUTEN_RE, NON_FOOD_ALLERGY_RE,
+  allergenSentences, classifyGlutenEvidence, isFoodAllergySentence, splitSentences,
+} from '../../supabase/functions/content-pipeline/evidence.ts';
 
 export type TagTone = 'positive' | 'warning' | 'info';
 export type EvidenceTag = { label: string; tone: TagTone };
@@ -21,31 +24,10 @@ const TONE_PREFIX: Record<TagTone, string> = { positive: '✅ ', warning: '⚠�
 /** Tag as the card shows it (the card takes plain strings). */
 export const tagText = (t: EvidenceTag) => TONE_PREFIX[t.tone] + t.label;
 
-const CELIAC_RE = /\b(celiac|coeliac)\b/i;
-const GLUTEN_RE = /\bgluten\b|\bgf\b/i;
-// A food allergy without a named allergen. Not hay fever, dust, pets, etc.
-const FOOD_ALLERGY_RE = /\b(food )?allerg(y|ies|ic|en|ens)\b/i;
-const NON_FOOD_ALLERGY_RE = /\b(dust|pollen|pets?|cats?|dogs?|feathers?|mould|mold|hay ?fever|bedding|pillows?|fragrance|perfume|smoke|alcohol|chemicals?|cleaning|soap|detergents?|carpets?)\b/i;
-const FOOD_WORD_RE = /\b(food|meals?|breakfast|dinner|lunch|menu|kitchen|chef|restaurant|eat|ate|dish(es)?|buffet)\b/i;
 const DIETARY_RE = /\bdietary\b|\bspecial diets?\b|\bdiet needs\b|\bintoleran\w*|\bfood (needs|restrictions|requirements)\b/i;
 const VEGAN_RE = /\bvegan\b|\bplant[- ]based\b/i;
 const VEGETARIAN_RE = /\bvegetarian\b/i;
 
-// Specific allergens. `re` is strict on its own ("great cheese" is not a
-// dairy report, "nuts about this place" is not a nut allergy); `inList` only
-// counts inside a sentence that also talks about an allergy ("food allergies
-// (dairy, eggs, nuts)").
-const ALLERGENS: { key: string; name: string; re: RegExp; inList?: RegExp }[] = [
-  { key: 'peanuts', name: 'Peanut', re: /\bpeanuts?\b/i },
-  { key: 'nuts', name: 'Nut', re: /\bnut[- ]?(free|allerg\w*)|\btree[- ]?nuts?\b|\ballergic to (\w+ )?nuts\b|\bnuts? allerg\w*/i, inList: /\bnuts\b/i },
-  { key: 'dairy', name: 'Dairy', re: /\bdairy\b|\bmilk allerg\w*|\ballergic to (dairy|milk)\b/i, inList: /\bmilk\b/i },
-  { key: 'lactose', name: 'Lactose', re: /\blactose\b/i },
-  { key: 'eggs', name: 'Egg', re: /\begg[- ]?(free|allerg\w*)|\ballergic to eggs?\b/i, inList: /\beggs?\b/i },
-  { key: 'shellfish', name: 'Shellfish', re: /\b(shellfish|crustaceans?)\b|\b(seafood|shrimp|prawn) allerg\w*|\ballerg\w* to (seafood|shrimp|prawns?|shellfish)\b/i, inList: /\bseafood\b/i },
-  { key: 'fish', name: 'Fish', re: /\bfish allerg\w*|\ballerg\w* to fish\b/i },
-  { key: 'sesame', name: 'Sesame', re: /\bsesame\b/i },
-  { key: 'soy', name: 'Soy', re: /\bsoy[- ]?(free|allerg\w*)|\bsoya\b|\ballerg\w* to soy\b/i },
-];
 const FREE_FROM: Record<string, { re: RegExp; label: string }> = {
   dairy: { re: /\bdairy[- ]?free|\bnon[- ]?dairy\b/i, label: 'Dairy-free options reported' },
   lactose: { re: /\blactose[- ]?free\b/i, label: 'Lactose-free options reported' },
@@ -81,7 +63,6 @@ const hasProblem = (s: string) => {
   return STRONG_PROBLEM_RE.test(t) || WISH_RE.test(t) || NEAR_NEGATION_RE.test(t);
 };
 const needOnly = (s: string) => NEED_RE.test(s) && !DID_RE.test(s.replace(NEED_RE, ''));
-const isFoodAllergySentence = (s: string) => FOOD_ALLERGY_RE.test(s) && !NON_FOOD_ALLERGY_RE.test(s);
 
 // "Nut allergy" only when the guest says allergy; "Dairy intolerance" when
 // they say intolerance (San Firenze: "gluten, egg and dairy intolerance").
@@ -90,10 +71,6 @@ function allergenLabel(name: string, hits: string[]): string {
   if (hits.some((s) => /\ballerg/i.test(s))) return `${name} allergy`;
   if (hits.some((s) => /\bintoleran/i.test(s))) return `${name} intolerance`;
   return `${name}-free diet`;
-}
-
-function allergenSentences(sentences: string[], a: (typeof ALLERGENS)[number]): string[] {
-  return sentences.filter((s) => a.re.test(s) || (!!a.inList && a.inList.test(s) && (isFoodAllergySentence(s) || /\bintoleran/i.test(s))));
 }
 
 // Single reviews the classifier misreads, read in full by hand. Matched on the

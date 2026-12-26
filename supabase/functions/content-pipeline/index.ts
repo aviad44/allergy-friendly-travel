@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, placesBlamedByBlockers, dropPlaceSections, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 import { isInAnotherCountry } from "./country.ts";
+import { hasAllergyEvidence } from "./evidence.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -962,7 +963,10 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     let best: ReviewSnippet | null = null;
     for (const review of reviews.slice(0, 5)) {
       const snip = classifyAndExtract(review.text || '');
-      if (snip && (!best || snip.score > best.score)) best = snip;
+      // Only a review that names a food allergy, celiac disease or an allergen
+      // counts (owner, 2026-12-26); "dietary needs" alone is skipped, so it
+      // can't outrank a gluten-free review of the same place either.
+      if (snip && hasAllergyEvidence([snip.text]) && (!best || snip.score > best.score)) best = snip;
     }
     if (!best) continue;
 
@@ -1058,7 +1062,10 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     let best: ReviewSnippet | null = null;
     for (const review of reviews.slice(0, 5)) {
       const snip = classifyAndExtract(review.text || '');
-      if (snip && (!best || snip.score > best.score)) best = snip;
+      // Only a review that names a food allergy, celiac disease or an allergen
+      // counts (owner, 2026-12-26); "dietary needs" alone is skipped, so it
+      // can't outrank a gluten-free review of the same place either.
+      if (snip && hasAllergyEvidence([snip.text]) && (!best || snip.score > best.score)) best = snip;
     }
     if (!best) continue;
 
@@ -1641,6 +1648,22 @@ type ArticleCtx = {
   pinterest?: { clientId: string; clientSecret: string; boardId: string } | null;
 };
 
+// The places whose stored Google reviews name a food allergy, celiac disease
+// or a specific allergen (listing policy on /about/; owner, 2026-12-26).
+// Needed besides the discovery check: hotel-search and older runs stored
+// places on "dietary needs" alone (Shanghai: 4 hotels, no allergen named).
+async function idsWithAllergyEvidence(supabase: any, contentType: 'hotel' | 'restaurant', ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const idCol = contentType === 'hotel' ? 'hotel_id' : 'restaurant_id';
+  const { data, error } = await supabase
+    .from(contentType === 'hotel' ? 'hotel_sources' : 'restaurant_sources')
+    .select(`${idCol}, raw_text`).in(idCol, ids).eq('source_type', 'google');
+  if (error) throw new Error(`allergy evidence check: ${error.message}`);
+  const reviews = new Map<string, string[]>();
+  for (const row of data || []) reviews.set(row[idCol], [...(reviews.get(row[idCol]) || []), row.raw_text]);
+  return ids.filter((id) => hasAllergyEvidence(reviews.get(id) || []));
+}
+
 async function createArticle(
   ctx: ArticleCtx,
   contentType: 'hotel' | 'restaurant',
@@ -1649,6 +1672,13 @@ async function createArticle(
   source: 'discovery' | 'backlog' = 'discovery',
 ): Promise<any> {
   const { supabase, openaiKey } = ctx;
+  // Every new article passes here, from discovery or from stored evidence.
+  const found = ids.length;
+  ids = await idsWithAllergyEvidence(supabase, contentType, ids);
+  if (ids.length < MIN_FOR_NEW_ARTICLE) {
+    console.log(`No new ${contentType} article for ${destination.city}: ${ids.length} of ${found} place(s) have a review naming an allergy, celiac disease or an allergen (minimum ${MIN_FOR_NEW_ARTICLE})`);
+    return null;
+  }
   const { data: contentLog } = await supabase
     .from('pipeline_log')
     .insert({ run_type: 'content_generation', status: 'running' })
@@ -1774,7 +1804,7 @@ async function createArticle(
 // A city qualifies when it has a real country (rows without one are
 // legacy user-search entries whose "city" is often a country or a typo),
 // at least MIN_FOR_NEW_ARTICLE places with a current allergy_score AND a
-// stored Google review excerpt, no place of the city in any non-rejected
+// stored Google review that names an allergy, celiac disease or an allergen, no place of the city in any non-rejected
 // article of the same type, and no article rejected for it in the last
 // 14 days (don't retry the same failure daily). Largest evidence pool
 // first. Up to 2 cities are tried per run.
@@ -1799,8 +1829,6 @@ async function findBacklogCities(
   contentType: 'hotel' | 'restaurant',
 ): Promise<{ city: string; country: string; ids: string[] }[]> {
   const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
-  const sourcesTable = contentType === 'hotel' ? 'hotel_sources' : 'restaurant_sources';
-  const idCol = contentType === 'hotel' ? 'hotel_id' : 'restaurant_id';
   const idsCol = contentType === 'hotel' ? 'hotel_ids' : 'restaurant_ids';
   const norm = (x: unknown) => String(x || '').trim().toLowerCase();
 
@@ -1834,12 +1862,12 @@ async function findBacklogCities(
     .filter((g) => !g.blocked && g.country && g.ids.length >= MIN_FOR_NEW_ARTICLE)
     .sort((a, b) => b.ids.length - a.ids.length);
 
-  // Keep only places that have a stored Google review excerpt: that is the
-  // evidence the article is written from and fact-checked against.
+  // Keep only places with a stored Google review that names an allergy, celiac
+  // disease or an allergen: that is the evidence the article is written from
+  // and fact-checked against.
   const out: { city: string; country: string; ids: string[] }[] = [];
   for (const c of candidates) {
-    const { data: src } = await supabase.from(sourcesTable).select(idCol).in(idCol, c.ids).eq('source_type', 'google');
-    const withEvidence = [...new Set((src || []).map((r: any) => r[idCol]))] as string[];
+    const withEvidence = await idsWithAllergyEvidence(supabase, contentType, c.ids);
     if (withEvidence.length >= MIN_FOR_NEW_ARTICLE) out.push({ city: c.city, country: c.country, ids: withEvidence });
     if (out.length >= BACKLOG_MAX_TRIES * 2) break;
   }
