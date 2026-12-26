@@ -95,13 +95,17 @@ serve(async (req) => {
     };
 
     const today = { dateRanges: [{ startDate: "today", endDate: "today" }] };
-    const [realtime, byPageSource, byForm, kit] = await Promise.all([
+    const [realtime, thankYouPage, byPageSource, byForm, kit] = await Promise.all([
       query("runRealtimeReport", ["eventName", "minutesAgo"]),
+      // Everything GA4 got from the thank-you page (matched by its title).
+      query("runRealtimeReport", ["eventName", "unifiedScreenName", "minutesAgo", "deviceCategory"], {
+        dimensionFilter: { filter: { fieldName: "unifiedScreenName", stringFilter: { matchType: "CONTAINS", value: "London trip pack" } } },
+      }),
       query("runReport", ["eventName", "customEvent:page_source"], today),
       query("runReport", ["eventName", "customEvent:form"], today),
       kitTags(),
     ]);
-    return json({ checkedAt: new Date().toISOString(), realtime, today: { byPageSource, byForm }, kit });
+    return json({ checkedAt: new Date().toISOString(), realtime, thankYouPage, today: { byPageSource, byForm }, kit });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "failed" }, 500);
   }
