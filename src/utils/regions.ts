@@ -19,7 +19,7 @@ export interface RegionDef {
 
 export const REGIONS: RegionDef[] = [
   { slug: 'europe', label: 'Europe', description: 'Allergy-friendly hotel and restaurant guides across Europe.' },
-  { slug: 'north-america', label: 'North America', description: 'Allergy-friendly hotel and restaurant guides across the US, Canada, Mexico and the Caribbean.' },
+  { slug: 'north-america', label: 'North America', description: 'Allergy-friendly hotel and restaurant guides across the US, Canada, Mexico, Central America and the Caribbean.' },
   { slug: 'south-america', label: 'South America', description: 'Allergy-friendly hotel and restaurant guides across South America.' },
   { slug: 'asia', label: 'Asia', description: 'Allergy-friendly hotel and restaurant guides across Asia.' },
   { slug: 'middle-east', label: 'Middle East', description: 'Allergy-friendly hotel and restaurant guides across the Middle East.' },
@@ -81,6 +81,7 @@ const COUNTRY_TO_REGION: Record<string, RegionSlug> = {
   'united states': 'north-america',
   mexico: 'north-america',
   jamaica: 'north-america',
+  panama: 'north-america',
   'north america': 'north-america',
   // South America
   argentina: 'south-america',

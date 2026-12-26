@@ -1,7 +1,7 @@
 -- Titles and Google descriptions of 69 published guides: no "safe" claims in our
 -- own voice (owner, 2026-12-26).
--- NOT a migration and NOT applied. Run by hand (Supabase SQL editor or
--- execute_sql) only after the owner approves the PR, then redeploy the site.
+-- NOT a migration: a one-off, approved by the owner and run by hand on
+-- 2026-12-26 (PR 162). The Shanghai hotels guide was a draft by then, so 68 changed.
 --
 -- Each new description says what the guest reviews on that guide mention,
 -- checked against the evidence tags the live page shows (2026-12-26), including

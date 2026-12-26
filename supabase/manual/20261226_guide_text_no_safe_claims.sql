@@ -1,6 +1,6 @@
 -- Guide text: no "safe" claims in our own voice (owner, 2026-12-26).
--- NOT a migration and NOT applied. Run by hand only after the owner approves
--- the PR, then redeploy the site.
+-- NOT a migration: a one-off, approved by the owner and run by hand on
+-- 2026-12-26 (PR 162).
 --
 -- 112 guides, 338 edits. Only our own sentences change. What guests wrote stays
 -- (checked against the stored reviews), and so do the question headings, "No
