@@ -242,6 +242,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: `scripts/pin-image.mjs` renders `dist/pins/<slug>.jpg` at build; `scripts/pinterest-feed.mjs` emits one `#pin-vertical` item per guide (new guides on publish, older ones 8/day newest first, 7-day window) with keywords from `focus_keyword`/`related_keywords` and allergens found in the article text.
   - DoD: The live feed shows vertical `/pins/` images; the "Allergy friendly travel guides" board gains ~8 vertical pins a day until all older guides have one, then one per new guide.
 
+- [x] Pinterest: tracked links and no safety promises in pin copy
+  - RATIONALE: Pinterest traffic couldn't be measured (no UTM), and about half the pins said "safe" although guides only hold guest reports.
+  - HOW-TO: `pinLink()`, `pinHeadline()`, `pinDescription()` in `scripts/pinterest-feed.mjs`, applied from `TRACKED_COPY_FROM` so already-pinned items don't change.
+  - DoD: `node scripts/test-pinterest-feed.mjs` passes; feed items dated 2026-12-27 or later carry UTM links and no safety promise.
 - [x] Pinterest via RSS auto-publish (works around the Trial-access block)
   - RATIONALE: The API path has pinned 0 of 154 guides: Trial access refuses production pins (code 29) and Standard access needs a slow review. Pinterest's own RSS auto-publish needs no API tier.
   - HOW-TO: `scripts/pinterest-feed.mjs` writes `dist/pinterest-feed.xml` at build time (from `prerender.mjs`), one item per published guide with a social-safe https hero image. Owner connects it once in Pinterest Settings → Create Pins in bulk → Connect RSS feed. Keep `PINTEREST_ENABLED` off while it's connected.

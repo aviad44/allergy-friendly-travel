@@ -139,23 +139,68 @@ export function allergenLabels(a) {
   return ALLERGENS.filter((x) => x.re.test(text)).map((x) => x.label);
 }
 
+// ---- Tracked links and no safety promises (2026-12-26, owner approved) -----
+// Pins released from this moment on get UTM links and copy without safety
+// promises. Items released earlier are already on Pinterest, and Pinterest
+// doesn't document whether it matches feed items by guid or by link, so they
+// keep their exact old link and text rather than risk being pinned twice.
+export const TRACKED_COPY_FROM = '2026-12-27T00:00:00Z';
+
+const isTrackedPin = (a) => Date.parse(a.pin_release_at) >= Date.parse(TRACKED_COPY_FROM);
+
+// The guides hold guest reports, never a guarantee, but many titles, meta
+// descriptions and keywords (written for Google) say "safe", "worry-free"...
+const PROMISE = /\bsafe(?:r|st|ly|ty)?\b|worry[- ]free|without worr|stress[- ]free|peace of mind|\bconfiden(?:ce|t|tly)\b|\bensur(?:e|es|ing)\b|guarantee|allergen[- ]free|allergy[- ]free|\bwith ease\b|\bfor everyone\b|\b(?:all|every) dietary\b/i;
+
+export const hasSafetyPromise = (text) => PROMISE.test(String(text || ''));
+
+export function pinLink(a) {
+  const url = articleUrl(a);
+  if (!isTrackedPin(a)) return url;
+  const utm = new URLSearchParams({
+    utm_source: 'pinterest', utm_medium: 'social', utm_campaign: 'rss_pins', utm_content: a.slug,
+  });
+  return `${url}?${utm}`;
+}
+
+// The title drawn on the pin image, and the base of the pin's own title.
+export function pinHeadline(a) {
+  const title = oneLine(a.title);
+  if (!isTrackedPin(a) || !hasSafetyPromise(title)) return title;
+  const kind = a.content_type === 'restaurant' ? 'Restaurant' : 'Hotel';
+  const topic = oneLine(a.focus_keyword);
+  return topic && !hasSafetyPromise(topic)
+    ? `${topic.charAt(0).toUpperCase()}${topic.slice(1)}: What ${kind} Guests Reported`
+    : `Food Allergies: What ${kind} Guests Reported`;
+}
+
 export function pinTitle(a) {
-  const t = oneLine(a.title);
+  const t = pinHeadline(a);
   const withKw = /allerg|gluten|celiac|coeliac/i.test(t) ? t : `${t}: Food Allergy Guide`;
   return withKw.slice(0, 100);
 }
 
+// Whole sentences that promise safety are dropped, never reworded.
+function withoutPromises(text) {
+  return oneLine(text).split(/(?<=[.!?])\s+/).filter((s) => !hasSafetyPromise(s)).join(' ');
+}
+
 export function pinDescription(a) {
+  const tracked = isTrackedPin(a);
   const kind = a.content_type === 'restaurant' ? 'restaurants' : 'hotels';
   const labels = allergenLabels(a).map((l) => l.toLowerCase());
   const kws = [a.focus_keyword, ...(Array.isArray(a.related_keywords) ? a.related_keywords : [])]
-    .map(oneLine).filter(Boolean);
+    .map(oneLine).filter((k) => k && !(tracked && hasSafetyPromise(k)));
   const uniq = [...new Set(kws.map((k) => k.toLowerCase()))].map((k) => kws.find((x) => x.toLowerCase() === k));
+  const intro = tracked
+    ? withoutPromises(a.meta_description) || `What guests reported about food allergies at these ${kind}.`
+    : oneLine(a.meta_description || a.title);
   const parts = [
-    oneLine(a.meta_description || a.title),
+    intro,
     `Allergy-friendly ${kind} picked from real guest reviews${labels.length ? `, covering ${labels.join(', ')}` : ''}.`,
+    tracked ? `Guest reports only: always confirm your needs with the ${kind.slice(0, -1)}.` : '',
     uniq.length ? `Save this for trip planning: ${uniq.join(', ')}.` : 'Save this for your food allergy trip planning.',
-  ];
+  ].filter(Boolean);
   const tags = ['#foodallergytravel', labels.includes('gluten-free') ? '#glutenfreetravel' : '#allergyfriendly', '#travelwithallergies'];
   let out = parts.join(' ');
   if (out.length + 1 + tags.join(' ').length <= 500) out += ` ${tags.join(' ')}`;
@@ -167,7 +212,7 @@ export function pinDescription(a) {
 // points at a missing file.
 export function buildPinterestFeed(articles, now = new Date(), renderedSlugs = new Set()) {
   const items = scheduledPins(articles, now).map((a) => {
-    const url = articleUrl(a);
+    const url = pinLink(a);
     const vertical = renderedSlugs.has(a.slug);
     const imgUrl = vertical ? `${SITE}/pins/${a.slug}.jpg` : a.hero_image_url;
     const img = xml(imgUrl);
