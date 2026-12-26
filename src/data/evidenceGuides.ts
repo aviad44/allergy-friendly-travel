@@ -21,6 +21,8 @@ export const EVIDENCE_GUIDE_SLUGS = new Set<string>([
   'food-allergy-dining-hong-kong',
   // Owner, 2026-12-26: Mildreds Camden's review names no allergen, 17 -> 16.
   'exploring-london-food-allergies-guide',
+  // Panama City pilot (2026-12-26): all 8 have a guest review naming gluten or an allergy.
+  'panama-city-gluten-free-food-allergy-restaurants',
 ]);
 
 export const usesEvidenceQuickAnswer = (slug: string | undefined | null) =>

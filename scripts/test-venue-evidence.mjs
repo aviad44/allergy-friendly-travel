@@ -66,6 +66,8 @@ const picks = [
     (r) => !r.evidence],
   ['The Bite SF (hand-checked: "fryer doesn’t have gluten in it" is good news)', ['Plenty of gluten free and vegan options.', 'Plenty of gluten free and vegan options. I have celiac and they wiped down the grill to make my kebab, plus the fryer doesn’t have gluten in it so celiac-safe fries!!'],
     (r) => r.primary.includes('I have celiac') && !r.warning && r.evidence && !labels(r.primary).some((l) => /problem|mixed/i.test(l))],
+  ['Cake Fit, Panama City (hand-checked: refused to show the ingredients)', ['Cake Fit also do great breakfasts. As I am gluten intolerant and on a strict nutrition plan for my training, I don\'t visit as often as I would like.', 'I asked today for a list of ingredients to make sure I’m not eating something that I don’t want to. They refused to disclose them. They just asked me if I had some allergies.'],
+    (r) => r.primary.startsWith('Cake Fit') && r.warning?.includes('refused to disclose') && r.evidence],
 ];
 for (const [name, texts, ok] of picks) {
   const r = pickReviews(texts);
