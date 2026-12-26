@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] New Year's Eve hub: go live and measure (2026-12-26)
+  - RATIONALE: owner noticed there was no New Year's Eve page. Google is unlikely to rank a new page before 31 Dec, so this year's visits come from the home page box (where most Facebook ad visitors land), the Christmas markets guide box, and posts the owner shares himself. The URL has no year so it can be refreshed next December.
+  - HOW-TO: page `src/pages/destinations/NewYearsEve.tsx`, cities and links `src/data/newYearsEveCities.ts` (every link is a published guide; no venue claims, no event dates or hours). Home box `src/components/home/SeasonalPromo.tsx` hides itself after 6 Jan 2027. Clicks: GA4 `guide_cta_click` with `placement` `nye_guide`, `home_seasonal` or the Christmas guide's placement, and `?ref=nye-guide-*` / `ref=home-nye` in page paths.
+  - DoD: page live and in the sitemap; after 6 Jan, visits and guide clicks noted here; next November, refresh the city list and request indexing.
+
 - [ ] Weekly GA4 report: restaurant website clicks (2026-12-26)
   - RATIONALE: pick the 6 restaurants for the $99 owner-profile test from real outbound clicks, not guesses.
   - HOW-TO: after the owner approves: merge, deploy `ga4-report` by hand, run Actions > GA4 report once. If the summary says "restaurant breakdown unavailable", register `restaurant_name` (event scope) in GA4 Admin > Custom definitions; the per-page count works without it, and names appear for clicks after registration only.

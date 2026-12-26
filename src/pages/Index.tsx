@@ -4,6 +4,7 @@ import { HOME_CONTENT } from "@/constants/home";
 import { HeroSection } from "@/components/hero/HeroSection";
 import { MetaManager } from "@/components/MetaManager";
 import { AllergyHotelsGuide } from "@/components/home/AllergyHotelsGuide";
+import { SeasonalPromo } from "@/components/home/SeasonalPromo";
 
 // Lazy load non-critical components
 const FeaturedDestinations = lazy(() => 
@@ -35,6 +36,9 @@ export default function Index() {
       
       {/* Hero loads immediately */}
       <HeroSection />
+
+      {/* Seasonal: New Year's Eve hub until 6 Jan 2027 */}
+      <SeasonalPromo />
       
       {/* Featured destinations */}
       <section className="py-10 sm:py-16 md:py-20 px-4 bg-gray-50 w-full">
