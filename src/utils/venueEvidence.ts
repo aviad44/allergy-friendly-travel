@@ -105,6 +105,13 @@ const HAND_CHECKED_GLUTEN_POSITIVE = new Set<string>([
   'Plenty of gluten free and vegan options. I have celiac and they wiped down the grill to make my kebab, plus the fryer doesn’t have gluten in it so celiac-safe fries!!',
 ]);
 
+// Reviews that report a problem in words the rules above don't catch. Same
+// exact-text matching.
+const HAND_CHECKED_WARNING = new Set<string>([
+  // Cake Fit, Panama City (2026-12-26): the shop refused to show the ingredients.
+  'I asked today for a list of ingredients to make sure I’m not eating something that I don’t want to. They refused to disclose them. They just asked me if I had some allergies.',
+]);
+
 type GlutenRead = { verdict: 'positive' | 'mixed' | 'negative' | 'mentioned' | 'none'; options: string[] };
 
 // The shared gluten classifier (same rule as /gluten-free-hotels/ and the
@@ -176,6 +183,10 @@ export function evidenceTags(excerpt: string | null | undefined): EvidenceTag[] 
       else if (hits.some((s) => HANDLED_RE.test(s))) tags.push({ label: 'Food allergy accommodated', tone: 'positive' });
       else tags.push({ label: 'Food allergy mentioned', tone: 'info' });
     }
+  }
+
+  if (HAND_CHECKED_WARNING.has(text)) {
+    return [{ label: 'Guest reported a problem: read the review', tone: 'warning' }];
   }
 
   if (sentences.some((x) => UNWELL_RE.test(x.replace(PRAISE_NEGATION_RE, ''))) && !tags.some((t) => t.tone === 'warning')) {
