@@ -24,6 +24,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - HOW-TO: page `src/pages/destinations/NewYearsEve.tsx`, cities and links `src/data/newYearsEveCities.ts` (every link is a published guide; no venue claims, no event dates or hours). Home box `src/components/home/SeasonalPromo.tsx` hides itself after 6 Jan 2027. Clicks: GA4 `guide_cta_click` with `placement` `nye_guide`, `home_seasonal` or the Christmas guide's placement, and `?ref=nye-guide-*` / `ref=home-nye` in page paths.
   - DoD: page live and in the sitemap; after 6 Jan, visits and guide clicks noted here; next November, refresh the city list and request indexing.
 
+- [ ] Weekly GA4 report: restaurant website clicks (2026-12-26)
+  - RATIONALE: pick the 6 restaurants for the $99 owner-profile test from real outbound clicks, not guesses.
+  - HOW-TO: after the owner approves: merge, deploy `ga4-report` by hand, run Actions > GA4 report once. If the summary says "restaurant breakdown unavailable", register `restaurant_name` (event scope) in GA4 Admin > Custom definitions; the per-page count works without it, and names appear for clicks after registration only.
+  - DoD: `pipeline_log` ga4_report summary lists restaurants with click counts.
 - [ ] Panama City pilot: publish the restaurant guide, find hotel evidence (2026-12-26)
   - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
   - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.
