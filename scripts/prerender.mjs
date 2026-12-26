@@ -16,7 +16,7 @@ import { createClient } from '@supabase/supabase-js';
 import { STATIC_PATHS } from '../netlify/functions/sitemap.cjs';
 import { buildLlmsTxt } from './llms-txt.mjs';
 import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } from './hotels-feed.mjs';
-import { buildPinterestFeed, scheduledPins, allergenLabels } from './pinterest-feed.mjs';
+import { buildPinterestFeed, scheduledPins, allergenLabels, pinHeadline } from './pinterest-feed.mjs';
 import { renderPins } from './pin-image.mjs';
 
 const DIST = path.resolve('dist');
@@ -140,7 +140,7 @@ async function writePinterestFeed(browser, articles) {
     const now = new Date();
     const due = scheduledPins(articles, now);
     const rendered = browser
-      ? await renderPins(browser, due, path.join(DIST, 'pins'), allergenLabels, { writeFile, mkdir, join: path.join })
+      ? await renderPins(browser, due.map((a) => ({ ...a, title: pinHeadline(a) })), path.join(DIST, 'pins'), allergenLabels, { writeFile, mkdir, join: path.join })
       : new Set();
     await writeFile(path.join(DIST, 'pinterest-feed.xml'), buildPinterestFeed(articles, now, rendered));
     console.log(`[prerender] pinterest-feed.xml: ${due.length} pins this week, ${rendered.size} vertical images`);
