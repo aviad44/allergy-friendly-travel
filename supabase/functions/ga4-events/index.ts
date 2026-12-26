@@ -7,13 +7,56 @@
 // `realtime` covers the last 30 minutes. The realtime API cannot read
 // event-scoped custom dimensions, so page_source/form only appear in `today`,
 // which GA4 fills in with a delay of some hours.
+//
+// `kit` lists the newest confirmed trip pack signups with the tags Kit really
+// has on them, next to the ones we expect. Never returns an email address.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { JWT } from "npm:google-auth-library@9";
 
 const EVENTS = ["trip_pack_view", "trip_pack_signup", "trip_pack_download", "email_signup"];
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+async function kitTags() {
+  const key = Deno.env.get("KIT_API_KEY");
+  if (!key) return { error: "KIT_API_KEY not configured" };
+  const get = async (path: string) => {
+    const res = await fetch(`https://api.kit.com/v4${path}`, { headers: { "X-Kit-Api-Key": key, Accept: "application/json" } });
+    // Status only: a Kit error body or URL could carry the address.
+    if (!res.ok) throw new Error(`Kit HTTP ${res.status}`);
+    return await res.json();
+  };
+  try {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data, error } = await db
+      .from("newsletter_subscribers")
+      .select("email, trip_pack_source, trip_pack_sent_at")
+      .eq("status", "confirmed")
+      .not("trip_pack_source", "is", null)
+      .order("trip_pack_sent_at", { ascending: false, nullsFirst: false })
+      .limit(5);
+    if (error) return { error: "database read failed" };
+    const out = [];
+    for (const row of data ?? []) {
+      const found = await get(`/subscribers?email_address=${encodeURIComponent(row.email)}&status=all`);
+      const sub = found.subscribers?.[0];
+      const tags = sub ? (await get(`/subscribers/${sub.id}/tags`)).tags ?? [] : [];
+      out.push({
+        packSentAt: row.trip_pack_sent_at,
+        expected: ["london-trip-pack", row.trip_pack_source],
+        inKit: !!sub,
+        state: sub?.state ?? null,
+        tags: tags.map((t: { name: string; tagged_at?: string }) => ({ name: t.name, taggedAt: t.tagged_at ?? null })),
+      });
+    }
+    return out;
+  } catch (e) {
+    // A network error's message can contain the URL, and with it the address.
+    return { error: e instanceof Error && e.message.startsWith("Kit HTTP") ? e.message : "Kit check failed" };
+  }
+}
 
 serve(async (req) => {
   const secret = Deno.env.get("CRON_SHARED_SECRET");
@@ -52,12 +95,13 @@ serve(async (req) => {
     };
 
     const today = { dateRanges: [{ startDate: "today", endDate: "today" }] };
-    const [realtime, byPageSource, byForm] = await Promise.all([
+    const [realtime, byPageSource, byForm, kit] = await Promise.all([
       query("runRealtimeReport", ["eventName", "minutesAgo"]),
       query("runReport", ["eventName", "customEvent:page_source"], today),
       query("runReport", ["eventName", "customEvent:form"], today),
+      kitTags(),
     ]);
-    return json({ checkedAt: new Date().toISOString(), realtime, today: { byPageSource, byForm } });
+    return json({ checkedAt: new Date().toISOString(), realtime, today: { byPageSource, byForm }, kit });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "failed" }, 500);
   }
