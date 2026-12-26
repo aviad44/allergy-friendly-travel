@@ -128,7 +128,7 @@ values ('690ae003-7f37-5264-9698-0f3da7b0b6b8', 'Panama City Gluten-Free and Foo
 Everything here comes from guest reviews on Google, quoted as written. A review is one person's visit, not a safety guarantee, so confirm your allergy directly with the restaurant before you order.
 
 ## Celikateses
-Celikateses is on Calle 8a Oeste in Casco Antiguo, the old town. One guest who has been "100% gluten free since 2019" wrote about being "free to order anything off the menu." Another called it a gluten-free cafe with pizzas, salads, cakes, cookies and burgers. A third mentioned "lots of dairy free options." None of these reviews describes how the kitchen handles other allergens, so ask about nuts and eggs.
+Celikateses is on Calle 8a Oeste in Casco Antiguo, the old town. One guest who has been "100% gluten free since 2019" wrote about being "free to order anything off the menu." Another called it a gluten-free cafe with pizzas, salads, cakes, cookies and burgers. A third mentioned "lots of dairy free options." These are descriptions of the menu. No review here describes how the kitchen works, so ask about cross-contact and about nuts and eggs.
 
 ## AVOCAT Organic Deli
 The city branch is on Calle 69 Este in San Francisco. One guest described it as "one of few places that offered everything gluten free," in a review about four years old. A more recent one recommends it "if you're looking for dedicated gluten free." Ask whether that is still true of the whole menu.
@@ -140,7 +140,7 @@ Vegano-O-No is a vegan restaurant in Galerías Marbella. One guest wrote that "e
 Tokyo Station is on Calle Punta Chiriquí. One guest described "100% gluten free food" and recommended it for celiac diners. Another wrote that "our whole meal was gluten free." Both reviews are two to three years old, and we could not confirm the claim on the restaurant's own site. Check that the kitchen still works this way, and ask about the soy sauce.
 
 ## Sano Pecado
-Sano Pecado is a bakery on Avenida Belisario Porras, opposite Parque Omar. One guest, writing in Spanish, said that being gluten-free "doesn't mean it won't taste good" and that "gluten-free is the brand." That is a short remark, not a report about the kitchen: it doesn't mention coeliac disease, and it did not say whether equipment is shared with other products. Ask about both.
+Sano Pecado is a bakery on Avenida Belisario Porras, opposite Parque Omar. The only evidence we have is one guest's remark, translated from Spanish: "Just because something is gluten-free doesn't mean it won't taste good." The review did not say whether everything sold here is gluten-free, and it doesn't mention coeliac disease or shared equipment. Ask before you buy.
 
 ## Mahalo Cocina y Jardin
 Mahalo is at Las Clementinas Hotel on Calle 11 Este, in the old town. A guest who ate here twice wrote that staff "were very accommodating of allergies." The review doesn't name the allergen. **Ask about the fryer:** a separate public report from a gluten-free diner says it is shared.
@@ -149,7 +149,7 @@ Mahalo is at Las Clementinas Hotel on Calle 11 Este, in the old town. A guest wh
 Jero is in Sunset Strip Plaza on Vía Israel. One guest came with "two party members with allergies" and wrote that staff "made it so special and easy." Another mentioned "a ton of gluten free options," plus dairy-free items. This is a bakery that also sells regular pastries, so ask how the gluten-free ones are kept apart.
 
 ## Cake Fit Pastelería Saludable
-Cake Fit is in Plaza 74 on Calle 74 Este. **Read both reviews before you go.** A guest who is gluten intolerant likes the breakfasts, but the review did not say which items are gluten-free. Another guest asked for the ingredient list and wrote that staff "refused to disclose them" and only asked about allergies. If you can't see the ingredients of a cake, don't rely on its name or on this listing.
+Cake Fit is in Plaza 74 on Calle 74 Este. **Read both reviews before you go.** A guest who is gluten intolerant likes the breakfasts, but writes that they don't visit often. The review did not say which items are gluten-free, or whether any are. Another guest asked for the ingredient list and wrote that staff "refused to disclose them" and only asked about allergies. If you can't see the ingredients of a cake, don't rely on its name or on this listing.
 
 ## Questions to ask in Panama City
 - **Is the whole kitchen gluten-free, or only some dishes?** Several reviews here say "everything," but menus change.
@@ -166,7 +166,7 @@ Mahalo Cocina y Jardin and Jero Specialty Coffee & Boulangerie. Neither review n
 
 ### Is a restaurant in this guide right for my allergy?
 No listing is a safety guarantee. Each of the eight places is here because a guest review mentions gluten-free food or a food allergy. Confirm your own allergen before you order.$body$,
-  array['27dd4aae-f2fa-5db3-bb43-5b241a3eec6d', 'de3bba4e-5f22-5a0b-ac4a-7c46047b70fa', 'f6788d10-c595-5751-92fe-2769b82a3d35', 'a7faa1af-5e42-5283-9171-05d873b684b4', '206e5265-99f2-56f7-a3a0-daf4898fb41a', '7d203a57-8bcf-509a-a350-66465bf3afc6', 'c6d69125-8da2-5b09-876b-83feb611830a', '44c04ed3-3b67-5d4a-a8e1-bd00abd5d018']::uuid[], 773, 'pending_review', true, 'restaurant',
+  array['27dd4aae-f2fa-5db3-bb43-5b241a3eec6d', 'de3bba4e-5f22-5a0b-ac4a-7c46047b70fa', 'f6788d10-c595-5751-92fe-2769b82a3d35', 'a7faa1af-5e42-5283-9171-05d873b684b4', '206e5265-99f2-56f7-a3a0-daf4898fb41a', '7d203a57-8bcf-509a-a350-66465bf3afc6', 'c6d69125-8da2-5b09-876b-83feb611830a', '44c04ed3-3b67-5d4a-a8e1-bd00abd5d018']::uuid[], 784, 'pending_review', true, 'restaurant',
   'Panama City: what guests say about gluten-free food',
   'What guests at eight Panama City restaurants reported about gluten-free food and food allergies, including one warning about undisclosed ingredients.')
 on conflict (slug) do update set content_markdown = excluded.content_markdown, title = excluded.title,
