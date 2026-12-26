@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Panama City pilot: publish the restaurant guide, find hotel evidence (2026-12-26)
+  - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
+  - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.
+  - DoD: page, at-a-glance table, JSON-LD, `/gluten-free/`, `/restaurants/` and `llms.txt` all say 8; a hotel guide only with 3+ hotels that have a guest review.
 - [ ] Remove "safe" claims in our own voice from the hand-written city pages and the published guides (2026-12-26)
   - RATIONALE: owner's rule: listings are evidence, never a safety promise. The shared wording was fixed with the London trip pack.
   - HOW-TO: titles/descriptions in `src/pages/destinations/` (AbuDhabi, Athens, AyiaNapa, Barcelona, Crete, Cyprus, London, Madrid, Portugal, Rome, Stockholm, SwissAlps, Thailand, Tokyo, Toronto, Turkey, Tuscany; tag "Allergy-Safe" in `translations.ts`), body text in `src/data/destination-*.ts` (abu-dhabi, amsterdam, athens, barcelona, crete, cyprus, eilat, italy, london, madrid, paris, rhodes, rome, swiss-alps, tokyo, toronto, tuscany, warm-winter), and `seo_articles` (146 of 168 published guides contain "safe", 69 of them in the title or meta description; some of it is guests' words, so check each against its reviews). Phrases a traveler says ("Is this safe for me?") stay.
