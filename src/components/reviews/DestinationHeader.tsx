@@ -26,7 +26,7 @@ export const DestinationHeader = ({ destinationName, isLondon, description, subt
             {description || `Best Allergy-Friendly Hotels in ${destinationName}`}
           </h1>
           <h2 className="text-base sm:text-lg md:text-xl font-display text-muted-foreground">
-            {subtitle || "Safe Accommodations for Food Allergies"}
+            {subtitle || "Hotels for Travelers with Food Allergies"}
           </h2>
         </>
       )}

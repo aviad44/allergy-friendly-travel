@@ -12,7 +12,7 @@ const FEATURED_DESTINATIONS = [
     name: "London",
     country: "United Kingdom",
     image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80",
-    description: "Experience safe dining in Britain's capital",
+    description: "Hotels and restaurants in Britain's capital",
     commonAllergies: ["Dairy", "Seafood"],
     href: "/destinations/london/",
     destId: "london"

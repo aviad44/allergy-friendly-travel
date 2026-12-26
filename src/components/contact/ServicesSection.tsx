@@ -35,7 +35,7 @@ export function ServicesSection() {
               <Clock className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-semibold">Travel Planning</h3>
-            <p className="text-muted-foreground text-sm">Get assistance with creating allergy-friendly itineraries and finding safe dining options.</p>
+            <p className="text-muted-foreground text-sm">Get assistance with creating allergy-friendly itineraries and finding places to eat.</p>
           </div>
         </div>
         

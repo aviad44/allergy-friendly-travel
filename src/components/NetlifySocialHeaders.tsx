@@ -90,7 +90,7 @@ export const NetlifySocialHeaders = () => {
         if (!ogTitle) {
           const emergencyOgTitle = document.createElement("meta");
           emergencyOgTitle.setAttribute("property", "og:title");
-          emergencyOgTitle.setAttribute("content", "Allergy-Free Travel – Safe Hotels for Dietary Restrictions");
+          emergencyOgTitle.setAttribute("content", "Allergy-Free Travel – Hotels for Dietary Restrictions");
           document.head.appendChild(emergencyOgTitle);
           console.log("EMERGENCY: Added missing og:title tag");
         }

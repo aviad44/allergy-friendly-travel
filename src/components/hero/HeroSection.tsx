@@ -47,7 +47,7 @@ export const HeroSection = () => {
             </h1>
             
             <p className="text-sm sm:text-base md:text-lg lg:text-xl mb-6 sm:mb-8 text-white font-medium drop-shadow-md mx-auto max-w-full sm:max-w-xl">
-              Travel safely with food allergies
+              Read what guests with food allergies reported
             </p>
             
             <div className="transform transition-all duration-300 hover:scale-[1.02] w-full">

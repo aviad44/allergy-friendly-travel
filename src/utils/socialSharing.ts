@@ -57,7 +57,7 @@ export const preloadDefaultImage = () => {
 // Function to update Open Graph meta tags - useful for dynamic content changes
 export const updateMetaTags = (
   imageUrl: string, 
-  title: string = "Allergy-Friendly Travel Guide | Safe Hotels & Tips for Dietary Restrictions",
+  title: string = "Allergy-Friendly Travel Guide | Hotels & Tips for Dietary Restrictions",
   description: string = "Your #1 resource for allergy-friendly hotels, restaurants and travel guides. Find accommodations that cater to food allergies, gluten-free, dairy-free and more."
 ) => {
   // Ensure image URL is absolute

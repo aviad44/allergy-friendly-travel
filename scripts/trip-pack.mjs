@@ -1,17 +1,21 @@
 // Builds the free London trip pack (dist/downloads/london-trip-pack.pdf) at
 // deploy time, called from prerender.mjs with its already-running browser.
 //
-// Every hotel and restaurant name, address and guest quote is copied from the
-// two rendered London guides, so the pack can't say anything the guides don't.
-// Which places go in is the hand-picked list in src/data/tripPackLondon.json.
+// No review text goes into the PDF (owner, 2026-12-26: Google Maps Platform
+// Terms 3.2.3 don't allow exporting it), and no street addresses or ratings.
+// Each place in src/data/tripPackLondon.json has a summary in our own words and
+// a link to the London guide that quotes the guest. The build checks every
+// place against the two rendered guides: still listed, still showing the review
+// the summary was written from, and no wording copied from that review.
 //
 // No affiliate links here (owner, 2026-12-26: partner terms for links inside a
 // PDF are unverified). The pack links to the guides, where the disclosure is.
 //
-// If a new pack can't be built (a picked place left its guide, a page
+// If a new pack can't be built (a place or its review changed on a guide, a page
 // overflowed, a guide didn't render), the PDF that is live now is shipped
 // again and the run shows an error annotation. The build fails only when
 // there is no live PDF to fall back on, so the download link never breaks.
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -40,58 +44,81 @@ const link = (route, label) => `<a href="${esc(siteUrl(route))}">${esc(label)}</
 const chunk = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
+/** Identifies the review a summary was written from, without storing its text. */
+export const reviewHash = (text) =>
+  createHash('sha256').update(text.split(/\s+/).filter(Boolean).join(' ')).digest('hex').slice(0, 12);
+
+// This many words in a row shared with the review counts as copying it.
+const COPIED_WORDS = 5;
+const words = (text) => text.toLowerCase().replace(/[’']/g, '').match(/[\p{L}\p{N}]+/gu) || [];
+
+/** The first run of COPIED_WORDS words that `text` shares with `review`, or null. */
+export function copiedPhrase(text, review) {
+  const own = words(text);
+  const source = ` ${words(review).join(' ')} `;
+  for (let i = 0; i + COPIED_WORDS <= own.length; i++) {
+    const phrase = own.slice(i, i + COPIED_WORDS).join(' ');
+    if (source.includes(` ${phrase} `)) return phrase;
+  }
+  return null;
+}
+
 /**
- * The picked places with the guides' own name, address and quote. Throws when
- * a pick isn't on its guide, has no quote, or its quote isn't on a card there.
+ * The picked places, checked against the rows of the rendered guides. Throws
+ * when a pick isn't on its guide, the guide shows another review than the one
+ * summarized, or the summary copies the review.
  */
 export function selectPlaces(picks, hotelRows, restaurantRows) {
-  const find = (rows, name, guide) => {
-    const row = rows.find((r) => r.name === name);
-    if (!row) throw new Error(`"${name}" is not on the London ${guide} guide`);
-    if (!row.excerpt) throw new Error(`"${name}" has no guest quote on the London ${guide} guide`);
-    if (!row.onCard) throw new Error(`the quote for "${name}" is not shown on its card`);
-    return { name: row.name, address: row.address, quote: row.excerpt, warning: row.warningExcerpt || '' };
+  const check = (rows, pick, guide) => {
+    const row = rows.find((r) => r.name === pick.name);
+    if (!row) throw new Error(`"${pick.name}" is not on the London ${guide} guide`);
+    if (!row.excerpt || !row.onCard) throw new Error(`"${pick.name}" has no guest review on the London ${guide} guide`);
+    if (reviewHash(row.excerpt) !== pick.reviewHash) {
+      throw new Error(`the review for "${pick.name}" changed: reread it, then update its summary and reviewHash (now ${reviewHash(row.excerpt)})`);
+    }
+    const copied = copiedPhrase(pick.summary, row.excerpt);
+    if (copied) throw new Error(`the summary for "${pick.name}" copies the review: "${copied}"`);
+    const { reviewHash: _, ...place } = pick;
+    return { ...place, warning: Boolean(row.warningExcerpt) };
   };
   return {
-    hotels: picks.hotels.map((h) => ({ ...find(hotelRows, h.name, 'hotel'), question: h.question })),
-    restaurants: picks.restaurants.map((r) => ({
-      ...find(restaurantRows, r.name, 'restaurant'),
-      ...(r.note ? { note: r.note } : {}),
-    })),
+    hotels: picks.hotels.map((p) => check(hotelRows, p, 'hotel')),
+    restaurants: picks.restaurants.map((p) => check(restaurantRows, p, 'restaurant')),
   };
 }
 
-function placeHtml(place) {
+function placeHtml(place, guideRoute) {
   return `<article class="place">
   <h3>${esc(place.name)}</h3>
-  <p class="address">${esc(place.address)}</p>
-  <blockquote>"${esc(place.quote)}"</blockquote>
-  ${place.warning ? `<p class="warning">Another guest reported a problem: <span class="quote">"${esc(place.warning)}"</span></p>` : ''}
+  <p class="area">${esc(place.area)}</p>
+  <p>${esc(place.summary)}</p>
+  ${place.warning ? '<p class="warning">Another guest reported a problem. Read that review on the guide before you decide.</p>' : ''}
   ${place.question ? `<p class="ask"><b>Ask:</b> ${esc(place.question)}</p>` : ''}
   ${place.note ? `<p class="note">${esc(place.note)}</p>` : ''}
+  <p class="source">${link(guideRoute, "Read the guest's own words on the guide")}</p>
 </article>`;
 }
 
-const listPages = (places, size, title, intro) =>
+const listPages = (places, size, title, guideRoute, intro) =>
   chunk(places, size).map((group, i) => `<h2>${esc(title)}${i > 0 ? ' <small>continued</small>' : ''}</h2>
 ${i === 0 ? `<p class="lead">${intro}</p>` : ''}
-${group.map(placeHtml).join('\n')}`);
+${group.map((place) => placeHtml(place, guideRoute)).join('\n')}`);
 
 export function packHtml({ hotels, restaurants, airlineCount, date }) {
   const updated = date.toLocaleDateString('en-GB', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   });
-  const hotelPages = listPages(hotels, HOTELS_PER_PAGE, 'Hotels',
-    `Each quote is one guest's Google review, copied from our ${link(HOTEL_GUIDE_ROUTE, 'London hotel guide')}. Under it is a question worth asking that hotel.`);
-  const restaurantPages = listPages(restaurants, RESTAURANTS_PER_PAGE, 'Restaurants',
-    `Each quote is one guest's Google review, copied from our ${link(RESTAURANT_GUIDE_ROUTE, 'London restaurant guide')}.`);
+  const hotelPages = listPages(hotels, HOTELS_PER_PAGE, 'Hotels', HOTEL_GUIDE_ROUTE,
+    'What one guest reported about each hotel, summed up by us, and a question worth asking before you book.');
+  const restaurantPages = listPages(restaurants, RESTAURANTS_PER_PAGE, 'Restaurants', RESTAURANT_GUIDE_ROUTE,
+    'What one guest reported about each restaurant, summed up by us.');
   const templatesPage = 2 + hotelPages.length + restaurantPages.length + 2;
 
   const pages = [
     `<div class="cover">
   <p class="brand">Allergy-Free Travel</p>
   <h1>London trip pack</h1>
-  <p class="sub">${hotels.length} hotels and ${restaurants.length} restaurants, in the words of guests who ate there. For travelers with food allergies or coeliac disease.</p>
+  <p class="sub">${hotels.length} hotels and ${restaurants.length} restaurants, with what guests reported about eating there. For travelers with food allergies or coeliac disease.</p>
   <p class="updated">Updated ${esc(updated)}</p>
   <p class="story">I'm Aviad. My child has life-threatening allergies to peanuts and tree nuts, and I built this site because every trip meant hours of checking where we could stay.</p>
   <p class="safety"><b>Please read this first.</b> This pack is based on what individual guests reported. It is not a safety guarantee. Kitchens, menus and staff change. Confirm your allergens directly with each hotel and restaurant before you book and again when you arrive.</p>
@@ -104,9 +131,9 @@ export function packHtml({ hotels, restaurants, airlineCount, date }) {
   <li><b>Judge the answer.</b> A useful reply says what they do in the kitchen and who to speak to. If it's vague, ask again or choose somewhere else.</li>
   <li><b>Ask again when you arrive.</b> The person who answered your email may not be the one cooking.</li>
 </ol>
-<h3 class="gap">About the quotes</h3>
-<p>They are Google reviews written by guests, copied word for word from our London guides on ${esc(updated)}. We only store short excerpts, so the full review on Google may say more. A quote that ends in "..." was cut there.</p>
-<p>The guides list more places than this pack does. We left out the ones where the quote was too short or too general to help you decide.</p>
+<h3 class="gap">About the guest reports</h3>
+<p>Each one sums up a single guest's public review in our own words. We checked them against our London guides on ${esc(updated)}. The link under each place opens the guide, where you can read what the guest wrote. We only store short excerpts, so the full review may say more.</p>
+<p>The guides list more places than this pack does. We left out the ones where the review was too short or too general to help you decide.</p>
 <p class="links">${link(HOTEL_GUIDE_ROUTE, 'All London hotels')}<br>${link(RESTAURANT_GUIDE_ROUTE, 'All London restaurants')}</p>`,
 
     ...hotelPages,
@@ -156,8 +183,8 @@ export function packHtml({ hotels, restaurants, airlineCount, date }) {
 
     `<h2>More for your trip</h2>
 <dl class="more">
-  <dt>${link(HOTEL_GUIDE_ROUTE, 'London hotel guide')}</dt><dd>Every London hotel we list, with its quote and booking link.</dd>
-  <dt>${link(RESTAURANT_GUIDE_ROUTE, 'London restaurant guide')}</dt><dd>Every London restaurant we list, with its quote and website.</dd>
+  <dt>${link(HOTEL_GUIDE_ROUTE, 'London hotel guide')}</dt><dd>Every London hotel we list, with the guest's quote and a booking link.</dd>
+  <dt>${link(RESTAURANT_GUIDE_ROUTE, 'London restaurant guide')}</dt><dd>Every London restaurant we list, with the guest's quote and its website.</dd>
   <dt>${link('/gluten-free', 'Gluten-free travel')}</dt><dd>Our gluten-free guides in one place, for London and other cities.</dd>
   <dt>${link('/destinations/airlines', 'Airline allergy policies')}</dt><dd>${airlineCount} airlines compared, for the flight there.</dd>
   <dt><a href="${WHATSAPP_URL}">Our WhatsApp channel</a></dt><dd>New guides as they come out.</dd>
@@ -200,12 +227,11 @@ export function packHtml({ hotels, restaurants, airlineCount, date }) {
   .safety{border-radius:3mm;padding:5mm 6mm;background:#fef3c7}
   .safety.end{margin-top:10mm;background:#f0fdfa}
   .place{padding:3.6mm 0;border-top:.3mm solid #d1d5db}
-  .place .address{font-size:9.5pt;color:#6b7280;margin-bottom:1.5mm}
-  .place blockquote,.place .quote{white-space:pre-line}
-  .place blockquote{border-left:.8mm solid #14b8a6;padding-left:4mm;font-size:11.5pt}
+  .place .area{font-size:9.5pt;color:#6b7280;margin-bottom:1mm}
+  .place .source{font-size:9.5pt;margin-top:1.5mm}
   .place p+p{margin-top:0}
-  .place .ask{margin-top:2.5mm;font-size:11.5pt}
-  .place .warning{margin-top:2mm;font-size:11.5pt;color:#92400e}
+  .place .ask{margin-top:2mm}
+  .place .warning{margin-top:2mm;color:#92400e}
   .note{font-size:9.5pt;color:#6b7280;margin-top:1.5mm!important}
   .steps{padding-left:7mm}.steps li{margin-bottom:4mm;padding-left:1mm}
   .links{margin-top:6mm!important;line-height:1.9}

@@ -43,7 +43,7 @@ export const Footer = () => {
               {HOME_CONTENT.navigation.brand}
             </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Helping travelers with allergies and dietary restrictions find safe accommodations worldwide.
+              Helping travelers with allergies and dietary restrictions find places to stay and eat, with real guest reviews.
             </p>
             <p className="text-sm text-muted-foreground" itemProp="copyrightNotice">
               © {currentYear} {HOME_CONTENT.navigation.brand}. All rights reserved by <span itemProp="author" itemScope itemType="https://schema.org/Organization"><span itemProp="name">Allergy-Free Travel Team</span></span>

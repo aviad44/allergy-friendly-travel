@@ -63,7 +63,7 @@ export function TripPackOffer({ page, placement }: TripPackOfferProps) {
             </h2>
             <ul className="list-disc pl-5 text-sm text-foreground space-y-1 mb-4">
               <li>
-                {TRIP_PACK_COUNTS.hotels} hotels and {TRIP_PACK_COUNTS.restaurants} restaurants, with what guests wrote
+                {TRIP_PACK_COUNTS.hotels} hotels and {TRIP_PACK_COUNTS.restaurants} restaurants, with what guests reported
               </li>
               <li>A question to ask each hotel, and an email you can copy and send</li>
               <li>A checklist to go through before you travel</li>

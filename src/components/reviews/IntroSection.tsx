@@ -33,7 +33,7 @@ export const IntroSection = ({ intro, destinationName, isLondon }: IntroSectionP
         <CalendarPlus className="mr-2 h-5 w-5 text-primary/80" aria-hidden="true" />
         {isLondon 
           ? "Best Allergy-Friendly Hotels in London for Your Next Trip" 
-          : `Allergy-Safe Accommodations in ${destinationName}`}
+          : `Allergy-Friendly Accommodations in ${destinationName}`}
       </h2>
       <div className="prose prose-sm max-w-none">
         {renderIntro()}

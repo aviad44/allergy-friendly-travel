@@ -9,9 +9,9 @@ interface TravelTipsProps {
 export const TravelTips = ({ tips }: TravelTipsProps) => {
   const defaultTips = [
     "Contact the hotel in advance – Confirm their ability to accommodate your allergies before arrival.",
-    "Request a mini fridge – Helps store safe food options if needed.",
+    "Request a mini fridge – Helps store your own food if needed.",
     "Use an allergy translation card – Essential for restaurants and cafes if you don't speak the local language.",
-    "Check nearby allergy-friendly restaurants – Many hotels have partnerships with safe dining spots."
+    "Check nearby allergy-friendly restaurants – Ask the hotel which ones other guests with allergies have used."
   ];
 
   const tipsToShow = tips || defaultTips;
@@ -19,7 +19,7 @@ export const TravelTips = ({ tips }: TravelTipsProps) => {
   return (
     <Card className="mt-12">
       <CardHeader>
-        <CardTitle className="text-2xl font-display">Final Tips for an Allergy-Safe Stay</CardTitle>
+        <CardTitle className="text-2xl font-display">Final Tips for Your Stay</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="space-y-4">
