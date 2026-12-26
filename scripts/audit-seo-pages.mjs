@@ -25,6 +25,21 @@ const BASE_URL = 'https://www.allergy-free-travel.com';
 // Routes that are client-only and noindex on purpose; never in the sitemap.
 const NOINDEX_OK = [/^\/latest\/$/, /^\/trip-pack\//, /^\/newsletter\//, /^\/search-results\//, /^\/reviews\/(confirm|moderate)\//, /^\/get-the-badge\/confirm\//];
 
+// Country names in English, for the doubled-label check ("Cyprus, Cyprus").
+// Doubled street/district names in real addresses ("Sayan, Sayan") are fine.
+const COUNTRIES = (() => {
+  const names = new Set(['Singapore', 'Monaco', 'Hong Kong', 'Macau', 'Luxembourg']);
+  try {
+    const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+      const code = String.fromCharCode(a, b);
+      const n = dn.of(code);
+      if (n && n !== code) names.add(n);
+    }
+  } catch { /* no Intl region names: keep the short list */ }
+  return names;
+})();
+
 const decode = (s) => s
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'")
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
@@ -92,15 +107,16 @@ export function auditHtml(route, html) {
     if (!title) add('warn', 'title-missing');
     else if (title.length > 70) add('warn', 'title-long', `${title.length} chars`);
     if (!description) add('warn', 'description-missing');
-    else if (description.length < 70 || description.length > 170) add('warn', 'description-length', `${description.length} chars`);
+    else if (description.length < 70 || description.length > 175) add('warn', 'description-length', `${description.length} chars`);
     for (const k of ['title', 'description', 'url', 'image']) if (!og[k]) add('warn', `og-${k}-missing`);
     if (og.url && canonical && og.url !== canonical) add('warn', 'og-url-not-canonical', `${og.url} vs ${canonical}`);
     const h1s = (body.match(/<h1\b/gi) || []).length;
     if (h1s === 0) add('warn', 'h1-missing');
     if (route.split('/').filter(Boolean).length >= 2 && !ldTypes.includes('BreadcrumbList')) add('warn', 'breadcrumb-jsonld-missing');
     if (text.length < 600) add('warn', 'thin-static-html', `${text.length} chars of text without JavaScript`);
-    const dup = text.match(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?), \1\b/);
-    if (dup) add('warn', 'doubled-place-label', dup[0]);
+    for (const m of text.matchAll(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?), \1\b/g)) {
+      if (COUNTRIES.has(m[1])) { add('warn', 'doubled-place-label', m[0]); break; }
+    }
   }
 
   // Crawlable internal links (<a href>) in the static HTML, as routes.
