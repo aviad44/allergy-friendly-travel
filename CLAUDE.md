@@ -59,14 +59,45 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   - `COST_PER_CALL_ILS = 0.0342` in all five, calibrated from a real GCP
     invoice — raise/lower history is in each function's own comment.
 
-  Tripadvisor (`tripadvisor-reviews`, `discover-city-tripadvisor`,
-  `content-pipeline`'s TA path, one shared ceiling, separate from the
-  Google ceiling above since the user's 2026-11-29 policy addressed only
-  Google): ₪180/month as of the 2026-10-18 raise, list-price estimate (not
-  yet invoice-calibrated — check Tripadvisor's Billing page periodically
-  and recalibrate `TRIPADVISOR_COST_PER_CALL_ILS` the same way Google's
-  was). All of these guards fail *closed* (block the live call) if spend
-  can't be verified.
+  **Tripadvisor is cancelled — no longer a live budget to track.** The
+  user closed the Tripadvisor billing account (2026-12-20: "סגרתי את
+  התשלום לטריפ אדוייזר, זה לא משתלם"; confirmed again 2026-12-27:
+  "Trip advisor כבר לא רלוונטי"). `tripadvisor_cache` growth went to zero
+  on 2026-12-12 and has stayed at zero every week since, confirming no
+  calls are succeeding. The ₪180/month ceiling
+  (`tripadvisor-reviews`/`discover-city-tripadvisor`/`content-pipeline`'s
+  TA path) is left in the code as-is — all three already fail non-fatally
+  if `TRIPADVISOR_API_KEY` is missing/invalid, so there's no live risk —
+  but it is **not** something the weekly health check needs to compute or
+  flag going forward, and it is not an active part of the budget policy
+  above. Don't re-raise it or treat its drift from invoice pricing as an
+  open task. If the user later asks for the dead code to be stripped out
+  of those three functions, that's a separate, explicit ask — not implied
+  by this note.
+
+  **⚠️ Live-vs-git drift found 2026-12-27, still unresolved as of this
+  writing — read before trusting the ₪120/₪50 numbers above.** The
+  deployed `hotel-search` (v103) and `restaurants-search` (v107) do NOT
+  match this repo: both were overwritten at the exact same timestamp,
+  2026-12-19 08:16:29 UTC, with an old pre-policy version carrying
+  `MONTHLY_BUDGET_ILS = 450` and the Oct-2026 comment history (₪250 then
+  ₪450), not the ₪120 this repo's `git log` shows. Same moment,
+  `content-pipeline`'s *live* code (also not in git) gained a
+  `MONTHLY_BUDGET_OVERRIDES` entry — `{'2026-12': 170}` — with a comment
+  citing "owner approved 2026-12-19 on a decision card," language that
+  matches Lovable's own UI, not this session. Likely explanation: Lovable
+  redeployed its own stale/edited copies of these functions, independently
+  of this repo's git history, undoing the 2026-11-29/2026-12-13 rebalance
+  on the two live-search functions while separately raising
+  content-pipeline's December ceiling. Net effect: live search is in no
+  danger this month (shared total ₪154.79 vs. an effective ~₪405 trip
+  point under the live ₪450), so the repeated search-blocking from early
+  December has not recurred — but the ₪120/₪50 split documented above is
+  presently fiction in production, and nobody authorized it through this
+  session. Needs the user to say whether to (a) leave the live ₪450/₪170
+  as the new real policy and update this file + git to match, or (b)
+  redeploy this repo's ₪120/₪50 version over it. Don't deploy either
+  direction without that answer.
 - **Every new table needs RLS enabled at creation time**, not after the
   fact — `tripadvisor_cache` shipped without it and sat publicly
   writable/deletable for days until Supabase's own security advisor caught
