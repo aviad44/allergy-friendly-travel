@@ -111,7 +111,8 @@ export function scheduledPins(articles, now = new Date(), campaigns = PIN_CAMPAI
   const isNew = (a) => Date.parse(a.published_at) >= launch;
   const older = list
     .filter((a) => !isNew(a) && !campaignAt.has(a.slug))
-    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
+    .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || ''))
+      || a.slug.localeCompare(b.slug)); // same-time guides: keep a stable order
   const releases = [
     ...list.filter(isNew).map((a) => ({ a, at: Date.parse(a.published_at) })),
     ...list.filter((a) => !isNew(a) && campaignAt.has(a.slug)).map((a) => ({ a, at: campaignAt.get(a.slug) })),
@@ -140,13 +141,33 @@ export function allergenLabels(a) {
 }
 
 // ---- Tracked links and no safety promises (2026-12-26, owner approved) -----
-// Pins released from this moment on get UTM links and copy without safety
-// promises. Items released earlier are already on Pinterest, and Pinterest
-// doesn't document whether it matches feed items by guid or by link, so they
-// keep their exact old link and text rather than risk being pinned twice.
+// Guides published from this moment on, plus the last older guides that were
+// still waiting for their vertical pin, get UTM links and copy without safety
+// promises. Every other guide is already on Pinterest, and Pinterest doesn't
+// document whether it matches feed items by guid or by link, so those keep
+// their old link and copy rules rather than risk being pinned twice. The older
+// guides are listed by name because a guide's place in the release queue can
+// shift, and a pin's link must never change once it is in the feed.
 export const TRACKED_COPY_FROM = '2026-12-27T00:00:00Z';
+const TRACKED_OLDER_GUIDES = new Set([
+  'prague-gluten-free-hotel-guide',
+  'salou-spain-allergy-friendly-hotel-guide',
+  'explore-lisbon-food-allergy',
+  'osaka-travel-guide-food-allergies',
+  'berlin-food-allergies-restaurants-guide',
+  'navigating-food-allergies-in-kyoto',
+  'allergy-friendly-dining-prague',
+  'vienna-food-allergy-guide',
+  'montreal-food-allergy-guide',
+  'vancouver-food-allergies-travel-guide',
+  'los-angeles-food-allergy-travel-guide',
+  'zurich-food-allergy-travel-guide',
+  'copenhagen-hotels-food-allergies',
+  'dublin-food-allergy-hotels',
+]);
 
-const isTrackedPin = (a) => Date.parse(a.pin_release_at) >= Date.parse(TRACKED_COPY_FROM);
+const isTrackedPin = (a) =>
+  Date.parse(a.published_at) >= Date.parse(TRACKED_COPY_FROM) || TRACKED_OLDER_GUIDES.has(a.slug);
 
 // The guides hold guest reports, never a guarantee, but many titles, meta
 // descriptions and keywords (written for Google) say "safe", "worry-free"...
