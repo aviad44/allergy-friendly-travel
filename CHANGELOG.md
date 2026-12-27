@@ -3,6 +3,7 @@
 All notable changes to this project will be documented in this file.
 
 ## 2026-12-27
+- **Pinterest feed: a pin's link no longer depends on its release day.** Checking the first tracked pins live on 27.12 showed that 13 older guides share one publish time, so the database could return them in a different order each build and move a guide between release days. One guide (Salou hotels) was in the feed on 26.12 without UTM and on 27.12 with it, which may have pinned it twice; Bali and Jamaica went out without UTM. Tracked pins are now guides published from 2026-12-27 on plus a fixed list of the last 14 older guides, and guides with the same publish time are ordered by slug.
 - **Weekly GA4 report: restaurant clicks by link (owner, 2026-12-27).** The first run of the restaurant-click report (2026-12-26) counted 197 clicks in 90 days but could not name the restaurants: `customEvent:restaurant_name` is not a registered GA4 dimension. `restaurant_click` also sends `link_url`, which GA4 keeps in its built-in `linkUrl` dimension, so `ga4-report` now adds a third restaurant query by `linkUrl` and page (top 50, same 90 days). The summary lists the top 10 restaurant links (site address and guide) when names are missing, and keeps the per-guide line; the JSON gets `restaurants.byLink`. If GA4 leaves `linkUrl` empty for this event, the report says so under PARTIAL. Report-only. Needs a manual deploy of `ga4-report` after merge.
 
 ## 2026-12-26
