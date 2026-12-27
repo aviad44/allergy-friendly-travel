@@ -28,6 +28,7 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: pick the 6 restaurants for the $99 owner-profile test from real outbound clicks, not guesses.
   - HOW-TO: after the owner approves: merge, deploy `ga4-report` by hand, run Actions > GA4 report once. If the summary says "restaurant breakdown unavailable", register `restaurant_name` (event scope) in GA4 Admin > Custom definitions; the per-page count works without it, and names appear for clicks after registration only.
   - DoD: `pipeline_log` ga4_report summary lists restaurants with click counts.
+  - 2026-12-27: first run gave 197 clicks by guide, no names (restaurant_name not registered). Follow-up PR reads `linkUrl` (the restaurant's own site) for the same 90 days.
 - [ ] Panama City pilot: publish the restaurant guide, find hotel evidence (2026-12-26)
   - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
   - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.
