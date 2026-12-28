@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Fix the conflicts in the 2026-12-28 operating-doc audit
+  - RATIONALE: the shared operating doc's trust rules stop a page or sale until a conflict is fixed; `docs/operating/site-audit-2026-12-28.md` lists six.
+  - HOW-TO: one small PR per finding, each after Aviad approves it; the badge page wording only with his go-ahead (hands-off program).
+  - DoD: each finding fixed or logged in `docs/operating/decisions-log.md` as kept, with the date.
 - [x] Rome sponsored-box test (2026-12-28): cancelled the same day
   - Aviad, 2026-12-28: payment never buys entry, ranking or prominence. The box, its data file and the offer page `/for-restaurants/rome-sponsored/` were removed before any restaurant paid; the URL now answers 404.
 - [ ] New Year's Eve hub: go live and measure (2026-12-26)

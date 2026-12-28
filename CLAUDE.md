@@ -15,6 +15,14 @@ evidence of allergy accommodation from Google reviews.
 
 Supabase project id: `embuxlxugjkjgsusrmlx`.
 
+## Shared operating doc (2026-12-28)
+
+`docs/operating/shared-operating-doc.md` is the single source of truth that
+Aviad, Muse and Site Claude work from (roles, authority, trust rules, stop
+criteria); dated decisions go in `docs/operating/decisions-log.md`. A later
+instruction from Aviad wins and gets a dated log entry. Muse writes social
+posts; Site Claude writes LinkedIn company posts.
+
 ## Non-negotiable policies (violating these has already caused real problems)
 
 - **Never fabricate content.** No invented reviews, quotes, or testimonials
