@@ -22,7 +22,7 @@ export const destinations: Destination[] = [
     id: 'rome',
     name: 'Rome',
     country: 'Italy',
-    description: 'Top 5 Allergy-Friendly Hotels in Rome',
+    description: 'Allergy-Friendly Hotels in Rome',
     subtitle: 'Hotels for Travelers with Food Sensitivities',
     region: 'europe'
   },
@@ -86,7 +86,7 @@ export const destinations: Destination[] = [
     id: 'madrid',
     name: 'Madrid',
     country: 'Spain',
-    description: 'Top 10 Allergy-Friendly Hotels in Madrid',
+    description: 'Allergy-Friendly Hotels in Madrid',
     subtitle: 'Hotels for Travelers with Food Allergies',
     region: 'europe'
   },
