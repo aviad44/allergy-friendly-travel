@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Fix the conflicts in the 2026-12-28 operating-doc audit
+  - RATIONALE: the shared operating doc's trust rules stop a page or sale until a conflict is fixed; `docs/operating/site-audit-2026-12-28.md` lists six.
+  - HOW-TO: one small PR per finding, each after Aviad approves it; the badge page wording only with his go-ahead (hands-off program).
+  - DoD: each finding fixed or logged in `docs/operating/decisions-log.md` as kept, with the date.
 - [ ] Rome sponsored-box test (2026-12-28)
   - RATIONALE: the Rome guide gets the most restaurant-website clicks (32 in 90 days) but spread over 10+ places, so one labelled top spot may be worth paying for where a single profile isn't.
   - HOW-TO: after the owner approves the PR: merge (nothing shows: the list is empty). Owner emails 5 listed Rome restaurants (Pasta in Corso by WhatsApp) with the offer page. On payment: add one entry to `src/data/sponsoredPlacements.ts` with the restaurant's own text (no safety promise), owner approves, deploy.
