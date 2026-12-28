@@ -37,6 +37,8 @@ select
     when s.source like 'allergy-card%' then 'allergy_card'
     when s.source like 'london-trip-pack%' then 'trip_pack'
     when s.source = 'footer' then 'footer'
+    when s.source = 'home' then 'home'
+    when s.source like '%-mid' then 'guide_mid'
     when s.source like '%-guide' or s.source in ('article', 'guide') then 'guide'
     when s.source is null then 'unknown'
     else 'page'
@@ -45,6 +47,7 @@ select
   -- The guide or city the address signed up on, e.g. 'prague' from 'prague-guide'.
   case
     when s.source like '%-guide' then left(s.source, length(s.source) - length('-guide'))
+    when s.source like '%-guide-mid' then left(s.source, length(s.source) - length('-guide-mid'))
     when s.trip_pack_source is not null then 'london'
   end as interest,
   -- Language of the translation card they made, e.g. 'japanese'.
