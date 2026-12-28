@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArticleMarkdown } from "@/components/ArticleMarkdown";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,7 @@ import {
 } from "@/utils/guideData";
 import { NearbyRestaurantGuides } from "@/components/NearbyRestaurantGuides";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
-import { guideNewsletterSource } from "@/utils/newsletter";
+import { guideMidNewsletterSource, guideNewsletterSource } from "@/utils/newsletter";
 import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
 import { getRegionForCountry } from "@/utils/regions";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
@@ -374,11 +374,11 @@ const RestaurantDetail = () => {
                 </aside>
               )}
               <div className="grid gap-6 sm:gap-8 md:gap-10">
-                {restaurants.map((restaurant) => {
+                {restaurants.map((restaurant, index) => {
                   const ownerDetails = ownerDetailsFor(restaurant.id);
                   return (
+                  <Fragment key={restaurant.id}>
                   <HotelCard
-                    key={restaurant.id}
                     name={restaurant.name}
                     address={restaurant.address || ''}
                     features={restaurant.features}
@@ -396,6 +396,12 @@ const RestaurantDetail = () => {
                       />
                     }
                   />
+                  {/* Newsletter box mid-guide (2026-12-28): most Google visitors
+                      never reach the end of the list. London has its trip pack. */}
+                  {index === 2 && restaurants.length > 3 && !tripPackPage && (
+                    <NewsletterSignup source={guideMidNewsletterSource(guideNewsletterSource(article.slug, [destinationCity]))} />
+                  )}
+                  </Fragment>
                   );
                 })}
               </div>

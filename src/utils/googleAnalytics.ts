@@ -131,7 +131,8 @@ export const TRIP_PACK_EVENTS = {
  */
 export function trackEmailSignup(source: string) {
   let form = 'guide';
-  if (source === 'footer' || source === 'trip-pack') form = source;
+  if (source === 'footer' || source === 'trip-pack' || source === 'home') form = source;
+  else if (source.endsWith('-mid')) form = 'guide-mid';
   else if (source.startsWith('allergy-card')) form = 'allergy-card';
   else if (source === 'gluten-free') form = 'hub';
   else if (source === 'airline_policies') form = 'airlines';

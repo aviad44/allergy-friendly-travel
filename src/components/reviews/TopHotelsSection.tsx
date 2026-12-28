@@ -7,6 +7,7 @@ import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
 import { isBookingPickerPilotPage } from "@/constants/bookingPicker";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
 import type { PlaceReview } from "@/utils/placeReviews";
+import { Fragment, type ReactNode } from "react";
 
 interface TopHotelsSectionProps {
   hotels: Hotel[];
@@ -18,9 +19,11 @@ interface TopHotelsSectionProps {
    * that has an id gets its reviews and a "share your experience" form.
    */
   reviewsByHotel?: Record<string, PlaceReview[]>;
+  /** Shown after the 3rd hotel when the guide lists more than 3 (newsletter box, 2026-12-28). */
+  afterThird?: ReactNode;
 }
 
-export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsByHotel }: TopHotelsSectionProps) => {
+export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsByHotel, afterThird }: TopHotelsSectionProps) => {
   const hasHotels = Array.isArray(hotels) && hotels.length > 0;
   const { pathname } = useLocation();
   // Date-picker pilot: only on the pages listed in constants/bookingPicker.ts.
@@ -44,7 +47,8 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsB
       <div className="grid gap-6 sm:gap-8 md:gap-10 min-w-0">
         {hasHotels ? (
           hotels.map((hotel, index) => (
-            <div key={hotel.id || index} className="min-w-0">
+            <Fragment key={hotel.id || index}>
+            <div className="min-w-0">
               <HotelCard
                 category="hotel"
                 name={hotel.name}
@@ -67,6 +71,8 @@ export const TopHotelsSection = ({ hotels, destinationName, searchCity, reviewsB
                 }
               />
             </div>
+            {index === 2 && hotels.length > 3 && afterThird && <div className="min-w-0">{afterThird}</div>}
+            </Fragment>
           ))
         ) : (
           <div className="col-span-full text-center p-5 bg-muted/30 rounded-lg">

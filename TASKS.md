@@ -19,6 +19,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Newsletter signup placements: measure (2026-12-28)
+  - RATIONALE: 7 of 8 confirmed subscribers came from the footer; the home page and the middle of guides had no form.
+  - HOW-TO: sources `home`, `<guide>-mid`, `allergy-card-*` in `newsletter_subscribers` (export view after PR 179); GA4 `email_signup` by `form`.
+  - DoD: after 4 weeks, confirmed signups per placement noted here; drop a placement that brings none.
+
 - [x] Rome sponsored-box test (2026-12-28): cancelled the same day
   - Aviad, 2026-12-28: payment never buys entry, ranking or prominence. The box, its data file and the offer page `/for-restaurants/rome-sponsored/` were removed before any restaurant paid; the URL now answers 404.
 - [ ] New Year's Eve hub: go live and measure (2026-12-26)

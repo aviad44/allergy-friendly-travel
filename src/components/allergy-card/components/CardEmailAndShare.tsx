@@ -168,15 +168,24 @@ export function CardEmailAndShare({ languageCode, selectedAllergies, translatedC
                   {error}
                 </p>
               )}
-              <label className="flex items-start gap-2 mt-3 text-sm text-foreground cursor-pointer">
+              {/* Bigger, clearer opt-in (owner, 2026-12-28). Still unticked by
+                  default: nobody joins unless they tick it and click the email link. */}
+              <label className="flex items-start gap-3 mt-3 rounded-lg border-2 border-teal-200 bg-teal-50/70 p-3 sm:p-4 text-foreground cursor-pointer has-[:checked]:border-teal-500">
                 <input
                   type="checkbox"
                   checked={wantsGuides}
                   onChange={(e) => setWantsGuides(e.target.checked)}
                   disabled={status === 'sending'}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-teal-600"
+                  className="mt-0.5 h-6 w-6 shrink-0 accent-teal-600"
                 />
-                <span>Also send me new allergy-friendly travel guides by email (about once a week).</span>
+                <span>
+                  <span className="block font-semibold text-teal-900">
+                    Also send me new allergy-friendly travel guides
+                  </span>
+                  <span className="block text-sm text-muted-foreground mt-0.5">
+                    About once a week. Unsubscribe anytime.
+                  </span>
+                </span>
               </label>
               <p className="text-xs text-muted-foreground mt-2">
                 {wantsGuides
