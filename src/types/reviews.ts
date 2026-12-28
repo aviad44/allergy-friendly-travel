@@ -12,21 +12,21 @@ export const destinations: Destination[] = [
     name: 'London',
     country: 'United Kingdom',
     description: 'Best Allergy-Friendly Hotels in London',
-    subtitle: 'Safe Accommodations for Food Allergies'
+    subtitle: 'Hotels for Travelers with Food Allergies'
   },
   {
     id: 'paris',
     name: 'Paris',
     country: 'France',
     description: 'Best Allergy-Friendly Hotels in Paris',
-    subtitle: 'Safe Accommodations for Food Allergies'
+    subtitle: 'Hotels for Travelers with Food Allergies'
   },
   {
     id: 'rome',
     name: 'Rome',
     country: 'Italy',
     description: 'Top 5 Allergy-Friendly Hotels in Rome',
-    subtitle: 'Safe & Comfortable Stays for Travelers with Food Sensitivities'
+    subtitle: 'Hotels for Travelers with Food Sensitivities'
   },
   // Add other destinations as needed
 ];

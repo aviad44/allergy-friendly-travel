@@ -33,7 +33,7 @@ const HotelResults = ({ hotels, destination, allergies }: HotelResultsProps) => 
     return (
       <div className="text-center py-8 space-y-4">
         <div>
-          <div className="text-gray-500 text-lg mb-2">⚠️ No safe options found for your filters.</div>
+          <div className="text-gray-500 text-lg mb-2">⚠️ No places match your filters.</div>
           <p className="text-sm text-gray-400">Try adjusting your search criteria</p>
         </div>
         {destination && <MoreOptionsOnGoogleMaps city={destination} kind="hotels" />}

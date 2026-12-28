@@ -123,11 +123,11 @@ export default function GetTheBadge() {
       <header className="text-center mb-10">
         <ShieldCheck className="mx-auto h-12 w-12 text-teal-600 mb-4" aria-hidden="true" />
         <h1 className="font-display text-3xl md:text-4xl font-bold mb-4">
-          Allergy-friendly hotel badge: show allergy travelers they're safe with you
+          Allergy-friendly hotel badge: show allergy travelers how you handle food allergies
         </h1>
         <p className="text-lg text-muted-foreground">
           Answer 8 questions about how your hotel handles food allergies. It takes about 3 minutes and it's free. You can also forward it to your kitchen or F&amp;B manager.
-          Hotels that qualify get a badge for their website and a listing on our page of badged hotels, where allergy travelers look for a safe place to stay.
+          Hotels that qualify get a badge for their website and a listing on our page of badged hotels, where allergy travelers look for a place to stay.
         </p>
       </header>
 

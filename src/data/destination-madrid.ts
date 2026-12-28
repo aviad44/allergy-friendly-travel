@@ -1,11 +1,9 @@
 import { DestinationContent } from '@/types/definitions';
 
 export const madridContent: DestinationContent = {
-  intro: "Madrid, the vibrant capital of Spain, offers numerous allergy-friendly hotels that cater to travelers with dietary restrictions. From luxury accommodations near the Royal Palace to boutique hotels along Gran Vía, these establishments provide safe dining options and allergen-aware staff to ensure a comfortable stay.",
+  intro: "Madrid, the vibrant capital of Spain, offers numerous allergy-friendly hotels that cater to travelers with dietary restrictions. From luxury accommodations near the Royal Palace to boutique hotels along Gran Vía, you'll find hotels that guests with food allergies have written about. Check each hotel's guest review below and confirm your allergy with the hotel before you book.",
   longDescription: `
-    <p>Madrid stands out as one of Europe's most welcoming destinations for travelers with food allergies. The city's hotel industry has made significant strides in allergen awareness, with many properties offering dedicated training for their staff and specialized menus for guests with dietary restrictions.</p>
-    
-    <p>From the boutique charm of hotels near Gran Vía to the luxury of international chains, Madrid's accommodations understand the importance of allergy safety. Many establishments provide detailed ingredient lists, work closely with guests to customize meals, and maintain strict protocols to prevent cross-contamination.</p>
+    <p>This page lists Madrid hotels where a guest's own review mentions food allergies or an intolerance. So far there is one, Hotel Catalonia Las Cortes. Read what that guest wrote below, and confirm your allergy with the hotel before you book.</p>
     
     <p>The Spanish capital's central location also makes it an ideal base for exploring allergy-friendly dining throughout the region, with most hotels providing valuable local restaurant recommendations that cater to specific dietary needs.</p>
 
