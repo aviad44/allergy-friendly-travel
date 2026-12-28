@@ -11,7 +11,7 @@ const FAQS = [
     answer: "Use our destination search to filter accommodations by allergen, then verify directly with the property. Ask the hotel three concrete questions before booking: Do you have a dedicated allergen-free preparation area? Can you confirm in writing how cross-contact is prevented? Is staff trained to use an EpiPen if needed?"
   },
   {
-    question: "Are hypoallergenic hotel rooms really safer?",
+    question: "Do hypoallergenic hotel rooms really help?",
     answer: "Hypoallergenic rooms typically use barrier mattress encasements, allergen-filtered HVAC, and chemical-free cleaning. They reduce common triggers like dust mites, pet dander, and mold but they are not a substitute for food-allergy precautions in the restaurant or room service."
   },
   {
@@ -19,12 +19,12 @@ const FAQS = [
     answer: "Chains with the strongest published allergen policies include Marriott, Hilton, Hyatt, and Scandic. Quality varies by individual property, so always confirm allergy handling with the specific hotel rather than relying on the brand alone."
   },
   {
-    question: "How do I travel safely with a gluten-free or celiac diet?",
-    answer: "Book accommodations with kitchen access or a verified gluten-free menu, carry a translated allergy card in the local language, research dedicated gluten-free restaurants near your hotel in advance, and contact the hotel kitchen directly to confirm celiac-safe preparation."
+    question: "How do I travel with a gluten-free or celiac diet?",
+    answer: "Book accommodations with kitchen access or a verified gluten-free menu, carry a translated allergy card in the local language, research dedicated gluten-free restaurants near your hotel in advance, and contact the hotel kitchen directly to ask how they prepare food for celiac guests."
   },
   {
     question: "What should I pack when traveling with allergies?",
-    answer: "Pack two epinephrine auto-injectors in carry-on with a doctor's letter, antihistamines, a translated allergy card, safe snacks for transit and the first 24 hours, sealed mattress and pillow encasements for dust mite allergies, and contact details for the nearest hospital at your destination."
+    answer: "Pack two epinephrine auto-injectors in carry-on with a doctor's letter, antihistamines, a translated allergy card, snacks you know you can eat for transit and the first 24 hours, sealed mattress and pillow encasements for dust mite allergies, and contact details for the nearest hospital at your destination."
   }
 ];
 

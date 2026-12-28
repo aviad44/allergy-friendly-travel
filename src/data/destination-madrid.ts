@@ -1,7 +1,7 @@
 import { DestinationContent } from '@/types/definitions';
 
 export const madridContent: DestinationContent = {
-  intro: "Madrid, the vibrant capital of Spain, offers numerous allergy-friendly hotels that cater to travelers with dietary restrictions. From luxury accommodations near the Royal Palace to boutique hotels along Gran Vía, these establishments provide safe dining options and allergen-aware staff to ensure a comfortable stay.",
+  intro: "Madrid, the vibrant capital of Spain, offers numerous allergy-friendly hotels that cater to travelers with dietary restrictions. From luxury accommodations near the Royal Palace to boutique hotels along Gran Vía, you'll find hotels that guests with food allergies have written about. Check each hotel's guest review below and confirm your allergy with the hotel before you book.",
   longDescription: `
     <p>Madrid stands out as one of Europe's most welcoming destinations for travelers with food allergies. The city's hotel industry has made significant strides in allergen awareness, with many properties offering dedicated training for their staff and specialized menus for guests with dietary restrictions.</p>
     

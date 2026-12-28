@@ -57,7 +57,7 @@ export function CardThankYou({ languageCode, utmMedium = 'thank_you' }: CardThan
     >
       <h2 id="card-thank-you-heading" className="flex items-center gap-2 text-xl font-semibold text-teal-900">
         <Heart className="h-5 w-5 text-teal-600" aria-hidden="true" />
-        Thanks for using the card. Safe travels!
+        Thanks for using the card. Enjoy your trip!
       </h2>
 
       {/* a. Restaurant city guides for places where the card's language is spoken */}
