@@ -54,7 +54,6 @@ const TripPackThanks = lazy(() => import('@/pages/TripPackThanks'));
 const PlaceReviewAction = lazy(() => import('@/pages/PlaceReviewAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
 const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
-const SponsoredSpotRome = lazy(() => import('@/pages/SponsoredSpotRome'));
 const HotelBadgeConfirm = lazy(() => import('@/pages/HotelBadgeConfirm'));
 const VerifiedHotels = lazy(() => import('@/pages/VerifiedHotels'));
 // import MenuScanner from "./pages/MenuScanner"; // Temporarily disabled
@@ -141,7 +140,6 @@ const AppContent = () => {
             <Route path="/trip-pack/london" element={<TripPackThanks />} />
             {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
             <Route path="/get-the-badge" element={<GetTheBadge />} />
-            <Route path="/for-restaurants/rome-sponsored" element={<SponsoredSpotRome />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
             <Route path="/verified" element={<VerifiedHotels />} />
             {/* Instagram "link in bio" page: noindex, not in STATIC_PATHS. */}

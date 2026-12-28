@@ -298,18 +298,6 @@
   to = "/spa.html"
   status = 200
 
-# Rome sponsored-box offer page (2026-12-28): client-only, noindex, linked
-# only from the owner's emails to restaurants, so not prerendered.
-[[redirects]]
-  from = "/for-restaurants/rome-sponsored"
-  to = "/spa.html"
-  status = 200
-
-[[redirects]]
-  from = "/for-restaurants/rome-sponsored/*"
-  to = "/spa.html"
-  status = 200
-
 # Everything else is a real HTTP 404 (before: 200 with a noindex NotFound
 # page, which Search Console reports as a soft 404). 404.html is the same SPA
 # shell, so visitors still get the site's own "page not found" page.
