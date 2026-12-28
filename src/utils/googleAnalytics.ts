@@ -52,13 +52,10 @@ export function trackHotelBookingClick(hotelName: string, url?: string) {
 // separate from `hotel_booking_click` so restaurant clicks don't inflate the
 // hotel booking metric. In GA4, register `restaurant_name` as a custom
 // dimension (Admin > Custom definitions) to break this event down by name.
-// `placement` is "sponsored" for the paid box (SponsoredPlacementBox); the
-// guide cards and "At a glance" rows leave it out.
-export function trackRestaurantClick(restaurantName: string, url?: string, placement?: string) {
+export function trackRestaurantClick(restaurantName: string, url?: string) {
   trackGAEvent('restaurant_click', {
     restaurant_name: restaurantName,
     link_url: url,
-    ...(placement ? { placement } : {}),
   });
 }
 
