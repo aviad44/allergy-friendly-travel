@@ -8,6 +8,11 @@
 //                                              emailed the pack link instead
 //   confirm     {token}                     -> pending -> confirmed (the consent record)
 //   unsubscribe {token}                     -> any -> unsubscribed
+//   confirm_reminders {dry_run?}            -> admin only (x-cron-secret): the one
+//                                              reminder to pending signups that
+//                                              asked for the newsletter, 3+ days
+//                                              after their confirmation email
+//                                              (2026-12-28, see below)
 //   email_card  {email, source, language, allergies, translated_text, guide_path, website?}
 //                                           -> emails the visitor their allergy
 //                                              translation card (2026-12-20). A new
@@ -45,6 +50,7 @@ import { Resend } from "npm:resend@2.0.0";
 import { kitConfigured, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
 import { cardEmail, parseCardInput } from "./card-email.ts";
 import { tripPackConfirmEmail, tripPackLinkEmail, tripPackPage, tripPackTags } from "./trip-pack.ts";
+import { confirmReminderEmail, REMINDER_NOTICE } from "./reminder-email.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -61,6 +67,12 @@ const CONFIRM_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_CONFIRMATION_EMAILS_PER_HOUR = 30;
 /** The same address can't be sent another translation card for this long. */
 const CARD_COOLDOWN_MS = 10 * 60 * 1000;
+/** The confirmation reminder goes out this long after the latest confirmation email... */
+const REMINDER_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+/** ...and only while that email's link still works (no reminder for a stale signup). */
+const REMINDER_WINDOW_MS = CONFIRM_LINK_TTL_MS;
+/** At most this many reminders per run, inside the shared hourly email cap. */
+const MAX_REMINDERS_PER_RUN = 20;
 
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,8 +106,8 @@ function confirmationEmail(confirmUrl: string) {
   const text =
     `Thanks for signing up for the Allergy-Free Travel newsletter.\n\n` +
     `Please confirm your email address by opening this link:\n${confirmUrl}\n\n` +
-    `The link works for 7 days. If you didn't sign up, just ignore this email — ` +
-    `you won't be subscribed and we won't email you again.\n\n` +
+    `The link works for 7 days. If you didn't sign up, just ignore this email: ` +
+    `you won't be subscribed. ${REMINDER_NOTICE}\n\n` +
     `Allergy-Free Travel\n${SITE_URL}/`;
   const html = `<!doctype html>
 <html><body style="font-family:Arial,Helvetica,sans-serif;color:#1f2937;max-width:560px;margin:0 auto;padding:24px">
@@ -104,7 +116,7 @@ function confirmationEmail(confirmUrl: string) {
   <p>Please confirm your email address:</p>
   <p style="margin:24px 0"><a href="${confirmUrl}" style="background:#0d9488;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">Confirm my subscription</a></p>
   <p style="font-size:13px;color:#6b7280">Or paste this link into your browser:<br><a href="${confirmUrl}" style="color:#0d9488;word-break:break-all">${confirmUrl}</a></p>
-  <p style="font-size:13px;color:#6b7280">The link works for 7 days. If you didn't sign up, just ignore this email &mdash; you won't be subscribed and we won't email you again.</p>
+  <p style="font-size:13px;color:#6b7280">The link works for 7 days. If you didn't sign up, just ignore this email: you won't be subscribed. ${REMINDER_NOTICE}</p>
   <p style="font-size:13px;color:#6b7280">Allergy-Free Travel &middot; <a href="${SITE_URL}/" style="color:#0d9488">allergy-free-travel.com</a></p>
 </body></html>`;
   return { subject, text, html };
@@ -417,6 +429,8 @@ serve(async (req) => {
           source,
           status: "pending",
           confirmation_sent_at: nowIso,
+          // Asked for the newsletter itself, and this email mentions the reminder.
+          newsletter_requested_at: nowIso,
           ...(packPage ? { trip_pack_source: source } : {}),
         })
         .select("id, confirm_token")
@@ -471,6 +485,7 @@ serve(async (req) => {
           status: "pending",
           confirm_token: crypto.randomUUID(),
           confirmation_sent_at: nowIso,
+          newsletter_requested_at: nowIso,
           unsubscribed_at: null,
           ...(source ? { source } : {}),
           ...(packPage ? { trip_pack_source: source } : {}),
@@ -571,7 +586,15 @@ serve(async (req) => {
     if (!existing) {
       const { data: inserted, error: insErr } = await supabase
         .from("newsletter_subscribers")
-        .insert({ email, source, status: "pending", confirmation_sent_at: nowIso, card_sent_at: nowIso })
+        .insert({
+          email,
+          source,
+          status: "pending",
+          confirmation_sent_at: nowIso,
+          card_sent_at: nowIso,
+          // Only a ticked box counts as asking for the newsletter (and allows the reminder).
+          ...(optIn ? { newsletter_requested_at: nowIso } : {}),
+        })
         .select("id, confirm_token")
         .single();
       if (insErr || !inserted) {
@@ -590,6 +613,8 @@ serve(async (req) => {
         confirmToken = existing.confirm_token;
         update.confirmation_sent_at = nowIso;
         update.source = source;
+        // Ticked the box: this email leads with the confirm button and mentions the reminder.
+        if (optIn) update.newsletter_requested_at = nowIso;
       }
       const { error: updErr } = await supabase.from("newsletter_subscribers").update(update).eq("id", rowId);
       if (updErr) {
@@ -676,6 +701,100 @@ serve(async (req) => {
       unsubscribed,
       unsubscribe_failed: (unsubRows?.length ?? 0) - unsubscribed,
     });
+  }
+
+  // ------------------------------------------------------- confirm_reminders
+  // Admin only (x-cron-secret = CRON_SHARED_SECRET), called once a day by the
+  // Site Agent (.github/workflows/newsletter-reminders.yml). Owner, 2026-12-28:
+  // one reminder, 3-4 days after the confirmation email, to addresses that
+  // asked for the newsletter and haven't confirmed. Rules:
+  //   - only status 'pending' (never confirmed or unsubscribed rows);
+  //   - only rows with newsletter_requested_at: they asked for the newsletter
+  //     (asking only for a card doesn't count) and their first email said a
+  //     reminder may follow. Older first emails promised no more mail, so
+  //     rows from before this change are never reminded;
+  //   - once per address, ever (confirm_reminder_sent_at);
+  //   - only while the first link still works (within 7 days of it);
+  //   - inside the shared hourly email cap, at most MAX_REMINDERS_PER_RUN.
+  // Fails closed: unless the Supabase secret NEWSLETTER_REMINDERS_LIVE is
+  // exactly "true", or when dry_run isn't false, it only reports counts.
+  // Returns counts only, never addresses.
+  if (action === "confirm_reminders") {
+    const cronSecret = Deno.env.get("CRON_SHARED_SECRET");
+    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+      return json(req, { ok: false, code: "forbidden" }, 403);
+    }
+    const now = Date.now();
+    const dueBefore = new Date(now - REMINDER_AFTER_MS).toISOString();
+    const notBefore = new Date(now - REMINDER_WINDOW_MS).toISOString();
+    const { data: due, error } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email, confirm_token, trip_pack_source, confirmation_sent_at")
+      .eq("status", "pending")
+      .not("newsletter_requested_at", "is", null)
+      .is("confirm_reminder_sent_at", null)
+      .lte("confirmation_sent_at", dueBefore)
+      .gt("confirmation_sent_at", notBefore)
+      .order("confirmation_sent_at", { ascending: true })
+      .limit(MAX_REMINDERS_PER_RUN);
+    if (error) {
+      console.error("newsletter reminders lookup failed:", error.message);
+      return json(req, { ok: false, code: "server_error" }, 500);
+    }
+    const dueCount = due?.length ?? 0;
+    const live = Deno.env.get("NEWSLETTER_REMINDERS_LIVE") === "true";
+    if (body.dry_run !== false || !live) {
+      return json(req, {
+        ok: true,
+        dry_run: true,
+        ...(live ? {} : { skipped: "reminders_live_disabled" }),
+        due: dueCount,
+      });
+    }
+    if (dueCount === 0) return json(req, { ok: true, due: 0, sent: 0, failed: 0 });
+
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("NEWSLETTER_FROM");
+    if (!resendApiKey || !from) return json(req, { ok: false, code: "not_configured" }, 503);
+    const sentLastHour = await emailsSentLastHour(supabase);
+    if (sentLastHour === null) return json(req, { ok: false, code: "try_later" }, 503);
+    const budget = Math.max(0, MAX_CONFIRMATION_EMAILS_PER_HOUR - sentLastHour);
+
+    const resend = new Resend(resendApiKey);
+    let sent = 0;
+    let failed = 0;
+    for (const row of (due ?? []).slice(0, budget)) {
+      const nowIso = new Date().toISOString();
+      // Claim the row first (still pending, still not reminded), so two runs
+      // can never both email it. Renewing confirmation_sent_at keeps the link
+      // working 7 more days and counts this email in the hourly cap.
+      const { data: claimed, error: claimErr } = await supabase
+        .from("newsletter_subscribers")
+        .update({ confirm_reminder_sent_at: nowIso, confirmation_sent_at: nowIso })
+        .eq("id", row.id)
+        .eq("status", "pending")
+        .is("confirm_reminder_sent_at", null)
+        .select("id");
+      if (claimErr || !claimed || claimed.length === 0) continue;
+
+      const packPage = tripPackPage(row.trip_pack_source);
+      const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${row.confirm_token}${packPage ? "&pack=london" : ""}`;
+      const msg = confirmReminderEmail(confirmUrl, packPage !== null);
+      try {
+        const res = await resend.emails.send({ from, to: [row.email], subject: msg.subject, html: msg.html, text: msg.text });
+        if ("error" in res && res.error) throw new Error(JSON.stringify(res.error));
+        sent++;
+      } catch (e) {
+        console.error("newsletter reminder send failed:", e instanceof Error ? e.message : e);
+        failed++;
+        // Release the claim so tomorrow's run can try again (still once only).
+        await supabase
+          .from("newsletter_subscribers")
+          .update({ confirm_reminder_sent_at: null, confirmation_sent_at: row.confirmation_sent_at })
+          .eq("id", row.id);
+      }
+    }
+    return json(req, { ok: true, due: dueCount, sent, failed, held_by_hourly_cap: Math.max(0, dueCount - budget) });
   }
 
   return json(req, { ok: false, code: "invalid_action" }, 400);

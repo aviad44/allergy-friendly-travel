@@ -12,6 +12,8 @@
 // visitor-supplied text is length-capped and HTML-escaped, and every link
 // points at our own site or our WhatsApp channel.
 
+import { REMINDER_NOTICE } from "./reminder-email.ts";
+
 const SITE_URL = "https://www.allergy-free-travel.com";
 const WHATSAPP_CHANNEL_URL = "https://whatsapp.com/channel/0029VbEBxOf8vd1IejJMPx00";
 /** WhatsApp logo (PNG, mail clients don't show SVG), served by the site from public/email/. */
@@ -117,7 +119,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null, optIn = fa
   const text =
     (leadConfirm
       ? `You asked for our allergy-friendly travel guides too. Confirm your subscription with one click ` +
-        `(you're only added if you do, and you can unsubscribe anytime):\n${confirmUrl}\n\n`
+        `(you're only added if you do, and you can unsubscribe anytime):\n${confirmUrl}\n${REMINDER_NOTICE}\n\n`
       : "") +
     `Here is your allergy translation card. Keep this email for your trip.\n\n` +
     `--- ENGLISH ---\n${english}\n\n` +
@@ -137,7 +139,7 @@ export function cardEmail(card: CardInput, confirmUrl: string | null, optIn = fa
     leadConfirm
       ? `<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:16px;margin:0 0 20px">
     <p style="margin:0 0 12px;font-weight:bold;color:#115e59">One more step: confirm your subscription</p>
-    <p style="margin:0 0 16px;font-size:14px">You asked for our allergy-friendly travel guides too. You're only added if you click the button, and you can unsubscribe anytime.</p>
+    <p style="margin:0 0 16px;font-size:14px">You asked for our allergy-friendly travel guides too. You're only added if you click the button, and you can unsubscribe anytime. ${REMINDER_NOTICE}</p>
     <p style="margin:0"><a href="${esc(confirmUrl as string)}" style="background:#0d9488;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">Confirm my subscription</a></p>
   </div>`
       : ""
