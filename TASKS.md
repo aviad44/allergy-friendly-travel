@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Apply the guide count fix (2026-12-28)
+  - RATIONALE: three guide titles gave a different number from the places their page lists (operating doc: counts must match the data everywhere).
+  - HOW-TO: after Aviad approves, run `supabase/manual/20261228_guide_title_counts.sql` in the SQL editor (expect 3 rows), then let the next deploy rebuild.
+  - DoD: the live Bologna, Budapest and Cancun pages show 27, 7 and 6 in their title and intro.
 - [x] Rome sponsored-box test (2026-12-28): cancelled the same day
   - Aviad, 2026-12-28: payment never buys entry, ranking or prominence. The box, its data file and the offer page `/for-restaurants/rome-sponsored/` were removed before any restaurant paid; the URL now answers 404.
 - [ ] New Year's Eve hub: go live and measure (2026-12-26)
