@@ -36,6 +36,7 @@ const AllergyCardLanguagePage = lazy(() => import('@/pages/AllergyCardLanguagePa
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const CruiseLines = lazy(() => import('@/pages/destinations/CruiseLines'));
 const Airlines = lazy(() => import('./pages/destinations/Airlines'));
+const NewYearsEve = lazy(() => import('./pages/destinations/NewYearsEve'));
 const Madrid = lazy(() => import('./pages/destinations/Madrid'));
 const FlyingWithEpipens = lazy(() => import('./pages/destinations/FlyingWithEpipens'));
 const FlyingWithEpipensNorthAmerica = lazy(() => import('./pages/destinations/FlyingWithEpipensNorthAmerica'));
@@ -53,6 +54,7 @@ const TripPackThanks = lazy(() => import('@/pages/TripPackThanks'));
 const PlaceReviewAction = lazy(() => import('@/pages/PlaceReviewAction'));
 const LatestGuides = lazy(() => import('@/pages/LatestGuides'));
 const GetTheBadge = lazy(() => import('@/pages/GetTheBadge'));
+const SponsoredSpotRome = lazy(() => import('@/pages/SponsoredSpotRome'));
 const HotelBadgeConfirm = lazy(() => import('@/pages/HotelBadgeConfirm'));
 const VerifiedHotels = lazy(() => import('@/pages/VerifiedHotels'));
 // import MenuScanner from "./pages/MenuScanner"; // Temporarily disabled
@@ -123,6 +125,7 @@ const AppContent = () => {
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/destinations/cruise-lines" element={<CruiseLines />} />
             <Route path="/destinations/airlines" element={<Airlines />} />
+            <Route path="/destinations/new-years-eve-food-allergies" element={<NewYearsEve />} />
             <Route path="/destinations/madrid" element={<Madrid />} />
             <Route path="/destinations/flying-with-epipens" element={<FlyingWithEpipens />} />
             <Route path="/destinations/flying-with-epipens-north-america" element={<FlyingWithEpipensNorthAmerica />} />
@@ -138,6 +141,7 @@ const AppContent = () => {
             <Route path="/trip-pack/london" element={<TripPackThanks />} />
             {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
             <Route path="/get-the-badge" element={<GetTheBadge />} />
+            <Route path="/for-restaurants/rome-sponsored" element={<SponsoredSpotRome />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
             <Route path="/verified" element={<VerifiedHotels />} />
             {/* Instagram "link in bio" page: noindex, not in STATIC_PATHS. */}

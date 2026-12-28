@@ -27,18 +27,40 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: the new rule covers new guides only. Taipei hotels has 0 of 4 such places, Ottawa 1 of 3, Lima 1 of 3.
   - HOW-TO: owner decides: look for better reviews (paid Google calls, ask first) or hide the guide.
   - DoD: no published guide without a single review that names an allergy, celiac disease or an allergen.
+- [ ] Rome sponsored-box test (2026-12-28)
+  - RATIONALE: the Rome guide gets the most restaurant-website clicks (32 in 90 days) but spread over 10+ places, so one labelled top spot may be worth paying for where a single profile isn't.
+  - HOW-TO: after the owner approves the PR: merge (nothing shows: the list is empty). Owner emails 5 listed Rome restaurants (Pasta in Corso by WhatsApp) with the offer page. On payment: add one entry to `src/data/sponsoredPlacements.ts` with the restaurant's own text (no safety promise), owner approves, deploy.
+  - DoD: decision by 2027-01-17: stop if no restaurant says yes; otherwise compare the box's clicks after 3 months before offering other cities.
+- [ ] New Year's Eve hub: go live and measure (2026-12-26)
+  - RATIONALE: owner noticed there was no New Year's Eve page. Google is unlikely to rank a new page before 31 Dec, so this year's visits come from the home page box (where most Facebook ad visitors land), the Christmas markets guide box, and posts the owner shares himself. The URL has no year so it can be refreshed next December.
+  - HOW-TO: page `src/pages/destinations/NewYearsEve.tsx`, cities and links `src/data/newYearsEveCities.ts` (every link is a published guide; no venue claims, no event dates or hours). Home box `src/components/home/SeasonalPromo.tsx` hides itself after 6 Jan 2027. Clicks: GA4 `guide_cta_click` with `placement` `nye_guide`, `home_seasonal` or the Christmas guide's placement, and `?ref=nye-guide-*` / `ref=home-nye` in page paths.
+  - DoD: page live and in the sitemap; after 6 Jan, visits and guide clicks noted here; next November, refresh the city list and request indexing.
+
+- [ ] Weekly GA4 report: restaurant website clicks (2026-12-26)
+  - RATIONALE: pick the 6 restaurants for the $99 owner-profile test from real outbound clicks, not guesses.
+  - HOW-TO: after the owner approves: merge, deploy `ga4-report` by hand, run Actions > GA4 report once. If the summary says "restaurant breakdown unavailable", register `restaurant_name` (event scope) in GA4 Admin > Custom definitions; the per-page count works without it, and names appear for clicks after registration only.
+  - DoD: `pipeline_log` ga4_report summary lists restaurants with click counts.
+  - 2026-12-27: first run gave 197 clicks by guide, no names (restaurant_name not registered). Follow-up PR reads `linkUrl` (the restaurant's own site) for the same 90 days.
 - [ ] Panama City pilot: publish the restaurant guide, find hotel evidence (2026-12-26)
   - RATIONALE: tests whether a prefiltered shortlist gives a guide for fewer paid Google calls than the pipeline's open search.
   - HOW-TO: after the owner approves: merge, run `supabase/manual/20261226_panama_city_2_publish.sql`, run "Backfill Hero Images" with the slug, deploy. Hotels: only Hotel Plaza Herrera has a guest review (stored hidden). Gran Evenia, Crowne Plaza and Riu Plaza have owner-provided gluten-free claims only: held. No guest review found in the 10 Google returns for Hilton Panama, La Compañía, Marriott Panama Hotel (Albrook, marriott.com code PTYMC) or Courtyard Multiplaza. If Las Clementinas is ever considered as a hotel, keep the guest's room allergy report.
   - DoD: page, at-a-glance table, JSON-LD, `/gluten-free/`, `/restaurants/` and `llms.txt` all say 8; a hotel guide only with 3+ hotels that have a guest review.
-- [ ] Remove "safe" claims in our own voice from the hand-written city pages and the published guides (2026-12-26)
+- [x] Remove "safe" claims in our own voice from the published guides (2026-12-26)
   - RATIONALE: owner's rule: listings are evidence, never a safety promise. The shared wording was fixed with the London trip pack.
-  - HOW-TO: titles/descriptions in `src/pages/destinations/` (AbuDhabi, Athens, AyiaNapa, Barcelona, Crete, Cyprus, London, Madrid, Portugal, Rome, Stockholm, SwissAlps, Thailand, Tokyo, Toronto, Turkey, Tuscany; tag "Allergy-Safe" in `translations.ts`), body text in `src/data/destination-*.ts` (abu-dhabi, amsterdam, athens, barcelona, crete, cyprus, eilat, italy, london, madrid, paris, rhodes, rome, swiss-alps, tokyo, toronto, tuscany, warm-winter), and `seo_articles` (146 of 168 published guides contain "safe", 69 of them in the title or meta description; some of it is guests' words, so check each against its reviews). Phrases a traveler says ("Is this safe for me?") stay.
+  - HOW-TO: (1) titles and Google descriptions of 69 guides: `supabase/manual/20261226_guide_titles_no_safe_claims.sql`, run by hand after the owner approves, then redeploy. (2) Body text of 112 guides: `supabase/manual/20261226_guide_text_no_safe_claims.sql`, checked against the stored reviews, run the same way; then deploy `content-pipeline` (new prompt rule). The Shanghai hotels guide is handled in its own task. Phrases a traveler says ("Is this safe for me?") stay. The page titles in `src/pages/destinations/` (AbuDhabi, Athens, London...) are not a problem: those files aren't routed, and Madrid's constants aren't rendered.
   - DoD: no title, description or text of ours calls a place, meal or kitchen safe.
-- [ ] London trip pack: go live and measure (2026-12-26)
+- [x] Guide titles whose number doesn't match the list on the page (2026-12-26)
+  - RATIONALE: counts must agree everywhere. Title vs. page: Brussels 22/24, Malaga 20/24, Marseille 14/15, Los Angeles 18/26, New York 18/20, Turin 26/28.
+  - DONE 2026-12-26: recounted on the live pages; title and description updated in `seo_articles` after the owner's approval.
+- [ ] Shanghai hotels guide (hidden as a draft): none of its 4 reviews names an allergen (2026-12-26)
+  - RATIONALE: fails the listing policy on `/about/#listing-policy`. Ottawa and Santiago are also thin.
+  - HOW-TO: find better evidence before it is published again.
+  - DoD: every place listed has a review that mentions a food allergy or diet need.
+- [x] London trip pack: go live and measure (2026-12-26)
   - RATIONALE: first lead magnet; tests whether a useful PDF brings more email signups than the plain newsletter form.
   - HOW-TO: in this order after the owner's approval: (1) register `page_source` and `form` as event-scoped custom dimensions in GA4 (not retroactive), (2) apply migration `20261226080000_newsletter_trip_pack.sql`, (3) deploy the `newsletter` Edge Function, (4) merge, (5) run `supabase/manual/20261226_london_restaurant_guide_16.sql` and redeploy the site so the guide text and hub are rendered again. Then one real signup from each guide. Picks and questions: `src/data/tripPackLondon.json`; builder: `scripts/trip-pack.mjs`; test: `node --experimental-strip-types scripts/test-trip-pack.mjs`. When a review changes on a guide, reread it and update that place's `summary` and `reviewHash`.
   - DoD: a test signup gets the pack email, lands on `/trip-pack/london/`, downloads 10 pages and shows the two tags in Kit; the guide, hub and pack say 16/16/12; GA4 shows the four events with `page_source`.
+  - DONE 2026-12-26: live on both London guides; signup, email, download, GA4 events and Kit tags checked with real signups.
 - [ ] The Bite (San Francisco): remove the wrong "another guest reported a problem" warning (2026-12-24)
   - RATIONALE: the review is positive; the classifier misread "the fryer doesn't have gluten in it".
   - HOW-TO: exact-text entry in `HAND_CHECKED_GLUTEN_POSITIVE` (`src/utils/venueEvidence.ts`); classifier unchanged.
@@ -156,6 +178,8 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## SEO
+
+- [ ] **Growth test: card email opt-in + titles on 5 pages (2026-12-26).** RATIONALE: owner wants more visitors and subscribers before revenue. All 9 "Email me my card" requests (2026-12-20..25) stayed pending because the only subscribe ask was one small line at the bottom of the card email; 5 pages at average position 6-13 had CTRs of 0-1.6%. HOW-TO: after merge, deploy the `newsletter` Edge Function, then run `supabase/manual/20261226_seo_titles_batch_1.sql` by hand when the owner says so. DoD: measured at 4 and 8 weeks against `docs/seo-title-test-2026-12-26.md`.
 
 - [ ] **Technical SEO audit follow-ups (2026-12-26, PR 159).** RATIONALE: the CI page audit (`npm run audit-seo`) found no indexing blockers but a few content-level suggestions. HOW-TO: owner decides whether to shorten the 3 long titles (`/allergy-translation-card/`, `/destinations/swiss-alps/`, `/gluten-free-hotels/`) and whether `/verified/` gets a footer link; after deploy, confirm in Search Console that unknown URLs now report "Not found (404)" instead of soft 404. DoD: the audit job summary shows 0 errors and only accepted warnings.
 

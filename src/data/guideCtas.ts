@@ -28,6 +28,8 @@ export const GUIDE_CTAS: Record<string, GuideCtaConfig> = {
         { label: "See allergy-friendly hotels in Prague", to: "/destinations/prague-christmas-markets-allergy-friendly-hotels/?ref=christmas-guide-top-prague" },
         { label: "See allergy-friendly hotels in Budapest", to: "/destinations/budapest-christmas-markets-allergy-friendly-hotels/?ref=christmas-guide-top-budapest" },
         { label: "See allergy-friendly hotels in Vienna", to: "/destinations/vienna-christmas-markets-allergy-friendly-hotels/?ref=christmas-guide-top-vienna" },
+        // 2026-12-26: after the 25th most ad visitors here are planning New Year, not the markets.
+        { label: "Going for New Year's Eve? 15 city guides", to: "/destinations/new-years-eve-food-allergies/?ref=christmas-guide-top-nye" },
       ],
     },
     allergyCardRef: "christmas-guide-card",

@@ -249,6 +249,66 @@ async function fetchSearchResultsClickCount(accessToken: string, propertyId: str
   return value ? parseInt(value, 10) : 0;
 }
 
+// Restaurant website clicks (owner, 2026-12-26): which restaurants send the
+// most visitors to their own site, so the $99 owner-profile test can go to
+// the restaurants that already get real clicks from our guides.
+// `restaurant_click` is fired by trackRestaurantClick() (src/utils/
+// googleAnalytics.ts) on a restaurant card or "At a glance" row. 90 days,
+// not 30: per-restaurant volume is low. By name needs "restaurant_name"
+// registered as an event-scoped GA4 Custom Dimension (Admin > Custom
+// definitions, a one-time step only the owner can do); the per-page query
+// needs nothing, so it still answers which guides the clicks come from.
+// By link (2026-12-27): trackRestaurantClick() also sends `link_url`, which
+// GA4 maps to its built-in `linkUrl` dimension with no registration, so the
+// restaurant's own site identifies it for past clicks too. If GA4 leaves
+// linkUrl empty for this custom event, the rows read "(not set)" and the
+// report says so.
+const RESTAURANT_CLICK_EVENT = 'restaurant_click';
+const RESTAURANT_WINDOW_DAYS = 90;
+
+function restaurantWindow(): { startDate: string; endDate: string } {
+  const end = new Date();
+  end.setUTCDate(end.getUTCDate() - 1);
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - (RESTAURANT_WINDOW_DAYS - 1));
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  return { startDate: fmt(start), endDate: fmt(end) };
+}
+
+async function fetchRestaurantClicks(
+  accessToken: string,
+  propertyId: string,
+  dimensions: string[],
+  startDate: string,
+  endDate: string,
+  limit = 25,
+): Promise<{ keys: string[]; clicks: number }[]> {
+  const res = await fetch(
+    `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dateRanges: [{ startDate, endDate }],
+        dimensions: dimensions.map((name) => ({ name })),
+        metrics: [{ name: 'eventCount' }],
+        dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { value: RESTAURANT_CLICK_EVENT } } },
+        orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+        limit: String(limit),
+      }),
+    }
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Analytics Data API ${res.status}: ${text.slice(0, 500)}`);
+  }
+  const data = await res.json();
+  return ((data.rows || []) as GA4Row[]).map((r) => ({
+    keys: r.dimensionValues.map((d) => d.value),
+    clicks: parseInt(r.metricValues[0].value, 10) || 0,
+  }));
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
@@ -297,13 +357,17 @@ serve(async (req) => {
     // count too, even though both of those queries were succeeding fine on
     // their own — so every single run logged a total failure with zero
     // data captured, despite 2/3 of the report being fully available.
-    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult, aiReferralsResult, socialResult] = await Promise.allSettled([
+    const rWin = restaurantWindow();
+    const [byHotelResult, byPageResult, totalClicksResult, searchResultsClicksResult, aiReferralsResult, socialResult, restaurantByNameResult, restaurantByPageResult, restaurantByLinkResult] = await Promise.allSettled([
       runReport(accessToken, propertyId, 'customEvent:hotel_name', startDate, endDate),
       runReport(accessToken, propertyId, 'pagePath', startDate, endDate),
       fetchTotalEventCount(accessToken, propertyId, startDate, endDate),
       fetchSearchResultsClickCount(accessToken, propertyId, startDate, endDate),
       fetchAiReferrals(accessToken, propertyId, startDate, endDate),
       fetchSocialPosts(accessToken, propertyId, startDate, endDate),
+      fetchRestaurantClicks(accessToken, propertyId, ['customEvent:restaurant_name', 'pagePath'], rWin.startDate, rWin.endDate),
+      fetchRestaurantClicks(accessToken, propertyId, ['pagePath'], rWin.startDate, rWin.endDate),
+      fetchRestaurantClicks(accessToken, propertyId, ['linkUrl', 'pagePath'], rWin.startDate, rWin.endDate, 50),
     ]);
 
     const partialFailures: string[] = [];
@@ -347,6 +411,36 @@ serve(async (req) => {
     const socialSessions = socialPosts.reduce((n, r) => n + r.sessions, 0);
     const socialBookingClicks = socialPosts.reduce((n, r) => n + r.bookingClicks, 0);
 
+    const topRestaurants = restaurantByNameResult.status === 'fulfilled'
+      ? restaurantByNameResult.value.map((r) => ({ restaurant: r.keys[0], page: r.keys[1], clicks: r.clicks }))
+      : [];
+    if (restaurantByNameResult.status === 'rejected') {
+      const reason = restaurantByNameResult.reason instanceof Error ? restaurantByNameResult.reason.message : String(restaurantByNameResult.reason);
+      partialFailures.push(`restaurant breakdown unavailable (${reason}) — register "restaurant_name" as a GA4 Custom Dimension (Admin > Custom definitions, event scope) to enable this`);
+    }
+    const restaurantPages = restaurantByPageResult.status === 'fulfilled'
+      ? restaurantByPageResult.value.map((r) => ({ page: r.keys[0], clicks: r.clicks }))
+      : [];
+    if (restaurantByPageResult.status === 'rejected') {
+      const reason = restaurantByPageResult.reason instanceof Error ? restaurantByPageResult.reason.message : String(restaurantByPageResult.reason);
+      partialFailures.push(`restaurant clicks by page unavailable (${reason})`);
+    }
+    const restaurantClicksTotal = restaurantPages.reduce((n, r) => n + r.clicks, 0);
+    const restaurantLinks = restaurantByLinkResult.status === 'fulfilled'
+      ? restaurantByLinkResult.value.map((r) => ({ link: r.keys[0], page: r.keys[1], clicks: r.clicks }))
+      : [];
+    if (restaurantByLinkResult.status === 'rejected') {
+      const reason = restaurantByLinkResult.reason instanceof Error ? restaurantByLinkResult.reason.message : String(restaurantByLinkResult.reason);
+      partialFailures.push(`restaurant clicks by link unavailable (${reason})`);
+    }
+    const knownLinks = restaurantLinks.filter((r) => r.link && r.link !== '(not set)');
+    if (restaurantByLinkResult.status === 'fulfilled' && restaurantLinks.length > 0 && knownLinks.length === 0) {
+      partialFailures.push('restaurant clicks by link: GA4 left linkUrl empty ("(not set)") for restaurant_click');
+    }
+    const linkLabel = (url: string) => {
+      try { const u = new URL(url); return (u.hostname.replace(/^www\./, '') + u.pathname).replace(/\/$/, ''); } catch { return url; }
+    };
+
     const topHotels = byHotel.map((r) => ({ hotel: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
     const topPages = byPage.map((r) => ({ page: r.dimensionValues[0].value, clicks: parseInt(r.metricValues[0].value, 10) }));
 
@@ -356,6 +450,7 @@ serve(async (req) => {
       + `/search-results clicks: ${searchResultsClicks}. `
       + `AI-engine referral sessions: ${aiSessions}${aiReferrals.length ? ` (${aiReferrals.slice(0, 5).map((r) => `${r.source} ${r.sessions}`).join(', ')})` : ''}.`
       + ` Facebook/Instagram posts (UTM): ${socialSessions} sessions, ${socialBookingClicks} booking clicks${socialPosts.length ? ` (top: ${socialPosts.slice(0, 3).map((r) => `${r.source} ${r.campaign} ${r.date} ${r.page} ${r.sessions}s/${r.bookingClicks}c`).join(', ')})` : ''}.`
+      + ` Restaurant website clicks (${rWin.startDate}..${rWin.endDate}): ${restaurantClicksTotal}${topRestaurants.length ? `. Top restaurants: ${topRestaurants.slice(0, 10).map((r) => `${r.restaurant} on ${r.page} (${r.clicks})`).join(', ')}` : knownLinks.length ? `. Top restaurant links: ${knownLinks.slice(0, 10).map((r) => `${linkLabel(r.link)} on ${r.page} (${r.clicks})`).join(', ')}` : ''}${restaurantPages.length ? `. Top pages: ${restaurantPages.slice(0, 5).map((r) => `${r.page} (${r.clicks})`).join(', ')}` : ''}.`
       + (partialFailures.length > 0 ? ` PARTIAL: ${partialFailures.join(' | ')}` : '');
 
     // Real data was captured for at least page breakdown or total count —
@@ -377,6 +472,7 @@ serve(async (req) => {
       searchResultsClicks,
       aiReferrals,
       social: { sessions: socialSessions, bookingClicks: socialBookingClicks, posts: socialPosts.slice(0, 25) },
+      restaurants: { period: rWin, total: restaurantClicksTotal, top: topRestaurants, byLink: restaurantLinks, byPage: restaurantPages },
       partialFailures: partialFailures.length > 0 ? partialFailures : undefined,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
