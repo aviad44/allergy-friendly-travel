@@ -38,8 +38,6 @@ import { SITE_AUTHOR } from "@/constants/author";
 import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { OwnerProvidedDetails } from "@/components/OwnerProvidedDetails";
 import { ownerDetailsFor } from "@/data/ownerProvidedDetails";
-import { sponsoredPlacementFor } from "@/data/sponsoredPlacements";
-import SponsoredPlacementBox from "@/components/SponsoredPlacementBox";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
 
 interface Article {
@@ -234,8 +232,6 @@ const RestaurantDetail = () => {
   // Conversion blocks (src/data/restaurantGuideConversion.ts). Only with a real
   // city from the guide's restaurant rows, which the UTMs and Kit tag use.
   const conversion = hasConversionBlocks(article?.slug) && !!destinationCity;
-  // Paid box (src/data/sponsoredPlacements.ts); none while the list is empty.
-  const sponsored = sponsoredPlacementFor(article?.slug);
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;
@@ -343,8 +339,6 @@ const RestaurantDetail = () => {
           )}
 
           {tripPackPage && <TripPackOffer page={tripPackPage} placement="intro" />}
-
-          {sponsored && <SponsoredPlacementBox placement={sponsored} />}
 
           <GuideSummaryTable
             kind="restaurant"
