@@ -119,7 +119,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   article without going through `gateWithAutoFix()`.
   Before the gate, `createArticle()` keeps only places with a review that names an
   allergy, celiac disease or an allergen (`hasAllergyEvidence()` in `evidence.ts`,
-  2026-12-26) and needs 3 of them; "dietary needs" or vegan alone doesn't count.
+  2026-12-26) and needs 5 of them (3 until 2026-12-28); "dietary needs" or vegan alone doesn't count.
 - **Newsletter** (`newsletter` + `newsletter-send`; since 2026-12-19 confirmed signups are also pushed to Kit with a per-guide tag, `newsletter/kit.ts`, secret `KIT_API_KEY`): visitors sign up via the
   footer/article forms (`NEWSLETTER_ENABLED` in `src/constants/newsletter.ts`)
   with double opt-in; `newsletter-send` emails confirmed subscribers every
