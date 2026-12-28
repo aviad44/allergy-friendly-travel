@@ -31,3 +31,5 @@ How to add an entry:
 - 2026-12-28 | Aviad | The paid-prominence proposal for restaurants is rejected: payment never buys entry or ranking. | Aviad, project chat, 2026-12-28
 - 2026-12-28 | Aviad | Muse has no guaranteed read access to the private repo. A Claude Doc copy of the operating doc, linked to this repo, is kept for Muse, and Aviad relays updates. The repo file is the master. | Aviad, project chat, 2026-12-28
 - 2026-12-28 | Aviad | The shared operating doc is the single source of truth for Aviad, Muse and Site Claude. A later Aviad instruction wins over it and is logged here with its date. | Aviad, project chat, 2026-12-28
+- 2026-12-28 | Aviad | Remove the paid sponsored box on the Rome restaurant guide and its live offer page. Payment never buys entry, ranking or prominence. PR first; Aviad approves the merge. | Aviad, project chat, 2026-12-28 (PR #172)
+- 2026-12-28 | Aviad | Queue the audit fixes, each reported separately with no silent changes: title counts (Bologna, Budapest, Cancun), own-voice "safe", "Team" bylines, cruise ratings without a source, and daily automatic guide publishing vs deep destinations. | Aviad, project chat, 2026-12-28
