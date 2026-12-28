@@ -22,7 +22,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 - [ ] Daily agent: only reviews that name an allergy, celiac disease or an allergen (2026-12-26)
   - RATIONALE: listing policy on `/about/#listing-policy`; "dietary needs" alone produced the Shanghai hotels guide.
   - HOW-TO: merge, then deploy the `content-pipeline` Edge Function (all four files). Rule: `hasAllergyEvidence()`; test: `node --experimental-strip-types scripts/test-allergy-evidence.mjs`.
-  - DoD: the function is deployed and the next new guide has at least 3 places whose review names an allergen.
+  - DoD: the function is deployed and the next new guide has at least 5 places whose review names an allergen (raised from 3 on 2026-12-28).
+- [ ] Daily guides: at most 3 new a week, other runs deepen existing guides (2026-12-28)
+  - RATIONALE: Aviad, 2026-12-28: deep destinations over thin guides (shared operating doc).
+  - HOW-TO: merge after Aviad approves, then deploy `content-pipeline` (all files). `MAX_NEW_GUIDES_PER_7_DAYS` and `MIN_FOR_NEW_ARTICLE` in `content-pipeline/index.ts`.
+  - DoD: in the first week after deploy, no more than 3 new guides, each with 5+ such places, and the Site Agent summary names the guides that got new places on the other days.
 - [ ] Older guides with few or no such reviews (2026-12-26)
   - RATIONALE: the new rule covers new guides only. Taipei hotels has 0 of 4 such places, Ottawa 1 of 3, Lima 1 of 3.
   - HOW-TO: owner decides: look for better reviews (paid Google calls, ask first) or hide the guide.

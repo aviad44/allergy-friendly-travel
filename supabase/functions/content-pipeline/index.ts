@@ -1444,7 +1444,7 @@ async function gateWithAutoFix(
 // to get an article at all. Removing text only removes claims, so this
 // can't add anything the evidence doesn't support; the re-score is the
 // full gate (fact-check included) on the remaining places only.
-const MIN_PLACES_AFTER_DROP = 3;
+const MIN_PLACES_AFTER_DROP = 5; // = MIN_FOR_NEW_ARTICLE (owner, 2026-12-28)
 async function dropBlockedPlaces(
   supabase: any,
   result: GateResult,
@@ -1621,7 +1621,54 @@ async function handleScore(supabase: any, body: any, openaiKey: string | undefin
 // CHANGELOG). Growing an already-published article by merging in newly
 // discovered hotels/restaurants is still fine at any count — this gate
 // only blocks *creating* a new thin article in the first place.
-const MIN_FOR_NEW_ARTICLE = 3;
+// Raised 3 -> 5 on 2026-12-28 (Aviad: deep destinations over thin guides; a
+// new guide only with at least 5 places whose reviews mention an allergy,
+// counted by idsWithAllergyEvidence() in createArticle()).
+const MIN_FOR_NEW_ARTICLE = 5;
+
+// At most this many new guides in any 7 days (Aviad, 2026-12-28). Once
+// reached, automatic runs publish no new guide (neither from discovery nor
+// from stored evidence) and spend their usual discovery attempts adding
+// places to existing guides instead, thinnest first (deepenRun below). Same
+// attempts and budget guard as a normal run, so Google spend doesn't change.
+// A manual run for a named city (Actions, city + country) is the owner's own
+// request and is not counted against the limit.
+const MAX_NEW_GUIDES_PER_7_DAYS = 3;
+async function newGuidesInLast7Days(supabase: any): Promise<number> {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { count, error } = await supabase
+    .from('seo_articles')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'published')
+    .gte('published_at', since);
+  // Fail closed: if the count can't be read, treat the limit as reached.
+  if (error) {
+    console.log(`Weekly new-guide count unavailable (${error.message}): treating the limit as reached`);
+    return MAX_NEW_GUIDES_PER_7_DAYS;
+  }
+  return count || 0;
+}
+
+// Published guides of this type to deepen, thinnest first, as
+// { city, country } of their places. A guide whose row changed in the last
+// 7 days is skipped, so one thin guide isn't searched every day.
+async function guidesToDeepen(supabase: any, contentType: 'hotel' | 'restaurant'): Promise<{ city: string; country: string; slug: string; places: number }[]> {
+  const idsCol = contentType === 'hotel' ? 'hotel_ids' : 'restaurant_ids';
+  const table = contentType === 'hotel' ? 'hotels' : 'restaurants';
+  const recent = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const articles = await fetchAll(supabase, 'seo_articles', `slug, updated_at, content_type, ${idsCol}`,
+    (q) => q.eq('status', 'published').eq('content_type', contentType));
+  const thin = articles
+    .filter((a: any) => (a[idsCol] || []).length > 0 && new Date(a.updated_at).getTime() < recent)
+    .sort((a: any, b: any) => (a[idsCol] || []).length - (b[idsCol] || []).length)
+    .slice(0, 12);
+  const out: { city: string; country: string; slug: string; places: number }[] = [];
+  for (const a of thin) {
+    const { data: place } = await supabase.from(table).select('city, country').in('id', a[idsCol]).not('country', 'is', null).limit(1).maybeSingle();
+    if (place?.city && place?.country) out.push({ city: place.city, country: place.country, slug: a.slug, places: a[idsCol].length });
+  }
+  return out;
+}
 
 // Run deadline (2026-12-17). Supabase ends a request after 150s without a
 // response (17 Dec: one slow OpenAI call -> HTTP 504, no article). Every slow
@@ -2021,12 +2068,22 @@ serve(async (req) => {
         : null,
     };
 
+    // Weekly limit on new guides (Aviad, 2026-12-28): see
+    // MAX_NEW_GUIDES_PER_7_DAYS. Manual city runs are not limited.
+    const newGuidesThisWeek = manualOverride ? 0 : await newGuidesInLast7Days(supabase);
+    const weeklyCapReached = !manualOverride && newGuidesThisWeek >= MAX_NEW_GUIDES_PER_7_DAYS;
+    let deepenQueue: { city: string; country: string; slug: string; places: number }[] = [];
+    if (weeklyCapReached) {
+      console.log(`${newGuidesThisWeek} new guides in the last 7 days (limit ${MAX_NEW_GUIDES_PER_7_DAYS}): no new guide this run, adding places to existing ${contentType} guides instead`);
+      deepenQueue = await guidesToDeepen(supabase, contentType);
+    }
+
     // Stored evidence first (owner, 2026-12-17: keep Google spend low). If a
     // city with enough stored evidence exists, today's article comes from it
     // and this run makes no Google calls at all. One try only, so a
     // rejected attempt still leaves time for discovery within the
     // function's time limit.
-    if (!manualOverride && openaiKey) {
+    if (!manualOverride && openaiKey && !weeklyCapReached) {
       const first = await publishFromBacklog(articleCtx, contentType, 1);
       if (first.article) {
         return new Response(JSON.stringify({
@@ -2044,12 +2101,14 @@ serve(async (req) => {
       console.log('🛑 Monthly Google API budget reached — skipping discovery this run');
       // Discovery is off, but the day still gets an article if stored
       // evidence allows one (no Google calls, see publishFromBacklog).
-      const backlog = !manualOverride && openaiKey
+      const backlog = !manualOverride && openaiKey && !weeklyCapReached
         ? await publishFromBacklog(articleCtx, contentType)
         : { article: null, rejected: [], tried: [] as string[] };
       return new Response(JSON.stringify({
         error: 'Monthly Google API budget reached, skipping discovery',
         budgetLimitReached: true,
+        weeklyCapReached,
+        newGuidesThisWeek,
         contentType,
         backlog,
         newArticlePublished: !!backlog.article,
@@ -2126,6 +2185,17 @@ serve(async (req) => {
         // whose guide of this type already exists are skipped here, before
         // any Google call; skipping doesn't use up an attempt.
         let picked = false;
+        if (weeklyCapReached) {
+          // Deepen run: the next thin guide of this type, no new-guide cities.
+          const next = deepenQueue.shift();
+          if (!next) {
+            console.log(`No existing ${contentType} guide left to deepen this run`);
+            break;
+          }
+          destination = { city: next.city, country: next.country };
+          console.log(`Deepening ${next.slug} (${next.places} places)`);
+          picked = true;
+        }
         for (let skip = 0; skip < 60 && !picked; skip++) {
           const fromPlan = planCities.shift();
           if (fromPlan && planId) {
@@ -2262,6 +2332,8 @@ serve(async (req) => {
         } else {
           console.log(`No new hotels for existing article "${existingArticle.slug}" — all ${newHotelIds.length} discovered hotel(s) already linked.`);
         }
+      } else if (weeklyCapReached) {
+        console.log(`Weekly limit of ${MAX_NEW_GUIDES_PER_7_DAYS} new guides reached: ${destination.city} hotels stay stored for a later week`);
       } else if (cityValidHotelIds.length < MIN_FOR_NEW_ARTICLE) {
         // Real evidence exists (this run found at least 1), but not enough
         // to clear the minimum for a brand-new article yet — leave it in
@@ -2328,6 +2400,8 @@ serve(async (req) => {
         } else {
           console.log(`No new restaurants for existing article "${existingArticle.slug}" — all ${newRestaurantIds.length} discovered restaurant(s) already linked.`);
         }
+      } else if (weeklyCapReached) {
+        console.log(`Weekly limit of ${MAX_NEW_GUIDES_PER_7_DAYS} new guides reached: ${destination.city} restaurants stay stored for a later week`);
       } else if (cityValidRestaurantIds.length < MIN_FOR_NEW_ARTICLE) {
         console.log(`Below the ${MIN_FOR_NEW_ARTICLE}-restaurant minimum for a new article in ${destination.city} — have ${cityValidRestaurantIds.length} real restaurant(s) so far, holding off.`);
       } else if (openaiKey) {
@@ -2354,7 +2428,7 @@ serve(async (req) => {
     // from stored evidence instead. No Google calls.
     let backlog: { article: any; rejected: any[]; tried: string[] } | null = null;
     const publishedNew = results.some((r: any) => r.article?.qualityScore !== undefined && !r.article?.updated);
-    if (!publishedNew && !manualOverride && openaiKey) {
+    if (!publishedNew && !manualOverride && openaiKey && !weeklyCapReached) {
       backlog = await publishFromBacklog(articleCtx, contentType);
     }
 
@@ -2365,6 +2439,9 @@ serve(async (req) => {
       citiesProcessed: results.length,
       processed: results,
       backlog,
+      weeklyCapReached,
+      newGuidesThisWeek,
+      guidesDeepened: results.filter((r: any) => r.article?.updated).map((r: any) => r.article.slug),
       newArticlePublished: publishedNew || !!backlog?.article,
       // Read by content-pipeline.yml for the Site Agent's daily summary.
       rejectedByQualityCheck: [

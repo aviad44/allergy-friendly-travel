@@ -106,7 +106,10 @@ jobs:
           if [ -z "$CITY" ] && [ "$HTTP_CODE" -lt 400 ]; then
             for RETRY in 1 2; do
               FILE="$RUNNER_TEMP/pipeline-response.json"
-              jq -e '.newArticlePublished == true or .budgetLimitReached == true' "$FILE" >/dev/null 2>&1 && break
+              # No extra attempt once the weekly limit of new guides is reached
+              # (Aviad, 2026-12-28): that call already spent its attempts
+              # adding places to existing guides.
+              jq -e '.newArticlePublished == true or .budgetLimitReached == true or .weeklyCapReached == true' "$FILE" >/dev/null 2>&1 && break
               LAST_TYPE=$(jq -r '.contentType // "hotel"' "$FILE" 2>/dev/null || echo hotel)
               if [ "$LAST_TYPE" = "hotel" ]; then NEXT_TYPE=restaurant; else NEXT_TYPE=hotel; fi
               echo "::notice::No new article yet: extra attempt $RETRY of 2 ($NEXT_TYPE)"
@@ -149,8 +152,9 @@ jobs:
           echo "new_article=$NEW" >> "$GITHUB_OUTPUT"
           if [ "$NEW" != "true" ]; then
             REASON=$(jq -r '[
+              (if .weeklyCapReached == true then "weekly limit of 3 new guides reached (" + ((.newGuidesThisWeek // 0) | tostring) + " in 7 days); guides given new places: " + (((.guidesDeepened // []) | join(", ")) | if . == "" then "none" else . end) else empty end),
               (if .budgetLimitReached == true then "monthly Google budget reached" else empty end),
-              (if ((.backlog.tried // []) | length) > 0 then "stored-evidence fallback tried: " + ((.backlog.tried) | join("; ")) else "no stored-evidence city left for the fallback" end)
+              (if .weeklyCapReached == true then empty elif ((.backlog.tried // []) | length) > 0 then "stored-evidence fallback tried: " + ((.backlog.tried) | join("; ")) else "no stored-evidence city left for the fallback" end)
             ] | join(", ")' "$FILE" | tr -d '\n')
             echo "no_article_reason=$REASON" >> "$GITHUB_OUTPUT"
             echo "::warning::No new article today: $REASON"

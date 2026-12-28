@@ -111,7 +111,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   via an LLM fact-check, links/affiliate, AI-search structure). Under
   `QUALITY_SCORE_THRESHOLD` (default 80) or any blocker → one automatic
   revision and a re-score (`gateWithAutoFix()`); still failing → saved as
-  `seo_articles.status = 'rejected'` (hidden, never posted). Fully automatic:
+  `seo_articles.status = 'rejected'` (hidden, never posted). Since 2026-12-28 (Aviad) a new guide needs at least 5 places whose review names an allergy, celiac disease or an allergen, and at most 3 new guides go up in any 7 days; after that the day's run adds places to existing guides instead (`MIN_FOR_NEW_ARTICLE`, `MAX_NEW_GUIDES_PER_7_DAYS`). Fully automatic:
   the owner asked not to be involved, so don't add approval steps that wait
   on them. Fails closed: if the fact-check can't run, the article isn't
   published. History: `article_quality_checks`. Manual override: Actions →
