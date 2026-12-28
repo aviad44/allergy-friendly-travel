@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Star, Check, AlertTriangle } from 'lucide-react';
+import { Check, AlertTriangle } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Shield } from 'lucide-react';
 import { CruiseLine } from './types';
@@ -21,7 +21,6 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ cruiseLines })
           <TableHeader>
             <TableRow>
               <TableHead>Cruise Line</TableHead>
-              <TableHead>Rating</TableHead>
               <TableHead>Family-Friendly</TableHead>
               <TableHead>Buffet Labels</TableHead>
               <TableHead>Chef Consult</TableHead>
@@ -32,13 +31,6 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ cruiseLines })
             {cruiseLines.map(cruise => (
               <TableRow key={cruise.name}>
                 <TableCell className="font-medium">{cruise.name}</TableCell>
-                <TableCell>
-                  <div className="flex">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className={`h-4 w-4 ${i < cruise.rating ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}`} />
-                    ))}
-                  </div>
-                </TableCell>
                 <TableCell>
                   {cruise.familyFriendly ? (
                     <Check className="h-5 w-5 text-green-600" />
