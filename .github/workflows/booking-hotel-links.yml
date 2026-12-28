@@ -1,0 +1,146 @@
+name: Booking hotel links
+
+# Finds each hotel's own Booking.com page so the Booking button opens the hotel
+# instead of a search by its name (owner asked for the script, 2026-12-28).
+# Manual only, no schedule. Script and matching rules:
+# scripts/booking-hotel-links.mjs (offline test: scripts/test-booking-hotel-links.mjs).
+#
+#   mode = lookup  searches (Brave Search API, about 1 query per hotel) and
+#                  uploads booking-hotel-links.csv. Changes nothing.
+#   mode = apply   sets hotels.booking_url from the CSV of an earlier lookup run
+#                  (from_run_id = that run's number in its URL), "high" rows
+#                  only, then rebuilds the site. Uploads a rollback SQL file.
+#
+# Secrets (repo Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL       already used by the weekly database backup.
+#   BRAVE_SEARCH_API_KEY  added by the owner from api-dashboard.search.brave.com
+#                         (lookup only). Cost: about $5 per 1,000 queries, with a
+#                         $5 monthly credit; max_queries caps one run.
+#
+# THIS REPO IS PUBLIC. The CSV holds only hotel names, cities and Booking URLs,
+# all of which are already on the site. Never print the database URL.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'lookup (nothing changes) or apply (writes the links from an earlier lookup)'
+        type: choice
+        options: [lookup, apply]
+        default: lookup
+      scope:
+        description: 'lookup: guides = hotels on published guides, all = every hotel with a search link'
+        type: choice
+        options: [guides, all]
+        default: guides
+      guide:
+        description: 'lookup: optional guide slug, e.g. rome (only that guide''s hotels)'
+        required: false
+        default: ''
+      max_queries:
+        description: 'lookup: stop after this many Brave queries'
+        required: false
+        default: '50'
+      from_run_id:
+        description: 'apply: run number of the lookup run whose CSV to apply'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read   # apply downloads the lookup run's artifact
+
+concurrency:
+  group: booking-hotel-links
+  cancel-in-progress: false
+
+jobs:
+  links:
+    name: ${{ inputs.mode == 'apply' && 'Apply Booking hotel links' || 'Look up Booking hotel pages' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      rebuild: ${{ steps.apply.outputs.rebuild }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          missing=""
+          [ -z "$SUPABASE_DB_URL" ] && missing="$missing SUPABASE_DB_URL"
+          [ "$MODE" = "lookup" ] && [ -z "$BRAVE_SEARCH_API_KEY" ] && missing="$missing BRAVE_SEARCH_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Add the GitHub Actions secret(s):$missing (see the comment at the top of booking-hotel-links.yml)"
+            exit 1
+          fi
+          psql --version
+
+      - name: Offline test
+        run: node --experimental-strip-types scripts/test-booking-hotel-links.mjs
+
+      - name: Look up hotel pages
+        if: inputs.mode == 'lookup'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          SCOPE: ${{ inputs.scope }}
+          GUIDE: ${{ inputs.guide }}
+          MAX_QUERIES: ${{ inputs.max_queries }}
+        run: |
+          case "$MAX_QUERIES" in ''|*[!0-9]*) echo "::error::max_queries must be a number"; exit 1;; esac
+          set -- --scope "$SCOPE" --max-queries "$MAX_QUERIES" --out booking-hotel-links.csv
+          [ -n "$GUIDE" ] && set -- "$@" --guide "$GUIDE"
+          node --experimental-strip-types scripts/booking-hotel-links.mjs lookup "$@"
+
+      - name: Upload lookup CSV
+        if: inputs.mode == 'lookup' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-hotel-links
+          path: booking-hotel-links.csv
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Download lookup CSV
+        if: inputs.mode == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_RUN_ID: ${{ inputs.from_run_id }}
+        run: |
+          case "$FROM_RUN_ID" in ''|*[!0-9]*) echo "::error::from_run_id must be the number of a lookup run"; exit 1;; esac
+          gh run download "$FROM_RUN_ID" --repo "$GITHUB_REPOSITORY" --name booking-hotel-links --dir lookup
+
+      - name: Apply "high" rows
+        id: apply
+        if: inputs.mode == 'apply'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          node --experimental-strip-types scripts/booking-hotel-links.mjs apply --csv lookup/booking-hotel-links.csv
+          echo "rebuild=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload rollback SQL
+        if: inputs.mode == 'apply' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-hotel-links-rollback
+          path: booking-hotel-links-rollback.sql
+          if-no-files-found: ignore
+          retention-days: 90
+
+  # Guide pages are prerendered, so the new links reach the site on the next build.
+  deploy:
+    name: Rebuild and deploy site
+    needs: links
+    if: ${{ !cancelled() && needs.links.outputs.rebuild == 'true' }}
+    uses: ./.github/workflows/deploy-site.yml
+    secrets: inherit

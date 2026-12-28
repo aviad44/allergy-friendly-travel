@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Direct Booking.com hotel links instead of searches (2026-12-28)
+  - RATIONALE: every hotel's Booking button opens a search by its name; a direct hotel page takes a reader or an AI agent straight to the hotel, with the same CJ tag.
+  - HOW-TO: owner adds the `BRAVE_SEARCH_API_KEY` repo secret, merges, then Actions -> "Booking hotel links": `lookup` with guide `rome` (14 active hotels) first, check the CSV, then scope `guides` with max_queries 500 (454 active hotels). Before the first `apply`: apply migration `20261228200000_keep_booking_hotel_links.sql`, and check one hotel-page link in CJ's Deep Link Generator. `apply` with `from_run_id` = the lookup run; undo with the rollback artifact.
+  - DoD: `high` hotels show `booking.com/hotel/...` behind the Booking button on the live guides; a CJ click on one lands on the hotel page; the next content-pipeline run leaves them in place.
 - [x] Rome sponsored-box test (2026-12-28): cancelled the same day
   - Aviad, 2026-12-28: payment never buys entry, ranking or prominence. The box, its data file and the offer page `/for-restaurants/rome-sponsored/` were removed before any restaurant paid; the URL now answers 404.
 - [ ] New Year's Eve hub: go live and measure (2026-12-26)
