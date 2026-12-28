@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Apply the guide count fix (2026-12-28)
+  - RATIONALE: three guide titles gave a different number from the places their page lists (operating doc: counts must match the data everywhere).
+  - HOW-TO: after Aviad approves, run `supabase/manual/20261228_guide_title_counts.sql` in the SQL editor (expect 3 rows), then let the next deploy rebuild.
+  - DoD: the live Bologna, Budapest and Cancun pages show 27, 7 and 6 in their title and intro.
 - [ ] Rome sponsored-box test (2026-12-28)
   - RATIONALE: the Rome guide gets the most restaurant-website clicks (32 in 90 days) but spread over 10+ places, so one labelled top spot may be worth paying for where a single profile isn't.
   - HOW-TO: after the owner approves the PR: merge (nothing shows: the list is empty). Owner emails 5 listed Rome restaurants (Pasta in Corso by WhatsApp) with the offer page. On payment: add one entry to `src/data/sponsoredPlacements.ts` with the restaurant's own text (no safety promise), owner approves, deploy.
