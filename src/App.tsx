@@ -138,6 +138,7 @@ const AppContent = () => {
             <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
             <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
             <Route path="/trip-pack/london" element={<TripPackThanks />} />
+            <Route path="/trip-pack/gluten-free-hotels" element={<TripPackThanks pack="gluten-free-hotels" />} />
             {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
             <Route path="/get-the-badge" element={<GetTheBadge />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
