@@ -23,6 +23,9 @@ export const EVIDENCE_GUIDE_SLUGS = new Set<string>([
   'exploring-london-food-allergies-guide',
   // Panama City pilot (2026-12-26): all 8 have a guest review naming gluten or an allergy.
   'panama-city-gluten-free-food-allergy-restaurants',
+  // Gran Canaria pilot (2026-12-28): every place has a guest review naming gluten or an allergy.
+  'gran-canaria-gluten-free-food-allergy-restaurants',
+  'gran-canaria-hotels-gluten-free-food-allergies',
 ]);
 
 export const usesEvidenceQuickAnswer = (slug: string | undefined | null) =>
