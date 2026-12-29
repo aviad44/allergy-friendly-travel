@@ -7,10 +7,10 @@ import { trackGAEvent } from '@/utils/googleAnalytics';
 import { PIZZA_CITIES, PIZZA_MORE_GUIDES, PIZZA_PLACE_COUNT, type PizzaCity } from '@/data/glutenFreePizza';
 
 // Gluten-free pizza for celiac travelers (2026-12-29, owner request, for
-// National Pizza Day on 9 February). A roundup, not a new guide: every place
-// is already listed on a published city guide, and every quote is a stored
-// Google review excerpt (src/data/glutenFreePizza.ts says how each was
-// checked). The page makes no safety claim of its own and shows no rating.
+// National Pizza Day on 9 February). A roundup, not a new guide: most places
+// are already listed on a published city guide, and every quote is a real
+// Google review (src/data/glutenFreePizza.ts says where each came from and
+// how it was checked). The page makes no safety claim of its own and shows no rating.
 // The URL carries no year and no city names, so the page can be refreshed
 // next February instead of replaced. Internal links carry ?ref=pizza-guide-*
 // (not utm_*: an internal utm would overwrite the visitor's real source).
@@ -23,10 +23,10 @@ const HERO_IMAGE =
   'https://images.unsplash.com/photo-1552832230-c0197dd311b5?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200&h=630';
 const HERO_CREDIT = { name: 'David Köhler', url: 'https://unsplash.com/photos/colosseum-arena-photography-VFRTXGw1VjU' };
 
-const TITLE = `Best Gluten-Free Pizza for Celiacs: ${PIZZA_PLACE_COUNT} Pizzerias in Rome, Turin, Bologna & More, From Guest Reviews`;
-const META_TITLE = 'Best Gluten-Free Pizza for Celiacs: Rome, Turin, Bologna & More';
+const TITLE = `Best Gluten-Free Pizza for Celiacs: ${PIZZA_PLACE_COUNT} Pizzerias in Rome, Naples, New York & More, From Guest Reviews`;
+const META_TITLE = 'Best Gluten-Free Pizza for Celiacs: Rome, Naples, New York & More';
 const META_DESCRIPTION =
-  'Pizzerias where celiac and gluten-free guests found good pizza, in Rome, Turin, Bologna, Madrid, Paris and more, each with a real guest review quote.';
+  'Pizzerias where celiac and gluten-free guests found good pizza, in Rome, Naples, New York, Turin, Bologna and more, each with a real guest review quote.';
 
 const ref = (path: string, tag: string) => `${path}${path.includes('?') ? '&' : '?'}ref=pizza-guide-${tag}`;
 
@@ -51,7 +51,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: 'How were these pizzerias chosen?',
     answer:
-      'Each one is listed on one of our city guides, and a guest wrote in a public Google review about eating gluten-free pizza there or about how the staff handled their celiac disease. We did not visit them, nobody paid to be included, and the guides also show places with mixed reviews.',
+      'At each one, a guest wrote in a public Google review about eating gluten-free pizza there or about how the staff handled their celiac disease, with no warning in the review. Most are also listed on our city guides, which show places with mixed reviews too. We did not visit them, and nobody paid to be included.',
   },
 ];
 
@@ -72,7 +72,8 @@ const CitySection = ({ city }: { city: PizzaCity }) => (
           </h3>
           <blockquote className="mt-2 border-l-4 border-blue-200 pl-3 italic text-gray-800">“{p.quote}”</blockquote>
           <p className="mt-2 text-xs text-gray-500">
-            Guest review on Google, collected {p.collected}.{' '}
+            Guest review on Google, {p.when}
+            {p.translatedFrom && <>, translated by Google from {p.translatedFrom}</>}.{' '}
             <a href={p.sourceUrl} target="_blank" rel="noopener nofollow" className="underline">
               See it on Google Maps
             </a>
@@ -80,15 +81,17 @@ const CitySection = ({ city }: { city: PizzaCity }) => (
         </li>
       ))}
     </ol>
-    <p className="mt-3">
-      <Link
-        to={ref(city.guide.to, `${city.id}-guide`)}
-        onClick={() => trackGAEvent('guide_cta_click', { placement: 'pizza_guide', destination: city.guide.to })}
-        className={linkClass}
-      >
-        {city.guide.label}
-      </Link>
-    </p>
+    {city.guide && (
+      <p className="mt-3">
+        <Link
+          to={ref(city.guide.to, `${city.id}-guide`)}
+          onClick={() => trackGAEvent('guide_cta_click', { placement: 'pizza_guide', destination: city.guide?.to })}
+          className={linkClass}
+        >
+          {city.guide.label}
+        </Link>
+      </p>
+    )}
   </section>
 );
 
@@ -160,10 +163,10 @@ const GlutenFreePizzaPage = () => {
           </figure>
 
           <p className="text-lg text-gray-800 mb-6">
-            Pizza is one of the foods people with celiac disease miss most when they travel. These {PIZZA_PLACE_COUNT}{' '}
-            pizzerias and restaurants come from our city guides, and at each one a guest wrote in a Google review about
-            eating gluten-free pizza there or about how the staff handled their celiac disease. Their words are quoted
-            below as they wrote them.
+            Pizza is one of the foods people with celiac disease miss most when they travel. At each of these{' '}
+            {PIZZA_PLACE_COUNT} pizzerias and restaurants, a guest wrote in a Google review about eating gluten-free
+            pizza there or about how the staff handled their celiac disease. Their words are quoted below as they wrote
+            them, with a link to the review.
           </p>
 
           <section aria-labelledby="quick-answer" className="mb-8 rounded-lg border border-blue-100 bg-blue-50 p-5">
@@ -172,10 +175,13 @@ const GlutenFreePizzaPage = () => {
             </h2>
             <ul className="list-disc pl-5 space-y-2 text-gray-800">
               <li>
-                Italy has the most places in these reviews: Rome, Turin, Bologna and Florence. Several Rome guests wrote
-                about a separate part of the kitchen for gluten-free food.
+                Italy has the most places in these reviews: Rome, Naples, Turin, Bologna and Florence. Guests in Rome and
+                Naples wrote about a separate part of the kitchen or a separate oven for gluten-free pizza.
               </li>
-              <li>Outside Italy, guests wrote about gluten-free pizza in Madrid, Paris, Amsterdam, Vancouver, Las Vegas and Seattle.</li>
+              <li>
+                In New York, guests wrote about pizzerias that serve gluten-free and regular pizza side by side. There are
+                more in Madrid, Paris, Amsterdam, Vancouver, Las Vegas and Seattle.
+              </li>
               <li>Ask every pizzeria about a separate oven and counter: flour in the air can reach a gluten-free pizza.</li>
             </ul>
           </section>
