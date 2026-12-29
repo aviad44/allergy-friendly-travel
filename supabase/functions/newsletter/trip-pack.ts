@@ -5,6 +5,8 @@
 // the site; after the confirmation click the visitor lands on the site's
 // thank-you page, which has the download link. No Kit automation is involved.
 
+import { REMINDER_NOTICE } from "./reminder-email.ts";
+
 const SITE_URL = "https://www.allergy-free-travel.com";
 
 /** Shared Kit tag for everyone who asked for the pack. */
@@ -49,7 +51,7 @@ export function tripPackConfirmEmail(confirmUrl: string) {
     `Confirm your email and you can download it right away:\n${confirmUrl}\n\n` +
     `You'll also get our travel guides by email, about once a week. You can unsubscribe anytime.\n\n` +
     `The link works for 7 days. If you didn't ask for this, just ignore this email. ` +
-    `You won't be subscribed and we won't email you again.\n\n` +
+    `You won't be subscribed. ${REMINDER_NOTICE}\n\n` +
     `Allergy-Free Travel\n${SITE_URL}/`;
   const href = confirmUrl.replace(/&/g, "&amp;");
   const html = wrap(
@@ -58,7 +60,7 @@ export function tripPackConfirmEmail(confirmUrl: string) {
 ${button(href, "Confirm and get the pack")}
   <p style="font-size:13px;color:#6b7280">Or paste this link into your browser:<br><a href="${href}" style="color:#0d9488;word-break:break-all">${href}</a></p>
   <p style="font-size:13px;color:#6b7280">You'll also get our travel guides by email, about once a week. You can unsubscribe anytime.</p>
-  <p style="font-size:13px;color:#6b7280">The link works for 7 days. If you didn't ask for this, just ignore this email. You won't be subscribed and we won't email you again.</p>`,
+  <p style="font-size:13px;color:#6b7280">The link works for 7 days. If you didn't ask for this, just ignore this email. You won't be subscribed. ${REMINDER_NOTICE}</p>`,
   );
   return { subject, text, html };
 }

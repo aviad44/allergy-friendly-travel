@@ -24,6 +24,8 @@ name: Site Agent (daily)
 #                  pinterest-poster, only if repo variable PINTEREST_ENABLED=true
 #   3. newsletter  Tuesdays only, after publishing (still fails closed in Supabase
 #                  until NEWSLETTER_LIVE_SEND=true)
+#                  + daily: the one confirmation reminder to pending signups
+#                  (fails closed until NEWSLETTER_REMINDERS_LIVE=true)
 #   3b. seo        seo-geo-agent mode=daily: site files + the last 2 days' articles,
 #                  Google indexing follow-up, IndexNow ping (report-only for content)
 #   4. reports     Monday 06:00 run: Search Console, GA4, Lighthouse/axe, then the
@@ -217,6 +219,16 @@ jobs:
       dry_run: false
     secrets: inherit
 
+  # 3a. daily: the one confirmation reminder (rules in the newsletter function)
+  reminders:
+    name: Newsletter confirmation reminders
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.promote == 'true' }}
+    uses: ./.github/workflows/newsletter-reminders.yml
+    with:
+      dry_run: false
+    secrets: inherit
+
   # 3b. daily SEO + GEO check, after publish and posting. Runs even if
   # publishing failed (it checks the site, not today's article only).
   seo_daily:
@@ -286,7 +298,7 @@ jobs:
   # 6. one summary for the whole run
   summary:
     name: Daily summary
-    needs: [plan, publish, social, pinterest, newsletter, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
+    needs: [plan, publish, social, pinterest, newsletter, reminders, seo_daily, gsc, ga4, lighthouse, seo_weekly, content_plan, linkedin, reexpand]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -305,6 +317,7 @@ jobs:
               ("social", "Facebook + Instagram"),
               ("pinterest", "Pinterest"),
               ("newsletter", "Newsletter (Tuesdays)"),
+              ("reminders", "Newsletter confirmation reminders"),
               ("seo_daily", "SEO + GEO daily check"),
               ("gsc", "Search Console report (Mondays)"),
               ("ga4", "GA4 report (Mondays)"),

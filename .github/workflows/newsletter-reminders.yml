@@ -1,0 +1,71 @@
+name: Newsletter confirmation reminders
+
+# Calls the newsletter Edge Function's admin action `confirm_reminders` (owner,
+# 2026-12-28): ONE reminder, 3-4 days after the confirmation email, to pending
+# signups that asked for the newsletter or the London trip pack. Never to
+# confirmed or unsubscribed addresses, never twice, never to someone who only
+# asked for a translation card, and never to signups from before 2026-12-28
+# (their first email promised no more mail). Rules live in the function.
+#
+# Fails closed: it only reports how many are due until the Supabase secret
+# NEWSLETTER_REMINDERS_LIVE is exactly "true". Setting it to anything else
+# stops reminders instantly. Counts only in the output, never addresses.
+
+on:
+  # No schedule of its own: the Site Agent (site-agent.yml) calls this daily.
+  workflow_call:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report how many reminders are due; send nothing, change nothing.'
+        type: boolean
+        default: true
+
+jobs:
+  send-reminders:
+    name: Send confirmation reminders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call newsletter Edge Function
+        id: call
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          BODY_JSON=$(python3 -c "import json,os; print(json.dumps({'action': 'confirm_reminders', 'dry_run': os.environ['DRY_RUN_INPUT'] == 'true'}))")
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/newsletter" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "$BODY_JSON")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP status: $HTTP_CODE"
+          echo "Response: $BODY"
+          echo "body=$BODY" >> "$GITHUB_OUTPUT"
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::newsletter confirm_reminders returned HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+      - name: Write job summary
+        if: always()
+        env:
+          BODY: ${{ steps.call.outputs.body }}
+        run: |
+          echo "## Newsletter confirmation reminders" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$BODY" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
