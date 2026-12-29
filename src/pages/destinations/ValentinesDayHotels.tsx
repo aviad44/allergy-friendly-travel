@@ -187,9 +187,9 @@ const ValentinesDayHotels = () => {
   const count = hotels.length;
 
   const title = "Valentine's Day Hotels for Couples With Food Allergies";
-  const metaTitle = count ? `Valentine's Day Hotels for Couples With Food Allergies: ${count} Guest Reviews` : title;
-  const description =
-    "Planning a Valentine's trip when one of you has a food allergy or coeliac disease? Hotels where a guest described how staff handled their partner's allergy, in the guest's own words, from Florence to Santorini.";
+  // Kept under the audit's title (60-65) and description (160) lengths.
+  const metaTitle = count ? `Valentine's Hotels for Couples With Food Allergies: ${count} Picks` : title;
+  const description = `A Valentine's trip when one of you has a food allergy or coeliac disease: ${count || 'hotels'}${count ? ' hotels' : ''} where a guest described how their partner's allergy was handled.`;
 
   const jsonLd = [
     {
