@@ -48,6 +48,7 @@ const STATIC_PATHS = [
   { path: '/destinations/hotel-chains', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/airlines', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/new-years-eve-food-allergies', changefreq: 'weekly', priority: '0.8' }, // seasonal hub, code-defined (2026-12-26)
+  { path: '/destinations/valentines-day-allergy-friendly-hotels', changefreq: 'weekly', priority: '0.8' }, // seasonal, hand-picked hotels from the DB (2026-12-29)
   { path: '/destinations/flying-with-epipens', changefreq: 'monthly', priority: '0.9' },
   { path: '/destinations/flying-with-epipens-north-america', changefreq: 'monthly', priority: '0.8' },
   { path: '/destinations/madrid', changefreq: 'monthly', priority: '0.8' },
