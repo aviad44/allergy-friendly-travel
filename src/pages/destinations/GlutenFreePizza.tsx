@@ -26,7 +26,7 @@ const HERO_CREDIT = { name: 'David Köhler', url: 'https://unsplash.com/photos/c
 const TITLE = `Best Gluten-Free Pizza for Celiacs: ${PIZZA_PLACE_COUNT} Pizzerias in Rome, Turin, Bologna & More, From Guest Reviews`;
 const META_TITLE = 'Best Gluten-Free Pizza for Celiacs: Rome, Turin, Bologna & More';
 const META_DESCRIPTION =
-  'Where celiac and gluten-free travelers found good pizza: pizzerias in Rome, Turin, Bologna, Florence, Madrid, Paris and North America, each with a quote from a real guest review.';
+  'Pizzerias where celiac and gluten-free guests found good pizza, in Rome, Turin, Bologna, Madrid, Paris and more, each with a real guest review quote.';
 
 const ref = (path: string, tag: string) => `${path}${path.includes('?') ? '&' : '?'}ref=pizza-guide-${tag}`;
 
