@@ -143,6 +143,10 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `src/data/tripPackLondon.json` have a summary in our own words and a link to the guide. An extra only: never gate
   guide content or the allergy card behind a signup, and no partner links in the PDF. If a picked place or its review
   changes on a London guide, update that JSON, or the PDF stops updating (error annotation on the deploy).
+- **Gluten-free hotels pack** (2026-12-29): free PDF `/downloads/gluten-free-hotels-pack.pdf` (`scripts/gf-hotels-pack.mjs`, picks in
+  `src/data/tripPackGlutenFreeHotels.json`), offered on `/gluten-free-hotels/` and `/gluten-free/`. Same rules as the London pack. The weekly
+  newsletter is a separate unticked box: unticked rows are `pack_only` and must never reach Kit or the weekly issue. 4 welcome emails
+  (`newsletter/welcome-email.ts`, action `welcome_sequence`), off until `WELCOME_EMAILS_LIVE=true`. No paid guide until the signup gate is met.
 - **SEO + GEO agent** (`seo-geo-agent`, called by the Site Agent: `mode=daily`
   after publishing, `mode=weekly` on the Monday reports run after
   `gsc-report`): site-file checks, recent-article audit, Google indexing

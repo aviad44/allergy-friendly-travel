@@ -17,7 +17,13 @@ interface EmailSignupFormProps {
   privacy: ReactNode;
   className?: string;
   /** Called once the server accepted the signup (confirmation email sent). */
-  onSubscribed?: () => void;
+  onSubscribed?: (optedIn: boolean) => void;
+  /**
+   * Label of an optional, unticked box under the field (gluten-free hotels
+   * pack, 2026-12-29: the weekly newsletter is asked for separately). Sent as
+   * `newsletter_opt_in`. No box when left out.
+   */
+  optInLabel?: ReactNode;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -29,7 +35,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 /** One email field with a honeypot, shared by the newsletter box and the trip pack offer. */
 export function EmailSignupForm({
-  source, buttonLabel, submittingLabel, doneMessage, intro, privacy, className, onSubscribed,
+  source, buttonLabel, submittingLabel, doneMessage, intro, privacy, className, onSubscribed, optInLabel,
 }: EmailSignupFormProps) {
   const [email, setEmail] = useState("");
   // Honeypot: hidden from people, tempting to bots. Anything in here => the
@@ -37,17 +43,25 @@ export function EmailSignupForm({
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [optIn, setOptIn] = useState(false);
   const inputId = useId();
+  const optInId = useId();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (status === "submitting") return;
     setError(null);
     setStatus("submitting");
-    const result = await callNewsletter({ action: "subscribe", email, source, website });
+    const result = await callNewsletter({
+      action: "subscribe",
+      email,
+      source,
+      website,
+      ...(optInLabel ? { newsletter_opt_in: optIn } : {}),
+    });
     if (result.ok) {
       setStatus("done");
-      onSubscribed?.();
+      onSubscribed?.(optInLabel ? optIn : true);
       return;
     }
     setStatus("idle");
@@ -110,6 +124,21 @@ export function EmailSignupForm({
           )}
         </Button>
       </form>
+      {optInLabel && (
+        <div className="flex items-start gap-2 mt-3">
+          <input
+            id={optInId}
+            type="checkbox"
+            checked={optIn}
+            onChange={(e) => setOptIn(e.target.checked)}
+            disabled={status === "submitting"}
+            className="mt-1 h-4 w-4 shrink-0 accent-teal-700"
+          />
+          <label htmlFor={optInId} className="text-sm text-foreground">
+            {optInLabel}
+          </label>
+        </div>
+      )}
       {error && (
         <p className="text-sm text-red-600 mt-2" role="alert">
           {error}

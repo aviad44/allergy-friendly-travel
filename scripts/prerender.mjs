@@ -19,6 +19,7 @@ import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } fr
 import { buildPinterestFeed, scheduledPins, allergenLabels, pinHeadline } from './pinterest-feed.mjs';
 import { renderPins } from './pin-image.mjs';
 import { writeTripPack, HOTEL_GUIDE_ROUTE, RESTAURANT_GUIDE_ROUTE } from './trip-pack.mjs';
+import { writeGfHotelsPack } from './gf-hotels-pack.mjs';
 
 const DIST = path.resolve('dist');
 const PORT = process.env.PRERENDER_PORT || 4173;
@@ -331,6 +332,8 @@ async function main() {
   await writePinterestFeed(browser, articles);
   const rowsOf = (route) => results.find((r) => r.route === route)?.agentRows || [];
   const tripPackOk = await writeTripPack(browser, DIST, rowsOf(HOTEL_GUIDE_ROUTE), rowsOf(RESTAURANT_GUIDE_ROUTE));
+  // Gluten-free hotels pack: its hotels come from several guides.
+  const gfPackOk = await writeGfHotelsPack(browser, DIST, new Map(results.map((r) => [r.route, r.agentRows || []])));
   await browser.close();
   server.close();
 
@@ -355,6 +358,10 @@ async function main() {
   // The guides offer this download, so a deploy without it would break the link.
   if (!tripPackOk) {
     console.error('[prerender] No London trip pack PDF, failing the build');
+    process.exit(1);
+  }
+  if (!gfPackOk) {
+    console.error('[prerender] No gluten-free hotels pack PDF, failing the build');
     process.exit(1);
   }
 }
