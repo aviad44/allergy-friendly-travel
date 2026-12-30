@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Google Places: Text Search (New) for place IDs only, and every page counted (2026-12-30)
+  - RATIONALE: the legacy Text Search bills Contact and Atmosphere Data on every results page, up to 3 per query, and content-pipeline/discover-city counted those 3 pages as 1 call. An ID-only Text Search (New) request is free. See `docs/google-places-cost.md`.
+  - HOW-TO: after the owner approves: owner enables Places API (New) for the project and its key; merge; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts, `../_shared/placeChecks.ts`, `../_shared/textSearch.ts`) and discover-city (index.ts, both shared files). Watch one daily run for "search API: new".
+  - DoD: daily runs log `search API: new` and fewer paid calls; hotel-search and restaurants-search moved the same way after a week of numbers.
 - [ ] Google Places cost: checked-place registry and fewer paid fields (2026-12-30)
   - RATIONALE: 69% of content-pipeline's December Google calls re-checked cities already scanned, and the `website` field adds Contact Data to every Details call. See `docs/google-places-cost.md`.
   - HOW-TO: after the owner approves: merge; apply `supabase/migrations/20261230200000_place_checks.sql`; run `get_advisors(type: "security")`; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts and `../_shared/placeChecks.ts`), hotel-search, restaurants-search and discover-city, each with `../_shared/placeChecks.ts`. Then watch one daily run: the log line "Places: N already checked (no charge)" and new `place_checks` rows.

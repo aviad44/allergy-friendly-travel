@@ -40,6 +40,12 @@ export const REVIEW_FIELDS = 'reviews,url';
 // place (about 300 a month instead of about 5,000).
 export const WEBSITE_FIELDS = 'website';
 
+// Discovery finds places by ID only (Text Search (New), ../_shared/textSearch.ts),
+// so its Details call also asks for the name, address and location. On the
+// legacy Place Details these are Basic Data: no extra charge on top of the
+// reviews (2026-12-30).
+export const DISCOVERY_DETAILS_FIELDS = `${REVIEW_FIELDS},name,formatted_address,geometry`;
+
 export interface PlaceCheck {
   place_id: string;
   kind: PlaceKind;
