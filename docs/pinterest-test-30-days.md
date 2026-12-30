@@ -65,7 +65,7 @@ Weeks: W1 2027-01-04, W2 2027-01-11, W3 2027-01-18, W4 2027-01-25 (change
 | og:type | Of the 20 test pages: `article` on the 12 guides, the airline page and the Thai peanut card; `website` on the card generator, the Japanese, Spanish, Italian and French cards, and `/gluten-free/`. |
 | og:image | **404 on all 12 allergy card pages**: they point at `/assets/og/allergy-translation-card.png`, which never existed. Fixed in this PR (new 1200x630 image). Their `og:image:secure_url` also pointed at an unrelated Unsplash photo; fixed. |
 | og:image size | Every page declares 1200x630. Guides send Unsplash `w=1080` or a business-website photo, so the real size differs. Pinterest uses the pin's own image, so this doesn't block the test. |
-| og:description | Tokyo ("Savor delicious meals without worry!") and Las Vegas ("allergen-aware staff" in our voice) promised more than the reviews show; Rich Pins may show a page's description on the pin. New texts (owner asked, 2026-12-30) are in `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql`, not applied. |
+| og:description | Tokyo ("Savor delicious meals without worry!") and Las Vegas ("allergen-aware staff" in our voice) promised more than the reviews show; Rich Pins may show a page's description on the pin. New texts (owner asked, 2026-12-30) are in `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql`, applied 2026-12-30 (backup: `backup.seo_articles_20261230`). |
 | Rome restaurants | Listed 75, described as "40 of 44". Verified: 47 Rome restaurants, 41 with a review naming gluten-free or celiac. Fix in the same SQL file, see below. |
 | Article dates/author | JSON-LD Article has datePublished, dateModified and author (Organization) on guides and the airline page. No `article:published_time` meta tags anywhere; not required by Pinterest. |
 | Twitter tags | `summary_large_image` with title, description, image on all 20. |
@@ -187,8 +187,14 @@ Day 30 (2027-02-03):
 ## Owner steps, in order
 
 1. Approve the profile/board changes above (or edit them), and make them.
-2. Approve `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql`
+2. Done 2026-12-30: `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql` (applied; check the three live pages after the next build)
    (Tokyo, Las Vegas and Rome descriptions, Rome list 75 -> 47); it is run by
    hand, then a rebuild puts it live. Rollback lines are in the file.
 3. Merge the PR (puts the images and CSVs live at `/pinterest-test/`).
 4. Each Monday: upload that week's CSV, then fill the sheet's pin URLs.
+
+## Duplicates in other restaurant guides (audit 2026-12-30, nothing changed)
+
+- Chicago (`chicago-food-allergies-restaurants`): 18 list entries, 16 places. Beatrix (671 N St Clair St) is listed 3 times (positions 3, 5, 6).
+- Seoul (`navigating-food-allergies-seoul`): 22 entries, 20 places. 한끼만두 암사점 (Godeok-ro 10-gil 46, Gangdong-gu) is listed 3 times (positions 13, 21, 22).
+- Los Angeles (`los-angeles-food-allergies-guide`): 26 entries, 26 different places, no repeats. Two of them share one address (F#ck Gluten and moonbowls, 11419 Santa Monica Blvd), likely two brands of one kitchen. 5 are in nearby cities (Culver City, Long Beach, West Hollywood, Redondo Beach, Pasadena), all in the LA area.
