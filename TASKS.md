@@ -19,6 +19,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 ## Automation reliability
 
+- [ ] Pinterest 30-day test: 20 fresh pins, 5 a week (2026-12-30)
+  - RATIONALE: 90 days on Pinterest gave 90 impressions and 2 outbound clicks; the owner wants a fixed 4-week test on 20 pages before deciding whether Pinterest is worth more.
+  - HOW-TO: owner approves the profile/board changes and the Tokyo/Las Vegas/Rome meta fixes in `docs/pinterest-test-30-days.md`, creates the two new boards, merges the PR, then each Monday uploads `/pinterest-test/week-N.csv` (Settings > Import content) and fills `docs/pinterest-test-measurement.csv`.
+  - DoD: 20 pins live on the planned boards with `pinterest_test_w1..w4` UTMs; weekly numbers in the sheet; day-30 decision (2027-02-03) recorded here.
 - [ ] Direct Booking.com hotel links instead of searches (2026-12-28)
   - RATIONALE: every hotel's Booking button opens a search by its name; a direct hotel page takes a reader or an AI agent straight to the hotel, with the same CJ tag.
   - HOW-TO: owner adds the `BRAVE_SEARCH_API_KEY` repo secret, merges, then Actions -> "Booking hotel links": `lookup` with guide `rome` (14 active hotels) first, check the CSV, then scope `guides` with max_queries 500 (454 active hotels). Before the first `apply`: apply migration `20261228200000_keep_booking_hotel_links.sql`, and check one hotel-page link in CJ's Deep Link Generator. `apply` with `from_run_id` = the lookup run; undo with the rollback artifact.
