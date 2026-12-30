@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, placesBlamedByBlockers, dropPlaceSections, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 import { isInAnotherCountry } from "./country.ts";
-import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS, WEBSITE_FIELDS, type PlaceCheck } from "../_shared/placeChecks.ts";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, DISCOVERY_DETAILS_FIELDS, WEBSITE_FIELDS, type PlaceCheck } from "../_shared/placeChecks.ts";
+import { searchPlaceIds } from "../_shared/textSearch.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -371,40 +372,17 @@ function classifyAndExtract(reviewText: string): ReviewSnippet | null {
   return { text: snippetText, score: bestScore, matchedTerms: allMatched.slice(0, 6), allergens };
 }
 
-// Google returns up to 20 results per page, up to 3 pages (60 total) via
-// next_page_token. Previously this only fetched page 1, capping the
-// candidate pool at 20 regardless of how many real hotels/restaurants
-// Google actually has for the city — a real limit on top of the separate,
-// unavoidable one of 5 reviews per place from fetchDetails below.
-async function textSearch(query: string, apiKey: string, placeType: string = 'lodging'): Promise<any[]> {
-  const baseUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&type=${placeType}&language=en&key=${apiKey}`;
-  let results: any[] = [];
-  let nextPageToken: string | undefined;
+// Text Search: place IDs only, from Places API (New), free (2026-12-30,
+// ../_shared/textSearch.ts). Up to 3 pages of 20 per query, as before; the
+// legacy search is only a fallback, and then every page is counted.
 
-  for (let page = 0; page < 3; page++) {
-    const url = nextPageToken ? `${baseUrl}&pagetoken=${nextPageToken}` : baseUrl;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-      console.error(`Text Search failed: ${data.status}`);
-      break;
-    }
-    results = results.concat(data.results || []);
-    nextPageToken = data.next_page_token;
-    if (!nextPageToken) break;
-    // A freshly issued next_page_token isn't valid for a few seconds.
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-
-  return results;
-}
-
-// Minimum fields for a guest quote (REVIEW_FIELDS, ../_shared/placeChecks.ts).
-// `website` was dropped from this call 2026-12-30: it is Contact Data, billed
-// on every one of the ~5,000 Details calls a month, and only a place that
-// passes needs it (fetchWebsite below).
+// Minimum fields for a guest quote, plus name/address/location, which the
+// ID-only search no longer returns (DISCOVERY_DETAILS_FIELDS, Basic Data, no
+// extra charge). `website` was dropped from this call 2026-12-30: it is
+// Contact Data, billed on every Details call, and only a place that passes
+// needs it (fetchWebsite below).
 async function fetchDetails(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${DISCOVERY_DETAILS_FIELDS}&language=en&key=${apiKey}`;
   const res = await fetch(url);
   const data = await res.json();
   if (data.status !== 'OK' || !data.result) return null;
@@ -426,10 +404,10 @@ async function fetchWebsite(placeId: string, apiKey: string): Promise<string | n
 // skipped PASS place still counts as discovered, from our own row, so a city
 // that already has its places can still get or refresh its article; inactive
 // rows (hidden by hand) are left out and never re-activated.
-async function activeRowIds(supabase: any, table: 'hotels' | 'restaurants', ids: string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const { data } = await supabase.from(table).select('id').in('id', ids).eq('active', true);
-  return new Set((data || []).map((r: any) => r.id));
+async function activeRowIds(supabase: any, table: 'hotels' | 'restaurants', ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data } = await supabase.from(table).select('id, name').in('id', ids).eq('active', true);
+  return new Map((data || []).map((r: any) => [r.id, r.name]));
 }
 
 function slugifyHotel(name: string, city: string): string {
@@ -960,15 +938,22 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
   const queries = buildQueries(destination.city, false);
   const seenPlaceIds = new Set<string>();
   const candidates: any[] = [];
-  let googleCalls = 0;
+  let googleCalls = 0; // billed calls only
+  let freeSearchCalls = 0;
+  let searchApi: 'new' | 'legacy' = 'new';
   for (const q of queries) {
-    const results = await textSearch(q, apiKey);
-    googleCalls++; // textSearch's own pagination calls aren't separately counted here, matching discover-city's accounting
-    for (const r of results) {
+    // Place IDs only, free (../_shared/textSearch.ts). A legacy fallback
+    // counts every page it fetches.
+    const found = await searchPlaceIds(q, apiKey, 'lodging');
+    googleCalls += found.billedCalls;
+    freeSearchCalls += found.freeCalls;
+    if (found.api === 'legacy') searchApi = 'legacy';
+    for (const r of found.places) {
       if (r.place_id && !seenPlaceIds.has(r.place_id)) {
         seenPlaceIds.add(r.place_id);
         // Same city name, other country (Athens, GA in an Athens, Greece
-        // search): skipped before the paid details call, never saved.
+        // search). The legacy fallback gives the address here; with IDs only
+        // the same check runs after the Details call below.
         if (isInAnotherCountry(r.formatted_address, destination.country)) continue;
         candidates.push(r);
       }
@@ -994,7 +979,7 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     if (!needsPaidCheck(prior, skipOpts)) {
       skippedChecked++;
       if (prior!.verdict === 'pass' && prior!.row_id && stillActive.has(prior!.row_id)) {
-        discovered.push({ hotelId: prior!.row_id, name: candidate.name, allergens: prior!.allergens || [] });
+        discovered.push({ hotelId: prior!.row_id, name: stillActive.get(prior!.row_id) || '', allergens: prior!.allergens || [] });
       }
       continue;
     }
@@ -1002,6 +987,15 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     detailsFetched++;
     googleCalls++;
     if (!details) continue; // failed call: not recorded, so it is tried again next time
+    // Name, address and location come from Details now (the search gives IDs only).
+    Object.assign(candidate, {
+      name: details.name ?? candidate.name,
+      formatted_address: details.formatted_address ?? candidate.formatted_address,
+      geometry: details.geometry ?? candidate.geometry,
+    });
+    // Other country (see the search loop): not saved, not recorded. Rare, so
+    // paying one Details call for it again on a later scan costs little.
+    if (!candidate.name || isInAnotherCountry(candidate.formatted_address, destination.country)) continue;
     const reviews = details.reviews || [];
 
     let best: ReviewSnippet | null = null;
@@ -1079,7 +1073,7 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     discovered.push({ hotelId: hotelRow.id, name: candidate.name, allergens: best.allergens });
   }
 
-  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked };
+  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked, freeSearchCalls, searchApi };
 }
 
 // Same real-evidence-only discovery as discoverHotels, pointed at
@@ -1091,15 +1085,22 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
   const queries = buildQueries(destination.city, true);
   const seenPlaceIds = new Set<string>();
   const candidates: any[] = [];
-  let googleCalls = 0;
+  let googleCalls = 0; // billed calls only
+  let freeSearchCalls = 0;
+  let searchApi: 'new' | 'legacy' = 'new';
   for (const q of queries) {
-    const results = await textSearch(q, apiKey, 'restaurant');
-    googleCalls++;
-    for (const r of results) {
+    // Place IDs only, free (../_shared/textSearch.ts). A legacy fallback
+    // counts every page it fetches.
+    const found = await searchPlaceIds(q, apiKey, 'restaurant');
+    googleCalls += found.billedCalls;
+    freeSearchCalls += found.freeCalls;
+    if (found.api === 'legacy') searchApi = 'legacy';
+    for (const r of found.places) {
       if (r.place_id && !seenPlaceIds.has(r.place_id)) {
         seenPlaceIds.add(r.place_id);
         // Same city name, other country (Athens, GA in an Athens, Greece
-        // search): skipped before the paid details call, never saved.
+        // search). The legacy fallback gives the address here; with IDs only
+        // the same check runs after the Details call below.
         if (isInAnotherCountry(r.formatted_address, destination.country)) continue;
         candidates.push(r);
       }
@@ -1125,7 +1126,7 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     if (!needsPaidCheck(prior, skipOpts)) {
       skippedChecked++;
       if (prior!.verdict === 'pass' && prior!.row_id && stillActive.has(prior!.row_id)) {
-        discovered.push({ restaurantId: prior!.row_id, name: candidate.name, allergens: prior!.allergens || [] });
+        discovered.push({ restaurantId: prior!.row_id, name: stillActive.get(prior!.row_id) || '', allergens: prior!.allergens || [] });
       }
       continue;
     }
@@ -1133,6 +1134,15 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     detailsFetched++;
     googleCalls++;
     if (!details) continue; // failed call: not recorded, so it is tried again next time
+    // Name, address and location come from Details now (the search gives IDs only).
+    Object.assign(candidate, {
+      name: details.name ?? candidate.name,
+      formatted_address: details.formatted_address ?? candidate.formatted_address,
+      geometry: details.geometry ?? candidate.geometry,
+    });
+    // Other country (see the search loop): not saved, not recorded. Rare, so
+    // paying one Details call for it again on a later scan costs little.
+    if (!candidate.name || isInAnotherCountry(candidate.formatted_address, destination.country)) continue;
     const reviews = details.reviews || [];
 
     let best: ReviewSnippet | null = null;
@@ -1209,7 +1219,7 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     discovered.push({ restaurantId: restaurantRow.id, name: candidate.name, allergens: best.allergens });
   }
 
-  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked };
+  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked, freeSearchCalls, searchApi };
 }
 
 // ==========================================
@@ -2240,7 +2250,7 @@ serve(async (req) => {
           hotels_added: discovery.discovered.length,
           finished_at: new Date().toISOString(),
         }).eq('id', discoveryLog.id);
-        console.log(`Places: ${discovery.skippedChecked} already checked (no charge), ${discovery.googleCalls} paid calls`);
+        console.log(`Places: ${discovery.skippedChecked} already checked (no charge), ${discovery.googleCalls} paid calls, ${discovery.freeSearchCalls} free ID-only searches (search API: ${discovery.searchApi})`);
         // Logged under its own mode so the shared budget guard (here and in
         // hotel-search/restaurants-search/discover-city) can actually see
         // this run's real spend — previously this function made real billed

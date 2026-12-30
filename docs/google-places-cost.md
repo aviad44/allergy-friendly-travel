@@ -125,10 +125,39 @@ the function logs (`skippedChecked`).
   `restaurant_sources` keep Google review excerpts for months (2,164 were
   older than 30 days on 2026-12-30). This PR stores no review text in the new
   table and leaves the existing excerpts as they are.
-- **Text Search (New) with a field mask** would stop the Contact and
-  Atmosphere charge on every search page.
-- **Counting every Text Search page** (content-pipeline and discover-city
-  count up to 3 pages as 1 call) and logging `get-restaurant-contact`.
-- **Quotas and the cap**: proposed ₪120 a month in the Google Cloud budget
-  (alerts at 50/90/100%), and a daily quota of 250 requests for Places API
-  in APIs & Services → Quotas. Only a quota actually stops Google charging.
+- **Logging `get-restaurant-contact`** in `search_log`.
+- **hotel-search and restaurants-search** still use the legacy Text Search
+  (one page per search); they move to the ID-only search after a week of
+  numbers from discovery.
+- **Quotas and the cap** (owner's to set in Google Cloud): budget ₪120 a month
+  (alerts at 50/90/100%), and a daily quota of 150 requests on the legacy
+  Places API in APIs & Services → Quotas. A budget only sends alerts; only a
+  quota stops calls. 150 a day is at most 4,500 a month: Details Pro stays
+  inside its 5,000 free, so the worst case is about 3,500 Atmosphere requests,
+  about $18 (about ₪65) at list price.
+
+## Text Search (New), place IDs only (2026-12-30)
+
+`supabase/functions/_shared/textSearch.ts`, used by content-pipeline and
+discover-city. Each query asks `places.googleapis.com/v1/places:searchText`
+with the field mask `places.id,nextPageToken` (SKU "Text Search Essentials
+(IDs Only)": no charge, no monthly cap), up to 3 pages of 20 as before. The
+known places are then skipped with `place_checks`, so a known place costs
+nothing at all. A new place gets one legacy Details call with
+`reviews,url,name,formatted_address,geometry` (`DISCOVERY_DETAILS_FIELDS`;
+the last three are Basic Data, no extra charge), and the other-country check
+(`isInAnotherCountry`) runs on that address.
+
+Place Details stays on the legacy API on purpose: with reviews, Place Details
+(New) is "Enterprise + Atmosphere", $25 per 1,000 after 1,000 free, while the
+legacy call costs about $5 per 1,000 at our volume (its Pro part stays inside
+5,000 free).
+
+If the New API refuses (not enabled for the project, or the key restricted to
+the legacy API), each query falls back to the legacy Text Search, and every
+page it fetches is counted in `search_log` (the old code counted up to 3
+pages as 1 call). The run log says which API was used: `search API: new`.
+
+Owner setup for the New API: APIs & Services → Library → Places API (New) →
+Enable; then Credentials → the key in `GOOGLE_MAPS_API_KEY` → if API
+restrictions are on, add Places API (New).

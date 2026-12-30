@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS, WEBSITE_FIELDS } from "../_shared/placeChecks.ts";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, DISCOVERY_DETAILS_FIELDS, WEBSITE_FIELDS } from "../_shared/placeChecks.ts";
+import { searchPlaceIds } from "../_shared/textSearch.ts";
 
 // ==========================================
 // ONE-OFF TOOL — 2026-10-01, Christmas-markets pilot
@@ -220,28 +221,11 @@ function classifyAndExtract(reviewText: string): ReviewSnippet | null {
   return { text: snippetText, score: bestScore, matchedTerms: allMatched.slice(0, 6), allergens };
 }
 
-async function textSearch(query: string, apiKey: string, placeType: string): Promise<any[]> {
-  const baseUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&type=${placeType}&language=en&key=${apiKey}`;
-  let results: any[] = [];
-  let nextPageToken: string | undefined;
-
-  for (let page = 0; page < 3; page++) {
-    const url = nextPageToken ? `${baseUrl}&pagetoken=${nextPageToken}` : baseUrl;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') break;
-    results = results.concat(data.results || []);
-    nextPageToken = data.next_page_token;
-    if (!nextPageToken) break;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  return results;
-}
-
-// REVIEW_FIELDS = reviews,url (2026-12-30). `website` (Contact Data) is
-// read only for a place that passes (fetchWebsite).
+// Reviews + url, plus name/address/location now that the search returns IDs
+// only (DISCOVERY_DETAILS_FIELDS, Basic Data, no extra charge, 2026-12-30).
+// `website` (Contact Data) is read only for a place that passes (fetchWebsite).
 async function fetchDetails(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${DISCOVERY_DETAILS_FIELDS}&language=en&key=${apiKey}`;
   const res = await fetch(url);
   const data = await res.json();
   if (data.status !== 'OK' || !data.result) return null;
@@ -338,11 +322,17 @@ serve(async (req) => {
 
     const seenPlaceIds = new Set<string>();
     const candidates: any[] = [];
-    let googleCalls = 0;
+    let googleCalls = 0; // billed calls only
+    let freeSearchCalls = 0;
+    let searchApi: 'new' | 'legacy' = 'new';
     for (const q of queries) {
-      const results = await textSearch(q, apiKey, placeType);
-      googleCalls++; // textSearch's own pagination calls aren't separately counted here, matching the original single-query accounting
-      for (const r of results) {
+      // Place IDs only, free (../_shared/textSearch.ts). A legacy fallback
+      // counts every page it fetches (the old code counted one per query).
+      const found = await searchPlaceIds(q, apiKey, placeType);
+      googleCalls += found.billedCalls;
+      freeSearchCalls += found.freeCalls;
+      if (found.api === 'legacy') searchApi = 'legacy';
+      for (const r of found.places) {
         if (r.place_id && !seenPlaceIds.has(r.place_id)) {
           seenPlaceIds.add(r.place_id);
           candidates.push(r);
@@ -356,20 +346,27 @@ serve(async (req) => {
     // { "refreshPlaces": true } pays for them again.
     const window = candidates.slice(0, 60);
     const checks = await loadPlaceChecks(supabase, window.map((c: any) => c.place_id));
-    const alreadyChecked: { name: string; verdict: string; checkedAt: string }[] = [];
+    const alreadyChecked: { placeId: string; verdict: string; checkedAt: string }[] = [];
     const kind = isRestaurant ? 'restaurant' : 'hotel';
 
     for (const candidate of window) {
       if (detailsFetched >= 60) break;
       const prior = checks.get(candidate.place_id);
       if (!needsPaidCheck(prior, { refresh: refreshPlaces === true, needsRow: true })) {
-        alreadyChecked.push({ name: candidate.name, verdict: prior!.verdict, checkedAt: prior!.checked_at });
+        alreadyChecked.push({ placeId: candidate.place_id, verdict: prior!.verdict, checkedAt: prior!.checked_at });
         continue;
       }
       const details = await fetchDetails(candidate.place_id, apiKey);
       detailsFetched++;
       googleCalls++;
       if (!details) continue; // failed call: not recorded, tried again next time
+      // Name, address and location come from Details now (the search gives IDs only).
+      Object.assign(candidate, {
+        name: details.name ?? candidate.name,
+        formatted_address: details.formatted_address ?? candidate.formatted_address,
+        geometry: details.geometry ?? candidate.geometry,
+      });
+      if (!candidate.name) continue;
       const reviews = details.reviews || [];
 
       let best: ReviewSnippet | null = null;
@@ -458,6 +455,7 @@ serve(async (req) => {
     return new Response(JSON.stringify({
       city, country, category: isRestaurant ? 'restaurant' : 'hotel',
       queriesUsed: queries, candidatesFound: candidates.length, detailsFetched, discovered, alreadyChecked,
+      paidCalls: googleCalls, freeSearchCalls, searchApi,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
