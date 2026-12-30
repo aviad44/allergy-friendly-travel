@@ -152,7 +152,7 @@ const DISCLAIMER = 'Guest reports, not a guarantee. Confirm directly.';
 function shell(body, css) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">${FONTS}<style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{width:${W}px;height:${H}px;overflow:hidden;font-family:'Inter',sans-serif;background:#fbf4e6;color:#16302b}
+body{width:${W}px;height:${H}px;overflow:hidden;font-family:'Inter','Noto Sans JP','Noto Sans Thai',sans-serif;background:#fbf4e6;color:#16302b}
 .brand{font-family:'Inter';font-weight:700;font-size:30px;letter-spacing:.3px}
 .note{font-size:24px;font-weight:600;opacity:.8}
 .kicker{display:inline-block;font-weight:700;font-size:28px;letter-spacing:1.5px;text-transform:uppercase;color:#b3541e}
@@ -271,7 +271,7 @@ h1{color:#fff}
 .paper .lead{font-family:${font},'Inter';font-weight:700;font-size:40px;line-height:1.3}
 .paper .en{font-size:24px;opacity:.7;font-weight:600}
 .paper .row{display:flex;justify-content:space-between;gap:20px;border-top:2px dashed #c9c2b2;padding-top:14px;font-size:30px}
-.paper .row b{font-family:${font},'Inter';font-weight:700}
+.paper .row b{font-family:${font},'Inter','Noto Sans JP','Noto Sans Thai';font-weight:700}
 .paper .tag{display:inline-block;background:#f2b84b;color:#16302b;font-weight:700;font-size:22px;padding:6px 16px;border-radius:20px;align-self:flex-start}
 .sos{align-self:flex-start;background:#b3541e;color:#fff;font-weight:700;font-size:30px;padding:12px 24px;border-radius:16px;margin-top:10px}
 .chips2{display:flex;gap:14px;flex-wrap:wrap}.chips2 span{border:3px solid #f2b84b;color:#f2b84b;border-radius:40px;padding:8px 22px;font-weight:700;font-size:26px}
