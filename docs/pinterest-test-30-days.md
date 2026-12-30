@@ -127,7 +127,13 @@ and `ThaiPeanutAllergyCard.tsx` (the same text the pages show), plus the
 emergency number from the same data. No new translation was written; the lines
 marked `review: true` there still need a native-speaker check.
 
-## Proposed profile and board changes (for approval, not done)
+## Profile and board changes (owner approved, done 2026-12-30)
+
+Done in the owner's Chrome on 2026-12-30 after his yes: display name, About,
+profile picture (the site logo, `public/icons/icon-512.png`, his ask), the two new
+boards, the four board descriptions and the 15 boards made secret. Not done:
+the website field is locked to the claimed domain, so it has no profile UTM;
+board covers wait for the first test pins.
 
 1. Display name: `Aviad` -> `Allergy-Free Travel`. Username `aviad44` stays
    (changing it changes every profile link).
