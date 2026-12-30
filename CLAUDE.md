@@ -75,6 +75,7 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 ## Where things live
 
 - **No "Allergy score" on the site** (2026-12-21). `hotels/restaurants.allergy_score` is a keyword-classifier bucket (3.8 = "mentions a food allergy"), used only for sorting; never show it as a rating. Card tags come only from the quoted excerpt (`src/utils/venueEvidence.ts`); the quoted Quick answer, hiding places with no allergy evidence, and hand-checked guide text are rolled out in owner-approved batches (`src/data/evidenceGuides.ts`). Listing policy wording is on `/about/#listing-policy`.
+- **Google Places calls go through the checked-place registry** (2026-12-30, `supabase/functions/_shared/placeChecks.ts`, table `place_checks`, `docs/google-places-cost.md`): ask Details only for `REVIEW_FIELDS` (`reviews,url`), read `website` only for a place that passes, skip places already checked and not due, and never store Google content in `place_checks` (only the place ID may be kept long term under Google's terms).
 - **Reviews from site visitors** (2026-12-17): table `place_reviews` + Edge Function `place-review`.
   A visitor's review shows on a guide's hotel/restaurant card only after they confirmed their email
   AND the owner approved it from his email. Never insert or approve reviews from code or automation,

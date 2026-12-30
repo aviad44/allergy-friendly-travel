@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS } from "../_shared/placeChecks.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -325,7 +326,7 @@ async function textSearch(query: string, apiKey: string): Promise<any[]> {
 
 // Step B: Place Details — ONLY reviews + url. No contact/atmosphere fields.
 async function fetchReviews(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=reviews,url&language=en&key=${apiKey}`;
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
 
   const response = await fetch(url);
   const data = await response.json();
@@ -648,6 +649,11 @@ serve(async (req) => {
     // ---- STEP 3: Fetch reviews for top candidates, early stop at 8 results ----
     const results: PlaceResult[] = [];
     let detailsFetched = 0;
+    let skippedChecked = 0;
+    // Places checked before with no allergy mention and not yet due again
+    // (place_checks) are skipped at no charge, so the 8 paid calls reach
+    // places not yet checked. A place that passed is still read fresh.
+    const checks = await loadPlaceChecks(supabase, candidates.map((c: any) => c.place_id));
 
     // Process up to 20 candidates but stop fetching details at 8
     for (const candidate of candidates) {
@@ -660,6 +666,12 @@ serve(async (req) => {
         break;
       }
 
+      const prior = checks.get(candidate.place_id);
+      if (prior?.verdict === 'fail' && !needsPaidCheck(prior)) {
+        skippedChecked++;
+        continue;
+      }
+
       // Fetch only reviews + url
       const details = await fetchReviews(candidate.place_id, apiKey);
       detailsFetched++;
@@ -668,7 +680,16 @@ serve(async (req) => {
       const reviews = details?.reviews || [];
       const snippet = findBestSnippet(reviews);
 
-      if (!snippet) continue; // No allergy evidence — skip
+      if (!snippet) {
+        // No allergy evidence — skip
+        if (details) {
+          await recordPlaceCheck(supabase, {
+            placeId: candidate.place_id, kind: 'restaurant', city: destination, verdict: 'fail',
+            reviewsSeen: Math.min(reviews.length, FAST_MODE.maxReviewsToScan), checkedBy: 'restaurants-search',
+          }, prior);
+        }
+        continue;
+      }
 
       let confidenceLevel: 'high' | 'medium' | 'low' = 'low';
       if (snippet.score >= 0.7) confidenceLevel = 'high';
@@ -721,7 +742,7 @@ serve(async (req) => {
 
     console.log(`\n${'='.repeat(50)}`);
     console.log(`💰 [${searchId}] COST LOG`);
-    console.log(`   googleCalls=${googleCalls} (1 text + ${detailsFetched} details)`);
+    console.log(`   googleCalls=${googleCalls} (1 text + ${detailsFetched} details), skippedChecked=${skippedChecked}`);
     console.log(`   resultsReturned=${results.length}`);
     console.log(`   cacheHit=false`);
     console.log(`   durationMs=${dur}`);
