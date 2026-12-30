@@ -65,8 +65,8 @@ Weeks: W1 2027-01-04, W2 2027-01-11, W3 2027-01-18, W4 2027-01-25 (change
 | og:type | Of the 20 test pages: `article` on the 12 guides, the airline page and the Thai peanut card; `website` on the card generator, the Japanese, Spanish, Italian and French cards, and `/gluten-free/`. |
 | og:image | **404 on all 12 allergy card pages**: they point at `/assets/og/allergy-translation-card.png`, which never existed. Fixed in this PR (new 1200x630 image). Their `og:image:secure_url` also pointed at an unrelated Unsplash photo; fixed. |
 | og:image size | Every page declares 1200x630. Guides send Unsplash `w=1080` or a business-website photo, so the real size differs. Pinterest uses the pin's own image, so this doesn't block the test. |
-| og:description | Tokyo ("Savor delicious meals without worry!") and Las Vegas (marketing wording) promise more than the reviews show. **Fix before their week (W2, W3)**: if Rich Pins are on, Pinterest may show the page's description on the pin. Needs your approval as a content change. |
-| Rome restaurants | Page lists 75 restaurants; its meta description still says "40 of 44". Pin uses no number. Suggest updating the meta description (approval). |
+| og:description | Tokyo ("Savor delicious meals without worry!") and Las Vegas ("allergen-aware staff" in our voice) promised more than the reviews show; Rich Pins may show a page's description on the pin. New texts (owner asked, 2026-12-30) are in `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql`, not applied. |
+| Rome restaurants | Listed 75, described as "40 of 44". Verified: 47 Rome restaurants, 41 with a review naming gluten-free or celiac. Fix in the same SQL file, see below. |
 | Article dates/author | JSON-LD Article has datePublished, dateModified and author (Organization) on guides and the airline page. No `article:published_time` meta tags anywhere; not required by Pinterest. |
 | Twitter tags | `summary_large_image` with title, description, image on all 20. |
 | Pinterest tags | `p:domain_verify` on every page. No `pinterest-rich-pin` opt-out. |
@@ -92,7 +92,19 @@ Weeks: W1 2027-01-04, W2 2027-01-11, W3 2027-01-18, W4 2027-01-25 (change
 Used only where the page agrees with itself: 56 airlines (56 rows in
 `src/data/airlinePolicies.ts`, title and page agree), 28 languages (28 in the
 generator's language list), five Vienna restaurants (page lists 5).
-No number on: Rome restaurants (75 vs "40 of 44"), Madrid (page now lists 37,
+Rome restaurants, checked against the data on 2026-12-30: the guide's list
+had 75 entries, but 26 places were in it twice (same name and address under
+two ids, from two discovery runs) and 2 are in Florence (Sgrano and Ciro and
+Sons). That leaves **47 Rome restaurants, 41 of them with a guest review
+naming gluten-free food or celiac disease** (the other 6 name a dairy
+allergy, allergies in general or dietary needs). "40 of 44" was an earlier
+count, before more places were added. The SQL file keeps each place's first
+entry (no restaurant row changed or deleted, the problem report stays), so
+the page, its ItemList JSON-LD and the `/gluten-free/` hub all say 47, and the
+description says "41 of 47". The same kind of duplicates exist on Chicago (2),
+Seoul (2) and Los Angeles (1); not touched.
+
+No number on the pins for: Rome restaurants (until the SQL is applied), Madrid (page now lists 37,
 your note had 36), New York (page now lists 20, your note had 19), Athens (18
 listed, 12 mention gluten-free), Tokyo, London, Rome hotels, Amsterdam,
 Bangkok, Las Vegas, Barcelona, the gluten-free hub. Problem reports named on
@@ -175,6 +187,8 @@ Day 30 (2027-02-03):
 ## Owner steps, in order
 
 1. Approve the profile/board changes above (or edit them), and make them.
-2. Approve the Tokyo and Las Vegas meta descriptions fix (and Rome "40 of 44").
+2. Approve `supabase/manual/20261230_pinterest_test_meta_and_rome_count.sql`
+   (Tokyo, Las Vegas and Rome descriptions, Rome list 75 -> 47); it is run by
+   hand, then a rebuild puts it live. Rollback lines are in the file.
 3. Merge the PR (puts the images and CSVs live at `/pinterest-test/`).
 4. Each Monday: upload that week's CSV, then fill the sheet's pin URLs.
