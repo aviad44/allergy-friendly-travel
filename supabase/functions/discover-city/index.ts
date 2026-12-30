@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS, WEBSITE_FIELDS } from "../_shared/placeChecks.ts";
 
 // ==========================================
 // ONE-OFF TOOL — 2026-10-01, Christmas-markets pilot
@@ -237,12 +238,24 @@ async function textSearch(query: string, apiKey: string, placeType: string): Pro
   return results;
 }
 
+// REVIEW_FIELDS = reviews,url (2026-12-30). `website` (Contact Data) is
+// read only for a place that passes (fetchWebsite).
 async function fetchDetails(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=reviews,url,website&language=en&key=${apiKey}`;
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
   const res = await fetch(url);
   const data = await res.json();
   if (data.status !== 'OK' || !data.result) return null;
   return data.result;
+}
+
+async function fetchWebsite(placeId: string, apiKey: string): Promise<string | null> {
+  try {
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${WEBSITE_FIELDS}&key=${apiKey}`;
+    const data = await (await fetch(url)).json();
+    return data.status === 'OK' ? (data.result?.website || null) : null;
+  } catch {
+    return null;
+  }
 }
 
 function slugify(name: string, city: string): string {
@@ -299,7 +312,7 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
   try {
-    const { city, country, category } = await req.json();
+    const { city, country, category, refreshPlaces } = await req.json();
     if (!city || !country) {
       return new Response(JSON.stringify({ error: 'city and country are required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -339,20 +352,41 @@ serve(async (req) => {
 
     const discovered: { id: string; name: string; score: number; text: string; allergens: string[] }[] = [];
     let detailsFetched = 0;
+    // Places already in place_checks and not due again cost nothing;
+    // { "refreshPlaces": true } pays for them again.
+    const window = candidates.slice(0, 60);
+    const checks = await loadPlaceChecks(supabase, window.map((c: any) => c.place_id));
+    const alreadyChecked: { name: string; verdict: string; checkedAt: string }[] = [];
+    const kind = isRestaurant ? 'restaurant' : 'hotel';
 
-    for (const candidate of candidates.slice(0, 60)) {
+    for (const candidate of window) {
       if (detailsFetched >= 60) break;
+      const prior = checks.get(candidate.place_id);
+      if (!needsPaidCheck(prior, { refresh: refreshPlaces === true, needsRow: true })) {
+        alreadyChecked.push({ name: candidate.name, verdict: prior!.verdict, checkedAt: prior!.checked_at });
+        continue;
+      }
       const details = await fetchDetails(candidate.place_id, apiKey);
       detailsFetched++;
       googleCalls++;
-      const reviews = details?.reviews || [];
+      if (!details) continue; // failed call: not recorded, tried again next time
+      const reviews = details.reviews || [];
 
       let best: ReviewSnippet | null = null;
       for (const review of reviews.slice(0, 5)) {
         const snip = classifyAndExtract(review.text || '');
         if (snip && (!best || snip.score > best.score)) best = snip;
       }
-      if (!best) continue;
+      if (!best) {
+        await recordPlaceCheck(supabase, {
+          placeId: candidate.place_id, kind, city, country, verdict: 'fail',
+          reviewsSeen: Math.min(reviews.length, 5), checkedBy: 'discover-city',
+        }, prior);
+        continue;
+      }
+
+      const website = await fetchWebsite(candidate.place_id, apiKey);
+      googleCalls++;
 
       const slug = slugify(candidate.name, city);
       const allergyScore = Math.min(5, Math.max(1, Math.round(best.score * 5 * 10) / 10));
@@ -367,7 +401,7 @@ serve(async (req) => {
         city,
         country,
         address: candidate.formatted_address || null,
-        website_url: details?.website || null,
+        ...(website ? { website_url: website } : {}),
         latitude: candidate.geometry?.location?.lat ?? null,
         longitude: candidate.geometry?.location?.lng ?? null,
         allergy_score: allergyScore,
@@ -385,6 +419,11 @@ serve(async (req) => {
         .select('id')
         .single();
       if (upsertErr || !row) continue;
+
+      await recordPlaceCheck(supabase, {
+        placeId: candidate.place_id, kind, city, country, verdict: 'pass', allergens: best.allergens,
+        rowId: row.id, reviewsSeen: Math.min(reviews.length, 5), checkedBy: 'discover-city',
+      }, prior);
 
       await supabase.from(sourceTable).insert({
         [idCol]: row.id,
@@ -418,7 +457,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       city, country, category: isRestaurant ? 'restaurant' : 'hotel',
-      queriesUsed: queries, candidatesFound: candidates.length, detailsFetched, discovered,
+      queriesUsed: queries, candidatesFound: candidates.length, detailsFetched, discovered, alreadyChecked,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

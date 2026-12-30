@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { scoreArticle, summarize, stripInlineLinks, buildRevisionPrompt, placesBlamedByBlockers, dropPlaceSections, DEFAULT_QUALITY_THRESHOLD, type Entity, type QualityReport } from "./quality.ts";
 import { isInAnotherCountry } from "./country.ts";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS, WEBSITE_FIELDS, type PlaceCheck } from "../_shared/placeChecks.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -398,12 +399,37 @@ async function textSearch(query: string, apiKey: string, placeType: string = 'lo
   return results;
 }
 
+// Minimum fields for a guest quote (REVIEW_FIELDS, ../_shared/placeChecks.ts).
+// `website` was dropped from this call 2026-12-30: it is Contact Data, billed
+// on every one of the ~5,000 Details calls a month, and only a place that
+// passes needs it (fetchWebsite below).
 async function fetchDetails(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=reviews,url,website&language=en&key=${apiKey}`;
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
   const res = await fetch(url);
   const data = await res.json();
   if (data.status !== 'OK' || !data.result) return null;
   return data.result;
+}
+
+// One extra Details call, only for a place that passed.
+async function fetchWebsite(placeId: string, apiKey: string): Promise<string | null> {
+  try {
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${WEBSITE_FIELDS}&key=${apiKey}`;
+    const data = await (await fetch(url)).json();
+    return data.status === 'OK' ? (data.result?.website || null) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Places already checked and not due again (place_checks) cost nothing. A
+// skipped PASS place still counts as discovered, from our own row, so a city
+// that already has its places can still get or refresh its article; inactive
+// rows (hidden by hand) are left out and never re-activated.
+async function activeRowIds(supabase: any, table: 'hotels' | 'restaurants', ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data } = await supabase.from(table).select('id').in('id', ids).eq('active', true);
+  return new Set((data || []).map((r: any) => r.id));
 }
 
 function slugifyHotel(name: string, city: string): string {
@@ -930,7 +956,7 @@ function buildQueries(city: string, isRestaurant: boolean): string[] {
 // ==========================================
 // STEP 1: Discover real hotels + real allergy evidence for a destination
 // ==========================================
-async function discoverHotels(supabase: any, apiKey: string, destination: { city: string; country: string }) {
+async function discoverHotels(supabase: any, apiKey: string, destination: { city: string; country: string }, opts: { refreshPlaces?: boolean } = {}) {
   const queries = buildQueries(destination.city, false);
   const seenPlaceIds = new Set<string>();
   const candidates: any[] = [];
@@ -951,20 +977,48 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
 
   const discovered: { hotelId: string; name: string; allergens: string[] }[] = [];
   let detailsFetched = 0;
+  let skippedChecked = 0;
 
-  for (const candidate of candidates.slice(0, GOOGLE_DETAILS_CAP)) {
+  const window = candidates.slice(0, GOOGLE_DETAILS_CAP);
+  const checks = await loadPlaceChecks(supabase, window.map((c: any) => c.place_id));
+  const skipOpts = { refresh: opts.refreshPlaces, needsRow: true };
+  const skippedPassRowIds = window
+    .map((c: any) => checks.get(c.place_id))
+    .filter((p: PlaceCheck | undefined) => p && p.verdict === 'pass' && p.row_id && !needsPaidCheck(p, skipOpts))
+    .map((p: PlaceCheck | undefined) => p!.row_id!);
+  const stillActive = await activeRowIds(supabase, 'hotels', skippedPassRowIds);
+
+  for (const candidate of window) {
     if (detailsFetched >= GOOGLE_DETAILS_CAP) break;
+    const prior: PlaceCheck | undefined = checks.get(candidate.place_id);
+    if (!needsPaidCheck(prior, skipOpts)) {
+      skippedChecked++;
+      if (prior!.verdict === 'pass' && prior!.row_id && stillActive.has(prior!.row_id)) {
+        discovered.push({ hotelId: prior!.row_id, name: candidate.name, allergens: prior!.allergens || [] });
+      }
+      continue;
+    }
     const details = await fetchDetails(candidate.place_id, apiKey);
     detailsFetched++;
     googleCalls++;
-    const reviews = details?.reviews || [];
+    if (!details) continue; // failed call: not recorded, so it is tried again next time
+    const reviews = details.reviews || [];
 
     let best: ReviewSnippet | null = null;
     for (const review of reviews.slice(0, 5)) {
       const snip = classifyAndExtract(review.text || '');
       if (snip && (!best || snip.score > best.score)) best = snip;
     }
-    if (!best) continue;
+    if (!best) {
+      await recordPlaceCheck(supabase, {
+        placeId: candidate.place_id, kind: 'hotel', city: destination.city, country: destination.country,
+        verdict: 'fail', reviewsSeen: Math.min(reviews.length, 5), checkedBy: 'content-pipeline',
+      }, prior);
+      continue;
+    }
+
+    const website = await fetchWebsite(candidate.place_id, apiKey);
+    googleCalls++;
 
     const slug = slugifyHotel(candidate.name, destination.city);
     const allergyScore = Math.min(5, Math.max(1, Math.round(best.score * 5 * 10) / 10));
@@ -977,7 +1031,8 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
         city: destination.city,
         country: destination.country,
         address: candidate.formatted_address || null,
-        website_url: details?.website || null,
+        // Only set when found, so an existing website is never cleared.
+        ...(website ? { website_url: website } : {}),
         booking_url: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(`${candidate.name} ${destination.city}`)}`,
         latitude: candidate.geometry?.location?.lat ?? null,
         longitude: candidate.geometry?.location?.lng ?? null,
@@ -993,6 +1048,12 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
       console.log('hotels upsert error:', hotelErr?.message);
       continue;
     }
+
+    await recordPlaceCheck(supabase, {
+      placeId: candidate.place_id, kind: 'hotel', city: destination.city, country: destination.country,
+      verdict: 'pass', allergens: best.allergens, rowId: hotelRow.id, reviewsSeen: Math.min(reviews.length, 5),
+      checkedBy: 'content-pipeline',
+    }, prior);
 
     await supabase.from('hotel_sources').insert({
       hotel_id: hotelRow.id,
@@ -1018,7 +1079,7 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
     discovered.push({ hotelId: hotelRow.id, name: candidate.name, allergens: best.allergens });
   }
 
-  return { candidatesFound: candidates.length, discovered, googleCalls };
+  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked };
 }
 
 // Same real-evidence-only discovery as discoverHotels, pointed at
@@ -1026,7 +1087,7 @@ async function discoverHotels(supabase: any, apiKey: string, destination: { city
 // function — the two write to different tables with different columns
 // (cuisine_type vs stars/hotel_chain), and keeping them separate is easier
 // to follow than a shared function branching on every table/column name.
-async function discoverRestaurants(supabase: any, apiKey: string, destination: { city: string; country: string }) {
+async function discoverRestaurants(supabase: any, apiKey: string, destination: { city: string; country: string }, opts: { refreshPlaces?: boolean } = {}) {
   const queries = buildQueries(destination.city, true);
   const seenPlaceIds = new Set<string>();
   const candidates: any[] = [];
@@ -1047,20 +1108,48 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
 
   const discovered: { restaurantId: string; name: string; allergens: string[] }[] = [];
   let detailsFetched = 0;
+  let skippedChecked = 0;
 
-  for (const candidate of candidates.slice(0, GOOGLE_DETAILS_CAP)) {
+  const window = candidates.slice(0, GOOGLE_DETAILS_CAP);
+  const checks = await loadPlaceChecks(supabase, window.map((c: any) => c.place_id));
+  const skipOpts = { refresh: opts.refreshPlaces, needsRow: true };
+  const skippedPassRowIds = window
+    .map((c: any) => checks.get(c.place_id))
+    .filter((p: PlaceCheck | undefined) => p && p.verdict === 'pass' && p.row_id && !needsPaidCheck(p, skipOpts))
+    .map((p: PlaceCheck | undefined) => p!.row_id!);
+  const stillActive = await activeRowIds(supabase, 'restaurants', skippedPassRowIds);
+
+  for (const candidate of window) {
     if (detailsFetched >= GOOGLE_DETAILS_CAP) break;
+    const prior: PlaceCheck | undefined = checks.get(candidate.place_id);
+    if (!needsPaidCheck(prior, skipOpts)) {
+      skippedChecked++;
+      if (prior!.verdict === 'pass' && prior!.row_id && stillActive.has(prior!.row_id)) {
+        discovered.push({ restaurantId: prior!.row_id, name: candidate.name, allergens: prior!.allergens || [] });
+      }
+      continue;
+    }
     const details = await fetchDetails(candidate.place_id, apiKey);
     detailsFetched++;
     googleCalls++;
-    const reviews = details?.reviews || [];
+    if (!details) continue; // failed call: not recorded, so it is tried again next time
+    const reviews = details.reviews || [];
 
     let best: ReviewSnippet | null = null;
     for (const review of reviews.slice(0, 5)) {
       const snip = classifyAndExtract(review.text || '');
       if (snip && (!best || snip.score > best.score)) best = snip;
     }
-    if (!best) continue;
+    if (!best) {
+      await recordPlaceCheck(supabase, {
+        placeId: candidate.place_id, kind: 'restaurant', city: destination.city, country: destination.country,
+        verdict: 'fail', reviewsSeen: Math.min(reviews.length, 5), checkedBy: 'content-pipeline',
+      }, prior);
+      continue;
+    }
+
+    const website = await fetchWebsite(candidate.place_id, apiKey);
+    googleCalls++;
 
     const slug = slugifyHotel(candidate.name, destination.city);
     const allergyScore = Math.min(5, Math.max(1, Math.round(best.score * 5 * 10) / 10));
@@ -1073,7 +1162,8 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
         city: destination.city,
         country: destination.country,
         address: candidate.formatted_address || null,
-        website_url: details?.website || null,
+        // Only set when found, so an existing website is never cleared.
+        ...(website ? { website_url: website } : {}),
         latitude: candidate.geometry?.location?.lat ?? null,
         longitude: candidate.geometry?.location?.lng ?? null,
         allergy_score: allergyScore,
@@ -1088,6 +1178,12 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
       console.log('restaurants upsert error:', restaurantErr?.message);
       continue;
     }
+
+    await recordPlaceCheck(supabase, {
+      placeId: candidate.place_id, kind: 'restaurant', city: destination.city, country: destination.country,
+      verdict: 'pass', allergens: best.allergens, rowId: restaurantRow.id, reviewsSeen: Math.min(reviews.length, 5),
+      checkedBy: 'content-pipeline',
+    }, prior);
 
     await supabase.from('restaurant_sources').insert({
       restaurant_id: restaurantRow.id,
@@ -1113,7 +1209,7 @@ async function discoverRestaurants(supabase: any, apiKey: string, destination: {
     discovered.push({ restaurantId: restaurantRow.id, name: candidate.name, allergens: best.allergens });
   }
 
-  return { candidatesFound: candidates.length, discovered, googleCalls };
+  return { candidatesFound: candidates.length, discovered, googleCalls, skippedChecked };
 }
 
 // ==========================================
@@ -1931,6 +2027,7 @@ serve(async (req) => {
     // destination that already has hotels/restaurants or an article.
     let destination: { city: string; country: string } | undefined;
     let manualOverride = false;
+    let refreshPlaces = false;
     let contentType: 'hotel' | 'restaurant' = 'hotel';
     let contentTypeOverride = false;
     let body: any = null;
@@ -1938,6 +2035,8 @@ serve(async (req) => {
       body = await req.json();
       if (body?.city && body?.country) { destination = { city: body.city, country: body.country }; manualOverride = true; }
       if (body?.contentType === 'restaurant' || body?.contentType === 'hotel') { contentType = body.contentType; contentTypeOverride = true; }
+      // Pays again for places already in place_checks (explicit refresh only).
+      if (body?.refreshPlaces === true) refreshPlaces = true;
     } catch {
       // no/invalid JSON body — fall through to the normal rotation
     }
@@ -2133,14 +2232,15 @@ serve(async (req) => {
       let discovery: Awaited<ReturnType<typeof discoverHotels>> | Awaited<ReturnType<typeof discoverRestaurants>>;
       try {
         discovery = contentType === 'hotel'
-          ? await discoverHotels(supabase, apiKey, destination!)
-          : await discoverRestaurants(supabase, apiKey, destination!);
+          ? await discoverHotels(supabase, apiKey, destination!, { refreshPlaces })
+          : await discoverRestaurants(supabase, apiKey, destination!, { refreshPlaces });
         await supabase.from('pipeline_log').update({
           status: 'success',
           hotels_found: discovery.candidatesFound,
           hotels_added: discovery.discovered.length,
           finished_at: new Date().toISOString(),
         }).eq('id', discoveryLog.id);
+        console.log(`Places: ${discovery.skippedChecked} already checked (no charge), ${discovery.googleCalls} paid calls`);
         // Logged under its own mode so the shared budget guard (here and in
         // hotel-search/restaurants-search/discover-city) can actually see
         // this run's real spend — previously this function made real billed

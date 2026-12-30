@@ -18,6 +18,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Google Places cost: checked-place registry and fewer paid fields (2026-12-30)
+  - RATIONALE: 69% of content-pipeline's December Google calls re-checked cities already scanned, and the `website` field adds Contact Data to every Details call. See `docs/google-places-cost.md`.
+  - HOW-TO: after the owner approves: merge; apply `supabase/migrations/20261230200000_place_checks.sql`; run `get_advisors(type: "security")`; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts and `../_shared/placeChecks.ts`), hotel-search, restaurants-search and discover-city, each with `../_shared/placeChecks.ts`. Then watch one daily run: the log line "Places: N already checked (no charge)" and new `place_checks` rows.
+  - DoD: `place_checks` fills; a repeat city run logs fewer paid calls; January's bill compared with December's. Open owner decisions: stored review text (terms), the ₪120 cap and daily quota, Text Search (New).
+
 
 - [ ] Pinterest 30-day test: 20 fresh pins, 5 a week (2026-12-30)
   - RATIONALE: 90 days on Pinterest gave 90 impressions and 2 outbound clicks; the owner wants a fixed 4-week test on 20 pages before deciding whether Pinterest is worth more.
