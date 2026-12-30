@@ -368,10 +368,10 @@ export async function renderTestPins(browser, list, outDir, data) {
   return done;
 }
 
-export function contactSheetHtml(list, rendered) {
+export function contactSheetHtml(list, rendered, version = Date.now()) {
   const cards = manifest(list).map((p) => `
 <figure>
-  ${rendered.has(p.key) ? `<img src="${esc(p.key)}.jpg" alt="${esc(p.alt)}" width="250" height="375">` : '<div class="missing">image not rendered</div>'}
+  ${rendered.has(p.key) ? `<img src="${esc(p.key)}.jpg?v=${esc(version)}" alt="${esc(p.alt)}" width="250" height="375">` : '<div class="missing">image not rendered</div>'}
   <figcaption><b>W${p.week} #${p.n} · ${esc(p.board)}</b><br>${esc(p.title)}<br><small>${esc(p.publish_utc)} UTC · utm_content=${esc(p.key)}</small></figcaption>
 </figure>`).join('');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
