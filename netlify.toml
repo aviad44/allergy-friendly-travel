@@ -331,6 +331,14 @@
     Cache-Control = "public, max-age=0, must-revalidate"
     X-Robots-Tag = "noindex"
 
+# Pinterest 30-day test pack (scripts/pinterest-test.mjs): pin images, weekly
+# upload CSVs and a contact sheet. Pinterest needs the images public; search
+# engines don't need any of it.
+[[headers]]
+  for = "/pinterest-test/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
 # Thank-you page after the trip pack signup. The page sets noindex itself once
 # it runs in a browser; the header says so in the first response too.
 [[headers]]

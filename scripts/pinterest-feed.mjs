@@ -19,6 +19,7 @@
 // connected, or each guide gets pinned twice.
 
 import { SITE, articleUrl } from './llms-txt.mjs';
+import pinterestTest from '../src/data/pinterestTest.json' with { type: 'json' };
 
 export const FEED_PATH = '/pinterest-feed.xml';
 
@@ -103,6 +104,15 @@ export const PIN_CAMPAIGNS = [
   },
 ];
 
+// Pinterest 30-day test (src/data/pinterestTest.json, 2026-12-30): its 20
+// pages get fresh pins uploaded by hand with their own campaign UTMs. During
+// the test and the 60-day follow-up the automatic feed releases no pin for
+// those guides, so a click is never split between a feed pin and a test pin.
+const TEST_SLUGS = new Set(pinterestTest.pins.map((p) => p.path.split('/').filter(Boolean).pop()));
+const TEST_FROM = Date.parse(`${pinterestTest.weekStarts[0]}T00:00:00Z`);
+const TEST_UNTIL = TEST_FROM + 60 * 86400000;
+export const inPinterestTest = (a, at) => TEST_SLUGS.has(a.slug) && at >= TEST_FROM && at < TEST_UNTIL;
+
 export function scheduledPins(articles, now = new Date(), campaigns = PIN_CAMPAIGNS) {
   const launch = Date.parse(VERTICAL_LAUNCH);
   const list = pinnableArticles(articles);
@@ -121,6 +131,7 @@ export function scheduledPins(articles, now = new Date(), campaigns = PIN_CAMPAI
   const t = now.getTime();
   return releases
     .filter((r) => r.at <= t && r.at > t - WINDOW_DAYS * DAY)
+    .filter((r) => !inPinterestTest(r.a, r.at))
     .sort((x, y) => y.at - x.at)
     .map((r) => ({ ...r.a, pin_release_at: new Date(r.at).toISOString() }));
 }
