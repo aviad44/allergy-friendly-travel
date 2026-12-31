@@ -18,7 +18,7 @@ export const HOME_CONTENT = {
       line1: "Find Your Perfect",
       line2: "Food Allergy-Friendly Hotel"
     },
-    description: "Discover Accommodations That Cater To Your Specific Needs And Enjoy Worry-Free Travels",
+    description: "Find Hotels And Restaurants Where Guests With Food Allergies Reported Good Experiences",
     featured: {
       title: "Popular Allergy-Friendly Destinations",
       description: "Explore our curated selection of cities with excellent allergy-aware accommodations"

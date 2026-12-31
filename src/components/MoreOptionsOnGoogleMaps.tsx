@@ -19,7 +19,7 @@ export const MoreOptionsOnGoogleMaps = ({ city, kind }: MoreOptionsOnGoogleMapsP
   return (
     <div className="text-center py-4 border-t border-gray-200">
       <p className="text-sm text-gray-600 mb-2">
-        This guide only lists {kind} with a real, verified allergy-related review — there may be more worth checking in {city}.
+        This guide only lists {kind} with a real guest review that mentions allergies — there may be more worth checking in {city}.
       </p>
       <a
         href={url}

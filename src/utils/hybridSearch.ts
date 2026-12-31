@@ -158,7 +158,7 @@ export class HybridHotelSearch {
     if (hotel.guestReview) {
       reviews.push({
         text: hotel.guestReview,
-        author: 'Verified Guest with Allergies',
+        author: 'Guest review',
         rating: hotel.stars || 4
       });
     }
@@ -168,7 +168,7 @@ export class HybridHotelSearch {
       hotel.reviews.forEach((review: any) => {
         reviews.push({
           text: review.text || review.comment || review.guestReview || '',
-          author: review.author || review.author_name || 'Verified Guest',
+          author: review.author || review.author_name || 'Guest review',
           rating: review.rating || 4
         });
       });

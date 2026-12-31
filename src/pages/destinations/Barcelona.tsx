@@ -2,7 +2,7 @@
 import { DestinationReviews } from "@/components/reviews/DestinationReviews";
 const Barcelona = () => {
   // SEO metadata with absolute URLs for proper social sharing
-  const pageTitle = "Allergy-Friendly Hotels in Barcelona | Safe Dining for Dietary Restrictions";
+  const pageTitle = "Allergy-Friendly Hotels in Barcelona | Guest Reviews & Dining Tips";
   const pageDescription = "Discover the best allergy-friendly hotels in Barcelona. Expert reviews of accommodations catering to gluten-free, dairy-free, and other dietary needs.";
   const canonicalUrl = "https://www.allergy-free-travel.com/destinations/barcelona";
   

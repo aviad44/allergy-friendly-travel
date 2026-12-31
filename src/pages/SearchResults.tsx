@@ -18,6 +18,7 @@ import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RestaurantInfo } from "@/types/restaurant";
 import { trackSiteSearch } from "@/utils/metaPixel";
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 
 // Hotel results display component
@@ -328,6 +329,7 @@ const SearchResults = () => {
           <BackButton />
           
           {mode === "hotels" && <SafetyNotice />}
+          {mode === "hotels" && <AffiliateNotice className="mb-4" />}
 
           {error && (
             <Alert variant="destructive" className="my-4">

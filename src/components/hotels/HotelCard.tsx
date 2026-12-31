@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { trackHotelBookingClick, trackRestaurantClick } from "@/utils/googleAnalytics";
 import { withBookingAffiliate, outboundRel, bookingUrlForHotel } from "@/utils/bookingAffiliate";
 import { useBookingDates } from "@/utils/bookingDates";
+import { type QuoteSource, formatRetrieved, googleMapsSourceUrl } from "@/utils/quoteSource";
 
 export interface HotelCardProps {
   name: string;
@@ -15,6 +16,10 @@ export interface HotelCardProps {
   quote?: string;
   /** A different guest review of the same place that reports a problem. */
   warningQuote?: string;
+  /** Where `quote` came from (Google link, retrieval date). Legacy hand-written pages have none. */
+  quoteSource?: QuoteSource;
+  /** Where `warningQuote` came from. */
+  warningQuoteSource?: QuoteSource;
   bookingUrl: string;
   imageUrl?: string;
   /** Restaurants reuse this card but link to their own website — Booking.com doesn't list restaurants. */
@@ -37,6 +42,29 @@ const toHttpUrl = (url?: string): string => {
   }
 };
 
+// Source line under a quoted guest review (2026-12-31): Google as the source,
+// when we retrieved it, and a link to the place's Google Maps page, where the
+// full review and its author can be seen. Nothing when the quote has no
+// stored source (legacy hand-written pages).
+const QuoteAttribution = ({ source }: { source?: QuoteSource }) => {
+  if (!source) return null;
+  const url = googleMapsSourceUrl(source.url);
+  const retrieved = formatRetrieved(source.retrievedAt);
+  return (
+    <p className="text-[11px] text-muted-foreground mt-1 not-italic">
+      Excerpt from a guest review on Google{retrieved ? `, retrieved ${retrieved}` : ""}.
+      {url && (
+        <>
+          {" "}
+          <a href={url} target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
+            Reviews on Google Maps
+          </a>
+        </>
+      )}
+    </p>
+  );
+};
+
 export const HotelCard = ({
   name,
   address,
@@ -44,6 +72,8 @@ export const HotelCard = ({
   description,
   quote,
   warningQuote,
+  quoteSource,
+  warningQuoteSource,
   bookingUrl,
   category = 'hotel',
   afterQuote,
@@ -126,11 +156,13 @@ export const HotelCard = ({
           <>
           <blockquote className="bg-primary/5 rounded-lg p-3 relative mt-1 border-l-2 border-primary/30">
             <p className="text-xs text-primary/90 relative z-10 italic">"{quote}"</p>
+            <QuoteAttribution source={quoteSource} />
           </blockquote>
           {warningQuote && (
             <blockquote className="bg-amber-50 rounded-lg p-3 relative border-l-2 border-amber-400">
               <p className="text-xs font-medium text-amber-900 mb-1">Another guest's review:</p>
               <p className="text-xs text-amber-900 italic">"{warningQuote}"</p>
+              <QuoteAttribution source={warningQuoteSource} />
             </blockquote>
           )}
           </>

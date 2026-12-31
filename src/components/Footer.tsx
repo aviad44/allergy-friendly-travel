@@ -10,6 +10,7 @@ import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink
 import { ALLERGY_CARD_LANGUAGES } from "@/data/allergyCardLanguages";
 import { hasConversionBlocks } from "@/data/restaurantGuideConversion";
 import { tripPackPageFor } from "@/constants/tripPack";
+import { openConsentPreferences } from "@/utils/consent";
 
 // Card page + its language landing pages (no trailing slash): they embed the
 // generator, whose thank-you block already has the email signup.
@@ -51,7 +52,8 @@ export const Footer = () => {
             {(isAffiliateActive() || isSafetyWingActive() || isAmazonActive()) && (
               <p className="text-xs text-muted-foreground mt-2">
                 Some links on this site (Booking.com{isSafetyWingActive() ? ", SafetyWing" : ""}{isAmazonActive() ? ", Amazon" : ""}) are affiliate links: if you book or buy through them we may earn a commission, at no extra cost to you. It never affects which hotels we list or how we rank them.
-                {isAmazonActive() && " As an Amazon Associate we earn from qualifying purchases."}
+                {isAmazonActive() && " As an Amazon Associate we earn from qualifying purchases."}{" "}
+                <Link to="/affiliate-disclosure/" className="underline hover:text-primary">How we earn money</Link>
               </p>
             )}
           </div>
@@ -143,13 +145,34 @@ export const Footer = () => {
         <Separator className="my-6" />
 
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="flex gap-4 items-center">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center justify-center sm:justify-start">
             <Link to="/privacy/" className="text-xs text-muted-foreground hover:text-primary transition-colors">
               Privacy Policy
             </Link>
             <Link to="/terms/" className="text-xs text-muted-foreground hover:text-primary transition-colors">
               Terms of Use
             </Link>
+            <Link to="/affiliate-disclosure/" className="text-xs text-muted-foreground hover:text-primary transition-colors">
+              Affiliate Disclosure
+            </Link>
+            <Link to="/accessibility/" className="text-xs text-muted-foreground hover:text-primary transition-colors">
+              Accessibility
+            </Link>
+            {/* Both reopen the consent panel (src/components/consent/ConsentBanner.tsx). */}
+            <button
+              type="button"
+              onClick={openConsentPreferences}
+              className="text-xs text-muted-foreground hover:text-primary transition-colors underline-offset-2"
+            >
+              Cookie settings
+            </button>
+            <button
+              type="button"
+              onClick={openConsentPreferences}
+              className="text-xs text-muted-foreground hover:text-primary transition-colors underline-offset-2"
+            >
+              Do Not Sell or Share My Personal Information
+            </button>
             <Link to="/sitemap/" className="text-xs text-muted-foreground hover:text-primary transition-colors">
               Sitemap
             </Link>

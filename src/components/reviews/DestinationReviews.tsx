@@ -20,6 +20,7 @@ import { TravelTipsSection } from "./TravelTipsSection";
 import { LanguageTableSection } from "./LanguageTableSection";
 import { RelatedDestinations } from "./RelatedDestinations";
 import { MultiRegionHotelsSection } from "./MultiRegionHotelsSection";
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { AllergyCardPromo } from "@/components/AllergyCardPromo";
 
 interface DestinationPageProps {
@@ -129,6 +130,9 @@ export const DestinationReviews = ({ destinationId }: DestinationPageProps) => {
               destinationName={destination.name}
               isLondon={isLondon}
             />
+
+            {/* Before the first Booking.com link on the page. */}
+            {(content?.hotels?.length ?? 0) > 0 && destinationId !== 'airlines' && <AffiliateNotice />}
 
             <Separator className="bg-primary/10 h-0.5" />
 

@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Privacy/legal: consent before analytics, new legal pages, quote sources (2026-12-31)
+  - RATIONALE: GA4 and the Meta Pixel loaded without consent on a health-related site; the privacy policy lacked the controller, legal bases, retention and processors; quotes had no source. See `docs/privacy-legal-audit-2026-12.md`.
+  - HOW-TO: owner fills `src/constants/legal.ts` and the [period] placeholders in `Privacy.tsx`, ideally after a lawyer's review; then merge. Optional after approval: run `supabase/manual/20261231_meta_no_worry_free.sql`.
+  - DoD: no request to googletagmanager.com or facebook.net before a choice (DevTools network tab); "Reject all" loads neither; no [placeholder] left on /privacy/, /terms/, /accessibility/.
 - [ ] Google Places: Text Search (New) for place IDs only, and every page counted (2026-12-30)
   - RATIONALE: the legacy Text Search bills Contact and Atmosphere Data on every results page, up to 3 per query, and content-pipeline/discover-city counted those 3 pages as 1 call. An ID-only Text Search (New) request is free. See `docs/google-places-cost.md`.
   - HOW-TO: after the owner approves: owner enables Places API (New) for the project and its key; merge; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts, `../_shared/placeChecks.ts`, `../_shared/textSearch.ts`) and discover-city (index.ts, both shared files). Watch one daily run for "search API: new".

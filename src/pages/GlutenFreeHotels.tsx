@@ -4,6 +4,7 @@ import { MetaManager } from '@/components/MetaManager';
 import { supabase } from '@/integrations/supabase/client';
 import { markPrerenderNotReady, markPrerenderReady } from '@/utils/prerenderReady';
 import { bookingUrlForHotel, outboundRel, withBookingAffiliate } from '@/utils/bookingAffiliate';
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { trackHotelBookingClick } from '@/utils/googleAnalytics';
 import { useBookingDates } from '@/utils/bookingDates';
 import { classifyGlutenEvidence, type GlutenVerdict } from '../../supabase/functions/content-pipeline/evidence.ts';
@@ -279,6 +280,7 @@ const GlutenFreeHotels = () => {
       <section className="py-8 md:py-12 container mx-auto px-4 max-w-5xl">
         {/* Free PDF of 7 of these hotels (owner, 2026-12-29). Nothing below is gated. */}
         <GfHotelsPackOffer page="gluten-free-hotels" placement="intro" />
+        {positive.length > 0 && <AffiliateNotice className="mb-6" />}
         {isLoading && <p className="text-gray-500">Loading hotels…</p>}
         {!isLoading && positive.length === 0 && (
           <p className="text-gray-500">
