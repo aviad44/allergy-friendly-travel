@@ -3,8 +3,8 @@ import { DestinationContent } from '@/types/definitions';
 export const warmWinterContent: DestinationContent = {
   title: "Warm Winter & Christmas Getaways for Food-Allergic Travelers",
   metaTitle: "Warm Winter Destinations for Food Allergy Travelers | Allergy-Friendly Holidays 2025",
-  metaDescription: "Discover the best warm winter and Christmas destinations for food-allergic travelers. Verified allergy-friendly hotels and restaurants in Madeira, Hurghada, Canary Islands, and Israel.",
-  intro: "For travelers with food allergies, escaping the cold doesn't mean compromising safety or flavor. These warm winter and Christmas destinations offer sunshine, sea, and allergy-conscious hospitality, allowing you to relax and enjoy every bite. Only destinations and venues with verified positive feedback for allergy handling are listed — and every hotel and restaurant includes a direct official website link.",
+  metaDescription: "Discover the best warm winter and Christmas destinations for food-allergic travelers. Hotels and restaurants with positive allergy reviews in Madeira, Hurghada, Canary Islands, and Israel.",
+  intro: "For travelers with food allergies, escaping the cold takes some planning. These warm winter and Christmas destinations offer sunshine, sea, and allergy-conscious hospitality, allowing you to relax and enjoy every bite. Only venues where guests wrote positively about allergy handling are listed — and every hotel and restaurant includes a direct official website link.",
   regionDescriptions: {
     madeira: `
       <h2>Madeira, Portugal — Atlantic Island Sun & Allergy-Aware Hotels</h2>
@@ -41,7 +41,7 @@ export const warmWinterContent: DestinationContent = {
       description: "Premier Red Sea resort with extensive allergy protocols and diverse dining options for all dietary needs.",
       quote: "I have some food allergies and the restaurant staff were always eager to help, especially Michael and David were very kind, patient and helpful.",
       bookingUrl: "https://www.danhotels.com/eilathotels/daneilathotel?utm_source=Allergy-free-travel.com&utm_medium=article&utm_campaign=warm_winter",
-      allergenFriendly: ["Comprehensive Protocols", "All-Inclusive Safe"],
+      allergenFriendly: ["Allergy protocols described"],
       amenities: ["WiFi", "Beach", "Pool", "Spa", "Multiple Restaurants"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -85,7 +85,7 @@ export const warmWinterContent: DestinationContent = {
   faqs: [
     {
       question: "Which warm winter destination is best for food allergies?",
-      answer: "Israel, particularly Tel Aviv, offers the most developed allergy-friendly dining scene with many dedicated gluten-free and vegan establishments. However, all destinations listed have verified allergy-aware hotels and restaurants."
+      answer: "Israel, particularly Tel Aviv, offers the most developed allergy-friendly dining scene with many dedicated gluten-free and vegan establishments. Every listed hotel and restaurant has at least one guest review that is positive about allergy handling."
     },
     {
       question: "Are all-inclusive resorts safe for food allergies?",
@@ -100,8 +100,8 @@ export const warmWinterContent: DestinationContent = {
       answer: "Gluten-free and dairy-free options are widely available across all destinations. Nut allergies are well understood in Israel and Europe. Always verify specific allergen protocols with each establishment."
     },
     {
-      question: "Is it safe to travel with severe allergies to these destinations?",
-      answer: "Yes, with proper preparation. All listed hotels and restaurants have verified positive feedback for allergy handling. Carry your medication, communicate clearly, and consider booking hotels with 24-hour medical access."
+      question: "Can I travel to these destinations with severe allergies?",
+      answer: "Many travelers with severe allergies do, with preparation, but no destination or hotel can promise safety. Each listed hotel and restaurant has at least one guest review that is positive about allergy handling. Carry your medication, communicate clearly, and consider booking hotels with 24-hour medical access."
     }
   ],
   languageTable: {

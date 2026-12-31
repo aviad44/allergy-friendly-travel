@@ -103,7 +103,7 @@ const athensTips: TravelTip[] = [
 
 // Main destination content object
 export const athensContent: DestinationContent = {
-  intro: `If you're planning a trip to Athens and following a strict gluten-free diet due to celiac disease, you're in luck. The Greek capital is becoming increasingly aware of food allergies and dietary needs — especially gluten intolerance. From traditional Greek tavernas to modern vegan cafes, here are the top 10 celiac-safe restaurants in Athens where you can enjoy delicious meals 100% worry-free.
+  intro: `If you're planning a trip to Athens and following a strict gluten-free diet due to celiac disease, you're in luck. The Greek capital is becoming increasingly aware of food allergies and dietary needs — especially gluten intolerance. From traditional Greek tavernas to modern vegan cafes, here are the top 10 celiac-safe restaurants in Athens where guests with celiac disease reported good gluten-free meals.
 
 All restaurants listed either offer certified gluten-free options, maintain strict cross-contamination protocols, or are entirely gluten-free.`,
   hotels: [],  // We're focusing on restaurants instead of hotels for this article
@@ -113,7 +113,7 @@ All restaurants listed either offer certified gluten-free options, maintain stri
   bonusTools: [
     {
       name: "Interactive Map",
-      description: "View Celiac-Safe Restaurants in Athens",
+      description: "View Gluten-Free Restaurants in Athens",
       link: "https://www.google.com/maps/d/u/0/edit?mid=1AthensCeliacSafeEats2025"
     },
     {

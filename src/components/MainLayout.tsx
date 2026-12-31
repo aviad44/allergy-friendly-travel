@@ -6,6 +6,7 @@ import { DefaultMetaTags } from "@/components/DefaultMetaTags";
 import { NetlifySocialHeaders } from "@/components/NetlifySocialHeaders";
 import { MetaManager } from "@/components/MetaManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ConsentBanner } from "@/components/consent/ConsentBanner";
 
 
 export const MainLayout = () => {
@@ -25,6 +26,7 @@ export const MainLayout = () => {
         </ErrorBoundary>
       </main>
       <Footer />
+      <ConsentBanner />
     </div>
   );
 };

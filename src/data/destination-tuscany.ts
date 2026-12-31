@@ -28,7 +28,7 @@ const faqs: FAQ[] = [
 
 export const tuscanyContent: DestinationContent = {
   intro: [
-    "Tuscany is a food lover's paradise, and with proper planning, it can be enjoyed safely by travelers with dietary restrictions. This updated 6-day itinerary covers Florence, Chianti, Siena, Lucca, Pisa, and San Gimignano — with allergy-friendly accommodation and dining options throughout.",
+    "Tuscany is a food lover's paradise, and with proper planning, travelers with dietary restrictions can enjoy it too. This updated 6-day itinerary covers Florence, Chianti, Siena, Lucca, Pisa, and San Gimignano — with allergy-friendly accommodation and dining options throughout.",
     "From gluten-free certified restaurants to hotels with dedicated allergy protocols, our guide helps you navigate Tuscany's culinary landscape with confidence."
   ],
   hotels,

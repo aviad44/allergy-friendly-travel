@@ -26,7 +26,7 @@ export const abuDhabiContent: DestinationContent = {
     },
     {
       question: "How far in advance should I notify a hotel in Abu Dhabi about my allergies?",
-      answer: "Aim for 48–72 hours before arrival if you want a personal chef consultation, which several of the city's top palace and resort hotels offer. Same-day notice usually still gets you a safe meal, just with less menu customization."
+      answer: "Aim for 48–72 hours before arrival if you want a personal chef consultation, which several of the city's top palace and resort hotels offer. Same-day notice may still work, with fewer choices; confirm your allergen with the kitchen either way."
     }
   ],
   languageTable: {

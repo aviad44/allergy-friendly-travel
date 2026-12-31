@@ -8,7 +8,7 @@ export const barcelonaContent: DestinationContent = {
   faqs: [
     {
       question: "Do Barcelona hotels accommodate gluten allergies?",
-      answer: "Yes, many Barcelona hotels offer gluten-free options. Hotels like Grand Hotel Central and Hotel Arts Barcelona have specialized menus and trained staff to handle gluten allergies safely."
+      answer: "Yes, many Barcelona hotels offer gluten-free options. Hotels like Grand Hotel Central and Hotel Arts Barcelona have gluten-free menus. Ask how the kitchen avoids cross-contamination before you book."
     },
     {
       question: "How should I communicate my allergies in Barcelona?",

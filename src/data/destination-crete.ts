@@ -16,7 +16,7 @@ export const creteContent: DestinationContent = {
         "👨‍🍳 Allergy-aware kitchen protocols",
         "🌊 Stunning sea views"
       ],
-      description: "Atlantica's flagship property in Corfu featuring their renowned allergen labeling system across all dining venues. Every dish is clearly marked with comprehensive allergen information, ensuring safe dining for guests with food allergies.",
+      description: "Atlantica's flagship property in Corfu featuring their renowned allergen labeling system across all dining venues. Every dish is clearly marked with comprehensive allergen information, so guests with food allergies can check what is in each dish.",
       quote: "Regarding gluten free. Prior to and on arrival we advised (Eleni) that one of our party was coeliac.",
       bookingUrl: "https://www.atlanticahotels.com/greece/corfu/atlantica-grand-mediterraneo/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=greece",
       allergenFriendly: ["Multiple Allergen Management", "Comprehensive System"],

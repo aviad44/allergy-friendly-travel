@@ -5,8 +5,8 @@ import { DESTINATION_OG_IMAGES } from '@/utils/socialSharing';
 
 const SwissAlps = () => {
   // SEO metadata
-  const pageTitle = "Allergy-Friendly Hotels in the Swiss Alps | Safe Mountain Accommodations";
-  const pageDescription = "Discover allergy-friendly hotels and chalets in the Swiss Alps. Safe accommodations in Zermatt, St. Moritz, and Lauterbrunnen for travelers with food allergies.";
+  const pageTitle = "Allergy-Friendly Hotels in the Swiss Alps | Guest Reviews & Tips";
+  const pageDescription = "Discover allergy-friendly hotels and chalets in the Swiss Alps. Hotels and chalets in Zermatt, St. Moritz, and Lauterbrunnen for travelers with food allergies.";
   const canonicalUrl = "https://www.allergy-free-travel.com/destinations/swiss-alps";
   const imageUrl = DESTINATION_OG_IMAGES['swiss-alps'];
 

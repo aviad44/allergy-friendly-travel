@@ -5,7 +5,7 @@ import { DestinationContent } from '@/types/definitions';
 console.log("Loading destination-tokyo.ts module");
 
 export const tokyoContent: DestinationContent = {
-  intro: "Navigate Tokyo's culinary scene safely with these allergy-aware hotels.",
+  intro: "Allergy-aware hotels in Tokyo, with what guests reported about food allergies.",
   hotels: [
   ],
   faqs: [
