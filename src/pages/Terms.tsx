@@ -67,7 +67,7 @@ const Terms = () => {
           <p className="mb-6">These Terms, the use of the Website, and any dispute arising therefrom shall be governed exclusively by the laws of the State of Israel, without regard to conflict of law principles of any other jurisdiction.<br/>
           The exclusive jurisdiction for any dispute or claim arising from these Terms or use of the Website shall be the competent courts of Tel Aviv, Israel.<br/>
           The user expressly agrees to this jurisdiction, including if they are a resident or citizen of another country.<br/>
-          Nothing in these Terms limits any right you have as a consumer under the mandatory laws of the country where you live, including the right to bring a claim in your own courts where those laws give it. [Lawyer to review this clause and the choice of law and courts above.]</p>
+          Nothing in these Terms limits any right you have as a consumer under the mandatory laws of the country where you live, including the right to bring a claim in your own courts where those laws give it.</p>
         </section>
       </div>
     </>

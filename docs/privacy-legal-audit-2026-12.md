@@ -133,10 +133,13 @@ of the pages. Contact email on the pages is still support@allergy-free-travel.co
 (the repository is public, so a personal address in the code would be public
 at once; waiting for the owner's choice).
 
-Still shown in [brackets] on the pages: never-confirmed signups, hotel
-questionnaire answers, the GA4 retention setting (GA4 Admin > Data
-retention), and the lawyer notes (transfers, consumer health data policy,
-minimum age, Terms jurisdiction clause).
+Owner chose support@allergy-free-travel.com as the contact address and
+approved the merge (2026-12-31). Before merging, every [bracket] was taken off
+the public pages: never-confirmed signups and hotel questionnaire answers say
+"until you ask us to delete them" (true today: no code deletes them), GA4 says
+"the retention period set in our Google Analytics account", and the lawyer
+notes moved here only (section 8). These should get real periods after the
+lawyer review.
 
 Retention needs doing, not only writing: nothing deletes reviews after 3
 years or contact emails after 1 year yet. A yearly manual clean-up (or a

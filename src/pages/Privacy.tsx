@@ -159,17 +159,17 @@ const Privacy = () => {
           <p className="mb-4">
             Several of these providers are based in, or store data in, the United States and other countries outside
             your own. Where the law requires it, these transfers rely on adequacy decisions or the European Commission's
-            standard contractual clauses offered by each provider. [Transfer mechanism per provider: lawyer to confirm.]
+            standard contractual clauses offered by each provider.
           </p>
 
           <H2 id="retention">7. How long we keep it</H2>
           <ul className="list-disc pl-6 mb-4 space-y-1">
-            <li>Newsletter and PDF signups: until you unsubscribe. Signups never confirmed: [period, to be set]. After you unsubscribe we keep only your address as an opt-out record, so we don't email you again; ask us to erase it entirely.</li>
+            <li>Newsletter and PDF signups: until you unsubscribe. Signups never confirmed: until you ask us to delete them. After you unsubscribe we keep only your address as an opt-out record, so we don't email you again; ask us to erase it entirely.</li>
             <li>Reviews: up to 3 years from when you submit them, whether published, declined or never confirmed. Ask us to remove yours sooner at any time.</li>
             <li>Contact messages: up to 1 year after our last reply.</li>
-            <li>Hotel questionnaire answers: [period, to be set].</li>
+            <li>Hotel questionnaire answers: until the hotel asks us to delete them.</li>
             <li>Allergy card text: we don't store it after the translation; OpenAI's own retention terms apply to what it receives.</li>
-            <li>Google Analytics data: [retention setting in Google Analytics, to be confirmed by the owner, e.g. 2 or 14 months].</li>
+            <li>Google Analytics data: for the retention period set in our Google Analytics account.</li>
             <li>Hosting logs: as set by our hosting provider, Netlify.</li>
           </ul>
 
@@ -197,16 +197,14 @@ const Privacy = () => {
             bottom of every page, which turns advertising tracking off. We honor the Global Privacy Control signal as a
             valid opt-out. We don't treat you differently for using these rights. Allergy information is consumer health
             data under some state laws (for example Washington's My Health My Data Act); we collect it only to do what
-            you ask, never share it for advertising, and never sell it. [Lawyer to confirm whether a separate consumer
-            health data policy is required.]
+            you ask, never share it for advertising, and never sell it.
           </p>
 
           <H2 id="children">10. Children</H2>
           <p className="mb-4">
             The site is for adults planning travel, including parents planning for a child with allergies. It is not
             meant for children under 16, and we don't knowingly collect personal information from them. If you think a
-            child has sent us personal information, email us and we will delete it. [Minimum age per country: lawyer to
-            confirm.]
+            child has sent us personal information, email us and we will delete it.
           </p>
 
           <H2 id="reviews-public">11. What is public</H2>
