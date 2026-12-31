@@ -24,7 +24,7 @@ const Terms = () => {
         <section className="bg-white p-8 rounded-lg shadow-sm">
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-6 text-blue-800">Terms of Use</h1>
           <p className="text-gray-600 italic mb-6">Last updated: {LEGAL.termsUpdated}</p>
-          <p className="mb-6">The Website is operated by {LEGAL.controllerName}, {LEGAL.controllerAddress} ({LEGAL.controllerRegistration}). Contact: <a className="text-blue-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.</p>
+          <p className="mb-6">The Website is operated by {LEGAL.controllerName}{LEGAL.controllerAddress && `, ${LEGAL.controllerAddress}`}{LEGAL.controllerRegistration && ` (${LEGAL.controllerRegistration})`}. Contact: <a className="text-blue-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>.</p>
 
           <h3 className="font-display text-xl font-semibold mb-3 text-blue-700">Important: allergies are your call, every time</h3>
           <p className="mb-6">Listings on the Website are based on what individual guests wrote in public reviews, or on what a business told us. They are not a safety guarantee, a certification or medical advice, and we don't inspect kitchens. Menus, staff and procedures change. Always tell the hotel or restaurant about your allergy before you book and again when you arrive, read ingredient information yourself, carry your prescribed medication, and follow your doctor's advice. In an emergency, call local emergency services.</p>

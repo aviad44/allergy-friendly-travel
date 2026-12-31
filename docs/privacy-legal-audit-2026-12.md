@@ -123,14 +123,24 @@ for me?"), Aviad's own story on `/about/`, dead code (`translations.ts`,
 8. GA4 retention setting, Netlify log retention and each processor's transfer
    mechanism are unknown from here.
 
-## 7. For the owner to fill in (`src/constants/legal.ts`)
+## 7. Owner's details (filled 2026-12-31)
 
-- Controller: legal name (person or company), registration number, postal
-  address.
-- EU/UK representative, if a lawyer says one is needed.
-- Dates for Privacy, Terms and Accessibility once approved.
-- Accessibility coordinator name and phone.
-- Retention periods in `Privacy.tsx` section 7 ([period, to be set]).
+From Aviad's answer: controller and accessibility coordinator are Aviad Beit
+Halachmi (individual); retention: newsletter until unsubscribe, contact
+messages 1 year, visitor reviews 3 years. No business number, postal address,
+EU/UK representative or accessibility phone given: those lines are left out
+of the pages. Contact email on the pages is still support@allergy-free-travel.com
+(the repository is public, so a personal address in the code would be public
+at once; waiting for the owner's choice).
+
+Still shown in [brackets] on the pages: never-confirmed signups, hotel
+questionnaire answers, the GA4 retention setting (GA4 Admin > Data
+retention), and the lawyer notes (transfers, consumer health data policy,
+minimum age, Terms jurisdiction clause).
+
+Retention needs doing, not only writing: nothing deletes reviews after 3
+years or contact emails after 1 year yet. A yearly manual clean-up (or a
+scheduled job) is needed for the policy to be true.
 
 ## 8. For a lawyer
 

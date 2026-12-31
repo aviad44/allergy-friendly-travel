@@ -39,11 +39,11 @@ const Privacy = () => {
 
           <H2 id="controller">1. Who is responsible</H2>
           <ul className="list-disc pl-6 mb-4 space-y-1">
-            <li>Controller: {LEGAL.controllerName}</li>
-            <li>Registration number: {LEGAL.controllerRegistration}</li>
-            <li>Address: {LEGAL.controllerAddress}</li>
+            <li>Controller: {LEGAL.controllerName}, who runs the site as an individual</li>
+            {LEGAL.controllerRegistration && <li>Registration number: {LEGAL.controllerRegistration}</li>}
+            {LEGAL.controllerAddress && <li>Address: {LEGAL.controllerAddress}</li>}
             <li>Email for privacy requests: <a className="text-blue-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a></li>
-            <li>Representative in the EU and UK: {LEGAL.euRepresentative}</li>
+            {LEGAL.euRepresentative && <li>Representative in the EU and UK: {LEGAL.euRepresentative}</li>}
           </ul>
 
           <H2 id="health">2. Allergy information is health information</H2>
@@ -165,12 +165,12 @@ const Privacy = () => {
           <H2 id="retention">7. How long we keep it</H2>
           <ul className="list-disc pl-6 mb-4 space-y-1">
             <li>Newsletter and PDF signups: until you unsubscribe. Signups never confirmed: [period, to be set]. After you unsubscribe we keep only your address as an opt-out record, so we don't email you again; ask us to erase it entirely.</li>
-            <li>Reviews: while the review is published, and [period, to be set] for reviews that are declined or never confirmed.</li>
-            <li>Contact messages: [period, to be set].</li>
+            <li>Reviews: up to 3 years from when you submit them, whether published, declined or never confirmed. Ask us to remove yours sooner at any time.</li>
+            <li>Contact messages: up to 1 year after our last reply.</li>
             <li>Hotel questionnaire answers: [period, to be set].</li>
-            <li>Allergy card text: we don't store it after the translation; OpenAI's own retention applies to what it receives [lawyer to confirm the plan's terms].</li>
+            <li>Allergy card text: we don't store it after the translation; OpenAI's own retention terms apply to what it receives.</li>
             <li>Google Analytics data: [retention setting in Google Analytics, to be confirmed by the owner, e.g. 2 or 14 months].</li>
-            <li>Hosting logs: as set by Netlify [period to be confirmed].</li>
+            <li>Hosting logs: as set by our hosting provider, Netlify.</li>
           </ul>
 
           <H2 id="rights">8. Your rights</H2>

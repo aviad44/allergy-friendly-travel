@@ -4,22 +4,25 @@
 // with a lawyer where noted. Don't invent a legal name, address, company
 // number or retention period here: leave the placeholder until he gives it.
 
+// Filled 2026-12-31 from the owner's answer. An empty string means "not
+// given": the pages leave that line out rather than show a blank.
 export const LEGAL = {
-  /** Who is legally responsible for the site and its data (person or company). */
-  controllerName: '[Controller legal name: a person or a registered company, to be completed by the owner]',
-  /** Company or business registration number, if the controller is a company. */
-  controllerRegistration: '[Company / business number, if any]',
-  /** Postal address for legal notices (required in several jurisdictions). */
-  controllerAddress: '[Postal address for privacy and legal notices]',
-  /** Published on the site already (FAQ, contact error dialog). */
+  /** Who is legally responsible for the site and its data (owner, 2026-12-31: himself, as an individual). */
+  controllerName: 'Aviad Beit Halachmi',
+  /** Company or business registration number: none given (individual). */
+  controllerRegistration: '',
+  /** Postal address for legal notices: not given. Lawyer to confirm whether one is required. */
+  controllerAddress: '',
+  /** Contact for privacy, accessibility and affiliate questions. */
   contactEmail: 'support@allergy-free-travel.com',
-  /** EU/UK representative (GDPR Art. 27 / UK GDPR): needed if the controller is outside the EU/UK. Lawyer to confirm. */
-  euRepresentative: '[EU and UK representative, if required: lawyer to confirm]',
+  /** EU/UK representative (GDPR Art. 27 / UK GDPR): lawyer to confirm whether one is needed. Empty = not shown. */
+  euRepresentative: '',
   /** Date these pages' text was last changed. Update by hand with every real change. */
-  privacyUpdated: '[Date, to be set when the owner approves this text]',
-  termsUpdated: '[Date, to be set when the owner approves this text]',
-  accessibilityUpdated: '[Date, to be set when the owner approves this text]',
-  /** Accessibility contact person / coordinator (Israeli regulations ask for one). */
-  accessibilityCoordinator: '[Name of the accessibility coordinator]',
-  accessibilityPhone: '[Phone number for accessibility requests, if required]',
+  privacyUpdated: 'December 31, 2026',
+  termsUpdated: 'December 31, 2026',
+  accessibilityUpdated: 'December 31, 2026',
+  /** Accessibility coordinator (owner, 2026-12-31: himself). */
+  accessibilityCoordinator: 'Aviad Beit Halachmi',
+  /** Phone for accessibility requests: not given. Empty = not shown. */
+  accessibilityPhone: '',
 } as const;

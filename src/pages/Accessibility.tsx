@@ -49,7 +49,7 @@ const Accessibility = () => (
         <ul className="list-disc pl-6 mb-4 space-y-1">
           <li>Accessibility coordinator: {LEGAL.accessibilityCoordinator}</li>
           <li>Email: <a className="text-blue-700 underline" href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a></li>
-          <li>Phone: {LEGAL.accessibilityPhone}</li>
+          {LEGAL.accessibilityPhone && <li>Phone: {LEGAL.accessibilityPhone}</li>}
         </ul>
         <p className="mb-4">Tell us the page and what went wrong, and we'll reply and fix it or send you the information another way.</p>
       </section>
