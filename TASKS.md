@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Short links /go/<slug> (2026-12-31)
+  - RATIONALE: readable campaign links (go/card, go/nye-fb) that carry UTM tags, stay out of search and the sitemap, and can be repointed later. See `docs/go-links.md`.
+  - HOW-TO: owner checks the 4 slugs' destinations and UTMs in `netlify/go-links.mjs`, then merges. To add one: one line in `GO_LINKS`.
+  - DoD: on production, `curl -sI https://www.allergy-free-travel.com/go/card` shows 302, the tagged `Location` and `X-Robots-Tag: noindex, nofollow`; an unknown slug is a 404; "Short link tests" passes in the Deploy site job.
 - [ ] Privacy/legal: consent before analytics, new legal pages, quote sources (2026-12-31)
   - RATIONALE: GA4 and the Meta Pixel loaded without consent on a health-related site; the privacy policy lacked the controller, legal bases, retention and processors; quotes had no source. See `docs/privacy-legal-audit-2026-12.md`.
   - HOW-TO: owner fills `src/constants/legal.ts` and the [period] placeholders in `Privacy.tsx`, ideally after a lawyer's review; then merge. Optional after approval: run `supabase/manual/20261231_meta_no_worry_free.sql`.
