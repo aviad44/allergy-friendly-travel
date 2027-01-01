@@ -34,6 +34,8 @@ export type SubscriberRow = {
   status: string;
   created_at: string;
   confirmed_at: string | null;
+  /** Set when the visitor asked for the email list (a ticked box counts on the card form). */
+  newsletter_requested_at?: string | null;
   signup_page?: string | null;
   signup_destination?: string | null;
   signup_topic?: string | null;
@@ -110,11 +112,22 @@ function inWindow(iso: string | null | undefined, start: string, endExclusive: s
   return iso >= start && iso < endExclusive;
 }
 
+/**
+ * A translation-card email with the newsletter box left unticked. The visitor
+ * asked for their card, not for the email list, so such a row is never an
+ * unconfirmed signup (2027-01-01: 10 of the week's 14 "signup requests" were
+ * these, which made the confirmation rate look like 1 in 14). Card rows from
+ * before 2026-12-28 carry no newsletter_requested_at even if the box was ticked.
+ */
+export function isCardOnly(r: Pick<SubscriberRow, "source" | "newsletter_requested_at">): boolean {
+  return (r.source ?? "").startsWith("allergy-card") && !r.newsletter_requested_at;
+}
+
 /** Our own signup counts (every signup, consent banner or not). */
 export function signupStats(rows: SubscriberRow[] | null, window: { start: string; end: string }, columnsReady: boolean) {
   if (!rows) {
     const nm = notMeasured("database read failed");
-    return { requests: nm as Count, confirmed: nm as Count, by_source: nm as Breakdown, by_campaign: nm as Breakdown, by_destination: nm as Breakdown, by_topic: nm as Breakdown };
+    return { requests: nm as Count, confirmed: nm as Count, list_requests: nm as Count, list_confirmed: nm as Count, card_only: nm as Count, by_source: nm as Breakdown, by_campaign: nm as Breakdown, by_destination: nm as Breakdown, by_topic: nm as Breakdown };
   }
   // end is the last day of the window (inclusive): compare against the next day.
   const endEx = new Date(new Date(window.end + "T00:00:00Z").getTime() + 86_400_000).toISOString().slice(0, 10);
@@ -132,6 +145,11 @@ export function signupStats(rows: SubscriberRow[] | null, window: { start: strin
   return {
     requests: { status: "ok", value: created.length } as Count,
     confirmed: { status: "ok", value: confirmed.length } as Count,
+    // Asked for the email list (newsletter form, trip pack, card with the box ticked).
+    list_requests: { status: "ok", value: created.filter((r) => !isCardOnly(r)).length } as Count,
+    list_confirmed: { status: "ok", value: confirmed.filter((r) => !isCardOnly(r)).length } as Count,
+    // Card emails only: the card was the request, the confirm link is an extra.
+    card_only: { status: "ok", value: created.filter(isCardOnly).length } as Count,
     by_source: group(created, (r) => r.source),
     by_campaign: columnsReady ? group(created, (r) => r.signup_campaign) : needColumns,
     by_destination: columnsReady ? group(created, (r) => r.signup_destination) : needColumns,
@@ -239,8 +257,10 @@ export function audienceMarkdown(a: AudienceDashboard): string {
   L.push("GA4 סופר רק מבקרים שאישרו אנליטיקה (באנר ההסכמה מ-31.12.2026). מסד הנתונים סופר כל הרשמה. אין הערכות: מה שלא נמדד מסומן כך.", "");
   L.push("### ביקורים (GA4)", `- ביקורים: ${showCount(a.visits.sessions)}`, "", "עמודי נחיתה מובילים:", ...showRows(a.visits.by_landing_page), "", "לפי ערוץ:", ...showRows(a.visits.by_channel), "");
   L.push("### הרשמות למייל");
-  L.push(`- בקשות הרשמה חדשות (מסד נתונים): ${showCount(a.signups.database.requests)}`);
-  L.push(`- אישרו את המייל השבוע (מסד נתונים): ${showCount(a.signups.database.confirmed)}`);
+  L.push(`- ביקשו להצטרף לרשימת המייל (מסד נתונים): ${showCount(a.signups.database.list_requests)}`);
+  L.push(`- מהם אישרו את המייל השבוע: ${showCount(a.signups.database.list_confirmed)}`);
+  L.push(`- ביקשו רק את כרטיס האלרגיה במייל, בלי לסמן את הניוזלטר (לא נספרים כהרשמה): ${showCount(a.signups.database.card_only)}`);
+  L.push(`- כל השורות החדשות יחד (מסד נתונים): ${showCount(a.signups.database.requests)}, אישרו: ${showCount(a.signups.database.confirmed)}`);
   L.push(`- אירועי email_signup (GA4): ${showCount(a.signups.ga4_email_signup)}`, "");
   L.push("לפי טופס/מקור (מסד נתונים):", ...showRows(a.signups.database.by_source), "");
   L.push("לפי קמפיין נחיתה (מסד נתונים):", ...showRows(a.signups.database.by_campaign), "");

@@ -531,13 +531,13 @@ serve(async (req) => {
       let columnsReady = true;
       let subs: SubscriberRow[] | null = null;
       const full = await supabase.from('newsletter_subscribers')
-        .select('source, status, created_at, confirmed_at, signup_page, signup_destination, signup_topic, signup_campaign')
+        .select('source, status, created_at, confirmed_at, newsletter_requested_at, signup_page, signup_destination, signup_topic, signup_campaign')
         .or(`created_at.gte.${since},confirmed_at.gte.${since}`).limit(5000);
       if (!full.error) subs = (full.data || []) as SubscriberRow[];
       else {
         columnsReady = false;
         const basic = await supabase.from('newsletter_subscribers')
-          .select('source, status, created_at, confirmed_at')
+          .select('source, status, created_at, confirmed_at, newsletter_requested_at')
           .or(`created_at.gte.${since},confirmed_at.gte.${since}`).limit(5000);
         subs = basic.error ? null : (basic.data || []) as SubscriberRow[];
       }
