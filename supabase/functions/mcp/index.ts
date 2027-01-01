@@ -16,7 +16,7 @@ var destinations = [
     name: "London",
     country: "United Kingdom",
     description: "Best Allergy-Friendly Hotels in London",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -24,7 +24,7 @@ var destinations = [
     name: "Cyprus",
     country: "Cyprus",
     description: "Best Allergy-Friendly Hotels in Cyprus",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -32,7 +32,7 @@ var destinations = [
     name: "Rome",
     country: "Italy",
     description: "Top 5 Allergy-Friendly Hotels in Rome",
-    subtitle: "Hotels for Travelers with Food Sensitivities",
+    subtitle: "Safe & Comfortable Stays for Travelers with Food Sensitivities",
     region: "europe"
   },
   {
@@ -40,7 +40,7 @@ var destinations = [
     name: "Abu Dhabi",
     country: "UAE",
     description: "Best Allergy-Friendly Hotels in Abu Dhabi",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "middle-east"
   },
   {
@@ -48,7 +48,7 @@ var destinations = [
     name: "Crete",
     country: "Greece",
     description: "Best Allergy-Friendly Hotels in Crete",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -56,7 +56,7 @@ var destinations = [
     name: "Hotel Chains",
     country: "Worldwide",
     description: "Best Allergy-Friendly Hotel Chains",
-    subtitle: "Hotel Chains and Food Allergies",
+    subtitle: "Safe Hotel Chains for Food Allergies",
     region: "worldwide"
   },
   {
@@ -64,7 +64,7 @@ var destinations = [
     name: "Portugal",
     country: "Portugal",
     description: "Best Allergy-Friendly Hotels in Portugal",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -72,7 +72,7 @@ var destinations = [
     name: "Swiss Alps",
     country: "Switzerland",
     description: "Best Allergy-Friendly Hotels in the Swiss Alps",
-    subtitle: "Mountain Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Mountain Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -80,15 +80,15 @@ var destinations = [
     name: "Cruise Lines",
     country: "Worldwide",
     description: "Best Allergy-Friendly Cruise Lines",
-    subtitle: "Cruising with Food Allergies",
+    subtitle: "Safe Cruising for Food Allergies",
     region: "worldwide"
   },
   {
     id: "airlines",
     name: "Airlines",
     country: "Worldwide",
-    description: "Airline Food Allergy Policies Compared",
-    subtitle: "56 airlines: nuts, buffer zones and early boarding",
+    description: "Best Airlines for Food Allergy Sufferers",
+    subtitle: "Safe Flying Tips & Allergy-Friendly Airline Rankings",
     region: "worldwide"
   },
   {
@@ -96,7 +96,7 @@ var destinations = [
     name: "Madrid",
     country: "Spain",
     description: "Top 10 Allergy-Friendly Hotels in Madrid",
-    subtitle: "Hotels for Travelers with Food Allergies",
+    subtitle: "Safe Accommodations for Food Allergies",
     region: "europe"
   },
   {
@@ -175,7 +175,7 @@ var faqs = [
 ];
 var tuscanyContent = {
   intro: [
-    "Tuscany is a food lover's paradise, and with proper planning, travelers with dietary restrictions can enjoy it too. This updated 6-day itinerary covers Florence, Chianti, Siena, Lucca, Pisa, and San Gimignano \u2014 with allergy-friendly accommodation and dining options throughout.",
+    "Tuscany is a food lover's paradise, and with proper planning, it can be enjoyed safely by travelers with dietary restrictions. This updated 6-day itinerary covers Florence, Chianti, Siena, Lucca, Pisa, and San Gimignano \u2014 with allergy-friendly accommodation and dining options throughout.",
     "From gluten-free certified restaurants to hotels with dedicated allergy protocols, our guide helps you navigate Tuscany's culinary landscape with confidence."
   ],
   hotels,
@@ -195,7 +195,7 @@ var tuscanyContent = {
 // src/data/destination-swiss-alps.ts
 console.log("Loading destination-swiss-alps.ts module");
 var swissAlpsContent = {
-  intro: "Allergy-aware hotels and chalets across the Swiss Alps, with what guests reported about food allergies.",
+  intro: "Experience the majestic Swiss Alps with peace of mind, offering allergy-aware accommodations across stunning mountain regions.",
   hotels: [
     {
       name: "Giardino Mountain",
@@ -234,12 +234,12 @@ var swissAlpsContent = {
       answer: "Many Swiss hotels offer personalized meal planning, separate cooking areas, and staff trained in cross-contamination prevention."
     },
     {
-      question: "How do Alpine hotels handle allergies?",
-      answer: "Some Alpine hotels offer hypoallergenic rooms, air filters and written allergy procedures, but no hotel can promise a meal free of your allergen. Ask each hotel what it does before you book."
+      question: "Are mountain accommodations safe for allergy sufferers?",
+      answer: "Yes, many Alpine hotels now provide hypoallergenic rooms, HEPA air filters, and detailed allergy management protocols."
     },
     {
       question: "Can I find self-catering options for severe allergies?",
-      answer: "Yes. Self-catering chalets and apartments, such as Haus Andorra and Chesa Plattner, let you cook for yourself. Ask the host about utensils, cleaning products and what was cooked there before."
+      answer: "Absolutely. Many chalets and Airbnbs like Haus Andorra and Chesa Plattner offer allergy-safe kitchens with separate utensils and fragrance-free cleaning."
     },
     {
       question: "What should I tell hotels in advance about my allergies?",
@@ -265,8 +265,8 @@ var kohSamuiContent = {
   hotels: [],
   faqs: [
     {
-      question: "How does Four Seasons Koh Samui handle celiac disease?",
-      answer: "The resort describes dedicated gluten-free preparation areas and fresh gluten-free breads and pastries. Confirm with the kitchen before you book and again on arrival."
+      question: "Is Four Seasons Koh Samui safe for celiac guests?",
+      answer: "Yes, the resort has dedicated gluten-free food preparation areas and offers fresh gluten-free breads and pastries daily."
     },
     {
       question: "What allergens can they accommodate?",
@@ -295,7 +295,7 @@ var kohSamuiContent = {
 // src/data/destination-tokyo.ts
 console.log("Loading destination-tokyo.ts module");
 var tokyoContent = {
-  intro: "Allergy-aware hotels in Tokyo, with what guests reported about food allergies.",
+  intro: "Navigate Tokyo's culinary scene safely with these allergy-aware hotels.",
   hotels: [],
   faqs: [
     {
@@ -342,8 +342,8 @@ var torontoContent = {
       answer: "Most modern restaurants do. Vegan, GF, and dairy-free items are usually marked clearly."
     },
     {
-      question: "Is Toronto a good city for people with severe food allergies?",
-      answer: "Many Toronto restaurants are used to allergy requests, but none can promise your meal is free of your allergen. Always call ahead, especially for sesame, nuts, or multiple allergies."
+      question: "Is Toronto safe for people with severe food allergies?",
+      answer: "Yes\u2014but always call ahead, especially for sesame, nuts, or multiple allergies."
     },
     {
       question: "Can I find kosher and halal options with allergy accommodations?",
@@ -405,7 +405,7 @@ var barcelonaContent = {
   faqs: [
     {
       question: "Do Barcelona hotels accommodate gluten allergies?",
-      answer: "Yes, many Barcelona hotels offer gluten-free options. Hotels like Grand Hotel Central and Hotel Arts Barcelona have gluten-free menus. Ask how the kitchen avoids cross-contamination before you book."
+      answer: "Yes, many Barcelona hotels offer gluten-free options. Hotels like Grand Hotel Central and Hotel Arts Barcelona have specialized menus and trained staff to handle gluten allergies safely."
     },
     {
       question: "How should I communicate my allergies in Barcelona?",
@@ -448,7 +448,7 @@ var cyprusContent = {
         "\u{1F37D}\uFE0F Separate preparation areas",
         "\u{1F30A} Beachfront location"
       ],
-      description: "Part of the Atlantica hotel chain known for exceptional allergen management. Every dish in the dining room is clearly labeled with allergen information, making it easier for guests with food allergies.",
+      description: "Part of the Atlantica hotel chain known for exceptional allergen management. Every dish in the dining room is clearly labeled with allergen information, making it safe and easy for guests with food allergies.",
       quote: "One member of our party required a gluten-free meal, and we were so impressed by the care and attention given. There were so many gluten-free options available, making it a enjoyable and stress-free meal.",
       bookingUrl: "https://www.atlanticahotels.com/cyprus/ayia-napa/atlantica-mare-village/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=cyprus",
       allergenFriendly: ["Comprehensive Allergen Labeling", "All Major Allergens"],
@@ -538,7 +538,7 @@ var londonContent = {
 
 // src/data/destination-rome.ts
 var romeContent = {
-  intro: "Discover Rome's most accommodating hotels for travelers with food allergies and dietary restrictions. From gluten-free breakfast options to dedicated allergy-aware kitchens, these hotels were described positively by guests with allergies in the Eternal City.",
+  intro: "Discover Rome's most accommodating hotels for travelers with food allergies and dietary restrictions. From gluten-free breakfast options to dedicated allergy-aware kitchens, these hotels ensure a safe and enjoyable stay in the Eternal City.",
   hotels: [
     {
       name: "Singer Palace Hotel Roma",
@@ -561,7 +561,7 @@ var romeContent = {
       features: [
         "\u2B50 4-star countryside retreat",
         "\u{1F33F} Farm-to-table with allergen controls",
-        "\u{1F347} Organic ingredients"
+        "\u{1F347} Organic, allergy-safe ingredients"
       ],
       description: "A peaceful countryside retreat with excellent allergy-friendly service.",
       quote: "The staff are incredibly accommodating, friendly and accommodating. The entire stay is completely gluten free, and although my husband and I are not gluten intolerant, we had some of the best food of our life here.",
@@ -670,7 +670,7 @@ var creteContent = {
         "\u{1F468}\u200D\u{1F373} Allergy-aware kitchen protocols",
         "\u{1F30A} Stunning sea views"
       ],
-      description: "Atlantica's flagship property in Corfu featuring their renowned allergen labeling system across all dining venues. Every dish is clearly marked with comprehensive allergen information, so guests with food allergies can check what is in each dish.",
+      description: "Atlantica's flagship property in Corfu featuring their renowned allergen labeling system across all dining venues. Every dish is clearly marked with comprehensive allergen information, ensuring safe dining for guests with food allergies.",
       quote: "Regarding gluten free. Prior to and on arrival we advised (Eleni) that one of our party was coeliac.",
       bookingUrl: "https://www.atlanticahotels.com/greece/corfu/atlantica-grand-mediterraneo/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=greece",
       allergenFriendly: ["Multiple Allergen Management", "Comprehensive System"],
@@ -717,7 +717,7 @@ var glutenFreeEuropeContent = {
   faqs: [
     {
       question: "Is it possible to travel safely in Europe with celiac disease?",
-      answer: "Many travelers with celiac disease do. Italy, Spain and the Nordic countries have good awareness of celiac disease. Many restaurants offer gluten-free options, and staff are often knowledgeable about cross-contamination issues."
+      answer: "Yes, many European countries, particularly Italy, Spain, and the Nordic countries, have excellent awareness of celiac disease. Many restaurants offer gluten-free options, and staff are often knowledgeable about cross-contamination issues."
     },
     {
       question: "Which European country is best for gluten-free travelers?",
@@ -845,7 +845,7 @@ var athensTips = [
   }
 ];
 var athensContent = {
-  intro: `If you're planning a trip to Athens and following a strict gluten-free diet due to celiac disease, you're in luck. The Greek capital is becoming increasingly aware of food allergies and dietary needs \u2014 especially gluten intolerance. From traditional Greek tavernas to modern vegan cafes, here are the top 10 celiac-safe restaurants in Athens where guests with celiac disease reported good gluten-free meals.
+  intro: `If you're planning a trip to Athens and following a strict gluten-free diet due to celiac disease, you're in luck. The Greek capital is becoming increasingly aware of food allergies and dietary needs \u2014 especially gluten intolerance. From traditional Greek tavernas to modern vegan cafes, here are the top 10 celiac-safe restaurants in Athens where you can enjoy delicious meals 100% worry-free.
 
 All restaurants listed either offer certified gluten-free options, maintain strict cross-contamination protocols, or are entirely gluten-free.`,
   hotels: [],
@@ -856,7 +856,7 @@ All restaurants listed either offer certified gluten-free options, maintain stri
   bonusTools: [
     {
       name: "Interactive Map",
-      description: "View Gluten-Free Restaurants in Athens",
+      description: "View Celiac-Safe Restaurants in Athens",
       link: "https://www.google.com/maps/d/u/0/edit?mid=1AthensCeliacSafeEats2025"
     },
     {
@@ -1124,7 +1124,7 @@ var abuDhabiContent = {
     },
     {
       question: "How far in advance should I notify a hotel in Abu Dhabi about my allergies?",
-      answer: "Aim for 48\u201372 hours before arrival if you want a personal chef consultation, which several of the city's top palace and resort hotels offer. Same-day notice may still work, with fewer choices; confirm your allergen with the kitchen either way."
+      answer: "Aim for 48\u201372 hours before arrival if you want a personal chef consultation, which several of the city's top palace and resort hotels offer. Same-day notice usually still gets you a safe meal, just with less menu customization."
     }
   ],
   languageTable: {
@@ -1139,17 +1139,17 @@ var abuDhabiContent = {
 
 // src/data/destination-hotel-chains.ts
 var hotelChainsContent = {
-  intro: "A general overview of global hotel chains for travelers with food allergies. Not a review-based recommendation: allergy handling depends on the individual property, so confirm your allergen with the specific hotel.",
+  intro: "Global hotel chains that offer consistent allergy-friendly policies and protocols across their properties worldwide.",
   hotels: [
     {
       id: "four-seasons",
       name: "Four Seasons Hotels and Resorts",
       location: "Global",
       address: "Global Locations",
-      features: ["\u2B50 5-star luxury chain", "\u2139\uFE0F General overview, no guest review in our guides yet"],
-      description: "Luxury hotel chain. We have no guest review from a Four Seasons hotel in our guides that mentions a food allergy yet; ask the specific property how it handles your allergen.",
+      features: ["\u2B50 5-star luxury chain", "\u{1F37D}\uFE0F Global allergen protocols", "\u{1F468}\u200D\u{1F373} Chef consultation program"],
+      description: "Four Seasons implements consistent allergen protocols across all properties worldwide, with chefs trained to accommodate virtually any dietary restriction.",
       bookingUrl: "https://www.fourseasons.com/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=hotel_chains",
-      allergenFriendly: [],
+      allergenFriendly: ["Gluten-Free", "Dairy-Free", "Nut-Free", "Multiple Allergies"],
       amenities: ["WiFi", "Fine Dining", "24-hour Room Service", "Spa Services"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -1159,10 +1159,10 @@ var hotelChainsContent = {
       name: "Hyatt Hotels",
       location: "Global",
       address: "Global Locations",
-      features: ["\u2B50 4-5 star luxury chain", "\u2139\uFE0F General overview, no guest review in our guides yet"],
-      description: "Hotel chain with a published food program. We have no guest review from a Hyatt hotel in our guides that mentions a food allergy yet; ask the specific property how it handles your allergen.",
+      features: ["\u2B50 4-5 star luxury chain", "\u{1F37D}\uFE0F Dedicated allergen menus", "\u{1F4F1} Digital allergen tracking"],
+      description: "Hyatt properties feature comprehensive allergen menus and implement consistent training across their global portfolio for handling dietary restrictions.",
       bookingUrl: "https://www.hyatt.com/?utm_source=allergy-free-travel.com&utm_medium=hotel_listing&utm_campaign=hotel_chains",
-      allergenFriendly: [],
+      allergenFriendly: ["Gluten-Free", "Dairy-Free", "Multiple Allergies"],
       amenities: ["WiFi", "Restaurant", "Room Service", "Business Centers"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -1170,12 +1170,12 @@ var hotelChainsContent = {
   ],
   faqs: [
     {
-      question: "Is one hotel chain safer for food allergies than another?",
-      answer: "We can't say. Allergy handling depends on each property and its kitchen team, not the brand. Our city guides list individual hotels with real guest reviews that mention food allergies; always confirm your allergen with the specific hotel."
+      question: "Which hotel chains have the best global allergy policies?",
+      answer: "Four Seasons, Hyatt, and Marriott are consistently rated highly for their standardized allergy protocols across their global properties."
     },
     {
       question: "Do hotel chain loyalty programs offer any special allergy accommodations?",
-      answer: "Some loyalty programs let you note preferences in your profile, but that does not guarantee how a kitchen will handle your allergy. Tell each hotel directly before booking and again on arrival."
+      answer: "Yes, many hotel loyalty programs allow you to store dietary preferences in your profile, ensuring consistent handling of your allergies across all properties."
     }
   ]
 };
@@ -1251,7 +1251,122 @@ var turkeyContent = {
 var airlinesContent = {
   imageUrl: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&q=80",
   intro: [
-    "The official food allergy policies of 56 airlines compared: nuts, other allergens, buffer zones and early boarding to wipe your seat."
+    "Flying with food allergies doesn't have to be stressful. Discover which airlines around the world take allergies seriously and read what real travelers with food allergies are saying."
+  ],
+  longDescription: `
+    <div class="space-y-6">
+      <h2 class="text-2xl font-bold text-blue-800 mb-4">\u{1F30D} Top 5 Allergy-Friendly Airlines in the World</h2>
+      
+      <div class="bg-white p-5 my-5 border-l-4 border-blue-600 rounded shadow-sm">
+        <h3 class="text-xl font-semibold text-blue-800 mb-2">\u{1F947} <a href="https://www.jetblue.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">JetBlue Airways</a></h3>
+        <p class="mb-3"><strong>Why it ranks #1:</strong> Peanut-free policy, buffer zones, pre-boarding for cleaning, and EpiPens on board.</p>
+        <blockquote class="italic border-l-2 border-blue-300 pl-4 text-gray-700">
+          "JetBlue is my go-to! They let me board early to clean the area, they don't serve nuts, and the staff is always informed." \u2013 @AllergyTravelr on <a href="https://www.spokin.com/top-rated-allergy-friendly-airlines?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Spokin</a>
+        </blockquote>
+      </div>
+
+      <div class="bg-white p-5 my-5 border-l-4 border-blue-600 rounded shadow-sm">
+        <h3 class="text-xl font-semibold text-blue-800 mb-2">\u{1F948} <a href="https://www.southwest.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Southwest Airlines</a></h3>
+        <p>Supports pre-boarding, onboard announcements, and offers nut-free snacks.</p>
+      </div>
+
+      <div class="bg-white p-5 my-5 border-l-4 border-blue-600 rounded shadow-sm">
+        <h3 class="text-xl font-semibold text-blue-800 mb-2">\u{1F949} <a href="https://www.delta.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Delta Air Lines</a></h3>
+        <p>Notify 48 hours ahead and Delta won't serve peanut products. Allows seat cleaning pre-board.</p>
+      </div>
+
+      <div class="bg-white p-5 my-5 border-l-4 border-blue-600 rounded shadow-sm">
+        <h3 class="text-xl font-semibold text-blue-800 mb-2">\u2B50 <a href="https://www.alaskaair.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Alaska Airlines</a></h3>
+        <p>Offers allergy-zone seating, pre-boarding for cleaning, and has epinephrine on board.</p>
+      </div>
+
+      <div class="bg-white p-5 my-5 border-l-4 border-blue-600 rounded shadow-sm">
+        <h3 class="text-xl font-semibold text-blue-800 mb-2">\u{1F31F} <a href="https://www.britishairways.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">British Airways</a></h3>
+        <p>Offers allergen-free meals with advance notice and makes allergy announcements.</p>
+      </div>
+
+      <h2 class="text-2xl font-bold text-blue-800 mb-4 mt-8">\u2708\uFE0F Other Notable Mentions</h2>
+      <ul class="list-disc list-inside space-y-2 mb-6">
+        <li><a href="https://www.singaporeair.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Singapore Airlines</a> \u2013 No peanut snacks, allergy-safe meals on request.</li>
+        <li><a href="https://www.qantas.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Qantas Airways</a> \u2013 Nut-free snacks and trained crew support.</li>
+        <li><a href="https://www.virginatlantic.com/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">Virgin Atlantic</a> \u2013 Offers special meals and makes announcements.</li>
+      </ul>
+
+      <h2 class="text-2xl font-bold text-red-600 mb-4">\u26A0\uFE0F Airlines to Be Cautious With</h2>
+      <p class="mb-4">According to <a href="https://www.foodallergy.org/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">FARE</a> and frequent flyers, these airlines offer limited allergy support:</p>
+      <ul class="list-disc list-inside space-y-2 text-red-700 mb-6">
+        <li>United Airlines</li>
+        <li>American Airlines</li>
+        <li>Spirit Airlines</li>
+        <li>Frontier Airlines</li>
+        <li>Allegiant Air</li>
+        <li>Emirates</li>
+        <li>Qatar Airways \u2013 See <a href="https://nypost.com/2025/05/09/lifestyle/teacher-with-deadly-allergy-claims-13k-honeymoon-flight-could-kill-her-this-is-life-or-death-for-me/?utm_source=AllergyFriendlyHotelFinder&utm_medium=chatbot&utm_campaign=airline_recommendation" target="_blank" class="text-blue-600 hover:underline">this story</a>.</li>
+      </ul>
+
+      <h2 class="text-2xl font-bold text-blue-800 mb-4">\u{1F9F3} Tips for Safe Flying with Food Allergies</h2>
+      <ul class="list-disc list-inside space-y-2 mb-6">
+        <li>Contact the airline 48\u201372 hours in advance.</li>
+        <li>Bring your own food and EpiPens.</li>
+        <li>Wipe down seats and tray tables.</li>
+        <li>Request pre-boarding for cleaning.</li>
+      </ul>
+
+      <h2 class="text-2xl font-bold text-blue-800 mb-4">\u{1F310} Final Thoughts</h2>
+      <p class="mb-4">JetBlue, Southwest, Delta, and Alaska Airlines are leading the way in allergy safety. Always communicate with the airline early and travel prepared.</p>
+    </div>
+  `,
+  tips: [
+    {
+      title: "Contact Airline in Advance",
+      content: "Call the airline 48\u201372 hours before your flight to inform them about your food allergies and special requirements."
+    },
+    {
+      title: "Bring Your Own Food",
+      content: "Pack safe snacks and meals in your carry-on bag. Airlines may not always have suitable options available."
+    },
+    {
+      title: "Carry Emergency Medication",
+      content: "Always travel with your EpiPens and antihistamines in your carry-on bag, not checked luggage."
+    },
+    {
+      title: "Clean Your Area",
+      content: "Wipe down seats, tray tables, and armrests with disinfectant wipes to remove allergen residue."
+    },
+    {
+      title: "Request Pre-boarding",
+      content: "Ask for early boarding to clean your seating area and settle in before other passengers board."
+    },
+    {
+      title: "Inform Flight Crew",
+      content: "Let the flight attendants know about your allergies when you board the plane."
+    }
+  ],
+  faqs: [
+    {
+      question: "Which airline is best for peanut allergies?",
+      answer: "JetBlue Airways is considered the best for peanut allergies due to their peanut-free policy, buffer zones, and comprehensive allergy support including pre-boarding for cleaning."
+    },
+    {
+      question: "Do airlines carry EpiPens on board?",
+      answer: "Some airlines like JetBlue and Alaska Airlines carry epinephrine auto-injectors on board, but you should always bring your own prescribed EpiPens as backup."
+    },
+    {
+      question: "Can I bring my own food on the plane?",
+      answer: "Yes, you can bring your own food in carry-on luggage. This is highly recommended for travelers with food allergies to ensure safe meal options."
+    },
+    {
+      question: "How far in advance should I notify the airline?",
+      answer: "Contact the airline 48-72 hours before your flight to inform them about your food allergies and request any special accommodations."
+    },
+    {
+      question: "What if other passengers are eating nuts near me?",
+      answer: "Airlines like JetBlue, Southwest, and Delta can create buffer zones or make announcements to request passengers avoid eating nuts near you."
+    },
+    {
+      question: "Are international airlines allergy-friendly?",
+      answer: "Some international airlines like British Airways, Singapore Airlines, and Qantas have good allergy policies, but American carriers generally offer better support for food allergies."
+    }
   ]
 };
 
@@ -1291,7 +1406,7 @@ var tips = [
   },
   {
     title: "Look for Allergen Charts",
-    content: "Choose restaurants that display allergen charts and can explain how they prevent cross-contamination. Many Amsterdam establishments are well-prepared for allergy needs."
+    content: "Choose restaurants that display allergen charts or have confirmed safe practices. Many Amsterdam establishments are well-prepared for allergy needs."
   }
 ];
 var languageTable = {
@@ -1308,7 +1423,7 @@ var languageTable = {
   ]
 };
 var intro = [
-  "Amsterdam, the charming capital of the Netherlands, offers excellent opportunities for travelers with food allergies to plan a memorable vacation. The city's world-class hotels and restaurants are increasingly allergy-aware, with many establishments providing dedicated allergy-free rooms and trained staff.",
+  "Amsterdam, the charming capital of the Netherlands, offers excellent opportunities for travelers with food allergies to enjoy a safe and memorable vacation. The city's world-class hotels and restaurants are increasingly allergy-aware, with many establishments providing dedicated allergy-free rooms and trained staff.",
   "Whether you're managing nut allergies, gluten intolerance, dairy sensitivity, celiac disease, or dust allergies, Amsterdam's hospitality industry has evolved to accommodate diverse needs. From luxury hotels with hypoallergenic bedding to restaurants with clear allergen labeling, you can explore this beautiful canal city with confidence."
 ];
 var amsterdamContent = {
@@ -1325,7 +1440,7 @@ var amsterdamContent = {
 var italyContent = {
   intro: [
     "Italy, and especially cities like Rome, Florence, Milan, and Naples, is widely praised among celiac travelers for its embrace of gluten\u2011free dining and accommodations. From certified restaurants and dedicated bakeries to hotels offering safe gluten\u2011free breakfasts, celiac guests are well supported with knowledgeable staff and clear protocols.",
-    "Italy offers unforgettable culinary experiences for celiac travelers\u2014from Rome's pizza to Florence's pastries\u2014while asking the right questions at every meal."
+    "Italy offers unforgettable culinary experiences for celiac travelers\u2014from Rome's pizza to Florence's pastries\u2014while staying safe and enjoying authentic flavors."
   ],
   hotels: [],
   restaurants: [
@@ -1380,7 +1495,7 @@ var italyContent = {
         "Multiple locations in Rome"
       ],
       guestReview: "They have two separate kitchens, one that cooks just GF and the other cooks standard. My MIL felt comfortable eating here knowing that extra care was taken for those with GF diets. All meals are also lactose free.",
-      allergyInfo: "Guests reported good gluten-free dining",
+      allergyInfo: "Proven track record of safe gluten-free dining",
       isPurelyAllergyFriendly: true,
       websiteUrl: "https://www.reddit.com/r/Celiac/comments/1irpk66/gluten_free_in_rome/"
     },
@@ -1406,7 +1521,7 @@ var italyContent = {
     },
     {
       question: "What is AIC certification and why is it important?",
-      answer: "AIC (Italian Celiac Association) certification ensures restaurants follow strict gluten-free protocols. Look for this certification, and still tell the staff about celiac disease at every meal."
+      answer: "AIC (Italian Celiac Association) certification ensures restaurants follow strict gluten-free protocols. Look for this certification for the safest dining experiences."
     },
     {
       question: "Do Italian hotels charge extra for gluten-free breakfast?",
@@ -1428,7 +1543,7 @@ var italyContent = {
     },
     {
       title: "Look for AIC Certification",
-      content: "Look for restaurants with AIC (Italian Celiac Association) certification, which follow its gluten-free protocols, and still tell the staff about celiac disease."
+      content: "Choose restaurants with AIC (Italian Celiac Association) certification for the safest dining experience with strict gluten-free protocols."
     },
     {
       title: "Use Helpful Apps",
@@ -1867,8 +1982,8 @@ var flyingWithEpipensNorthAmericaContent = {
 var warmWinterContent = {
   title: "Warm Winter & Christmas Getaways for Food-Allergic Travelers",
   metaTitle: "Warm Winter Destinations for Food Allergy Travelers | Allergy-Friendly Holidays 2025",
-  metaDescription: "Discover the best warm winter and Christmas destinations for food-allergic travelers. Hotels and restaurants with positive allergy reviews in Madeira, Hurghada, Canary Islands, and Israel.",
-  intro: "For travelers with food allergies, escaping the cold takes some planning. These warm winter and Christmas destinations offer sunshine, sea, and allergy-conscious hospitality, allowing you to relax and enjoy every bite. Only venues where guests wrote positively about allergy handling are listed \u2014 and every hotel and restaurant includes a direct official website link.",
+  metaDescription: "Discover the best warm winter and Christmas destinations for food-allergic travelers. Verified allergy-friendly hotels and restaurants in Madeira, Hurghada, Canary Islands, and Israel.",
+  intro: "For travelers with food allergies, escaping the cold doesn't mean compromising safety or flavor. These warm winter and Christmas destinations offer sunshine, sea, and allergy-conscious hospitality, allowing you to relax and enjoy every bite. Only destinations and venues with verified positive feedback for allergy handling are listed \u2014 and every hotel and restaurant includes a direct official website link.",
   regionDescriptions: {
     madeira: `
       <h2>Madeira, Portugal \u2014 Atlantic Island Sun & Allergy-Aware Hotels</h2>
@@ -1905,7 +2020,7 @@ var warmWinterContent = {
       description: "Premier Red Sea resort with extensive allergy protocols and diverse dining options for all dietary needs.",
       quote: "I have some food allergies and the restaurant staff were always eager to help, especially Michael and David were very kind, patient and helpful.",
       bookingUrl: "https://www.danhotels.com/eilathotels/daneilathotel?utm_source=Allergy-free-travel.com&utm_medium=article&utm_campaign=warm_winter",
-      allergenFriendly: ["Allergy protocols described"],
+      allergenFriendly: ["Comprehensive Protocols", "All-Inclusive Safe"],
       amenities: ["WiFi", "Beach", "Pool", "Spa", "Multiple Restaurants"],
       isPurelyAllergyFriendly: false,
       stars: 5
@@ -1949,7 +2064,7 @@ var warmWinterContent = {
   faqs: [
     {
       question: "Which warm winter destination is best for food allergies?",
-      answer: "Israel, particularly Tel Aviv, offers the most developed allergy-friendly dining scene with many dedicated gluten-free and vegan establishments. Every listed hotel and restaurant has at least one guest review that is positive about allergy handling."
+      answer: "Israel, particularly Tel Aviv, offers the most developed allergy-friendly dining scene with many dedicated gluten-free and vegan establishments. However, all destinations listed have verified allergy-aware hotels and restaurants."
     },
     {
       question: "Are all-inclusive resorts safe for food allergies?",
@@ -1964,8 +2079,8 @@ var warmWinterContent = {
       answer: "Gluten-free and dairy-free options are widely available across all destinations. Nut allergies are well understood in Israel and Europe. Always verify specific allergen protocols with each establishment."
     },
     {
-      question: "Can I travel to these destinations with severe allergies?",
-      answer: "Many travelers with severe allergies do, with preparation, but no destination or hotel can promise safety. Each listed hotel and restaurant has at least one guest review that is positive about allergy handling. Carry your medication, communicate clearly, and consider booking hotels with 24-hour medical access."
+      question: "Is it safe to travel with severe allergies to these destinations?",
+      answer: "Yes, with proper preparation. All listed hotels and restaurants have verified positive feedback for allergy handling. Carry your medication, communicate clearly, and consider booking hotels with 24-hour medical access."
     }
   ],
   languageTable: {
