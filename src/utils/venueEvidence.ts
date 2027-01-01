@@ -103,6 +103,9 @@ const HAND_CHECKED_GLUTEN_POSITIVE = new Set<string>([
   // The Bite, San Francisco (2026-12-24): "doesn't have gluten in it" is about
   // the fryer and reads as "doesn't have gluten-free". No problem is reported.
   'Plenty of gluten free and vegan options. I have celiac and they wiped down the grill to make my kebab, plus the fryer doesn’t have gluten in it so celiac-safe fries!!',
+  // 18° sin gluten, Las Palmas (2026-12-28): "knowledgeable on all things
+  // allergies and cross-contamination" is praise, not a problem report.
+  "Lovely place, all gluten-free, the owner is very knowledgeable on all things allergies and cross-contamination. Much of the menu is lactose-free and nut-free as well. I have celiac's, my mom is intolerant to lactose, and my wife has a nut allergy; and we all somehow ate a proper dinner.",
 ]);
 
 // Reviews that report a problem in words the rules above don't catch. Same
@@ -110,6 +113,9 @@ const HAND_CHECKED_GLUTEN_POSITIVE = new Set<string>([
 const HAND_CHECKED_WARNING = new Set<string>([
   // Cake Fit, Panama City (2026-12-26): the shop refused to show the ingredients.
   'I asked today for a list of ingredients to make sure I’m not eating something that I don’t want to. They refused to disclose them. They just asked me if I had some allergies.',
+  // Calma café, Gran Canaria (2026-12-28): wrong or contaminated dishes on a
+  // special-diet order (Google's translation from Italian).
+  "It's a shame that orders were a bit careless: on a couple of occasions, we received incorrect or contaminated dishes (including a dish with bacon and real eggs despite the specific request being vegan). When dealing with special diets or intolerances, a little more precision is required.",
 ]);
 
 type GlutenRead = { verdict: 'positive' | 'mixed' | 'negative' | 'mentioned' | 'none'; options: string[] };

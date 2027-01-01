@@ -4,6 +4,7 @@ import { ArticleMarkdown } from "@/components/ArticleMarkdown";
 import { supabase } from "@/integrations/supabase/client";
 import { MetaManager } from "@/components/MetaManager";
 import { HotelCard } from "@/components/hotels/HotelCard";
+import { type QuoteSource, sourceForQuote } from "@/utils/quoteSource";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
 import {
@@ -90,6 +91,8 @@ interface RestaurantCard {
   features: string[];
   quote?: string;
   warningQuote?: string;
+  quoteSource?: QuoteSource;
+  warningQuoteSource?: QuoteSource;
   city?: string | null;
   bookingUrl?: string;
 }
@@ -151,7 +154,7 @@ const RestaurantDetail = () => {
             .in('id', data.restaurant_ids),
           supabase
             .from('restaurant_sources')
-            .select('restaurant_id, snippet, raw_text')
+            .select('restaurant_id, snippet, raw_text, source_url, created_at')
             .in('restaurant_id', data.restaurant_ids)
             .eq('source_type', 'google'),
           supabase
@@ -181,6 +184,10 @@ const RestaurantDetail = () => {
             const verifiedVegan = (allergyRows || []).some((a) => a.restaurant_id === r.id && a.allergen_type === 'vegan_verified');
             return verifiedVegan || reviewsOf(r.id).evidence;
           });
+          // Source line under each quote: Google Maps link + date we stored it (src/utils/quoteSource.ts).
+          const sourcesOf = (id: string) => (sourceRows || [])
+            .filter((s) => s.restaurant_id === id)
+            .map((s) => ({ snippet: s.snippet, raw_text: s.raw_text, source_url: s.source_url, retrieved_at: s.created_at }));
           const merged: RestaurantCard[] = listed.map((restaurant) => {
             let allergens = (allergyRows || []).filter((a) => a.restaurant_id === restaurant.id);
             const fullyVegan = allergens.some((a) => a.allergen_type === 'vegan_verified');
@@ -204,6 +211,8 @@ const RestaurantDetail = () => {
               features,
               quote: quote || undefined,
               warningQuote: warning,
+              quoteSource: sourceForQuote(sourcesOf(restaurant.id), quote),
+              warningQuoteSource: sourceForQuote(sourcesOf(restaurant.id), warning),
               city: restaurant.city,
               bookingUrl: restaurant.booking_url || restaurant.website_url || undefined,
             };
@@ -384,6 +393,8 @@ const RestaurantDetail = () => {
                     features={restaurant.features}
                     quote={restaurant.quote}
                     warningQuote={restaurant.warningQuote}
+                    quoteSource={restaurant.quoteSource}
+                    warningQuoteSource={restaurant.warningQuoteSource}
                     bookingUrl={restaurant.bookingUrl || '#'}
                     category="restaurant"
                     afterQuote={ownerDetails && <OwnerProvidedDetails details={ownerDetails} />}

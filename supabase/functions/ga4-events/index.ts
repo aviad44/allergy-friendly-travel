@@ -47,7 +47,11 @@ async function kitTags() {
       const tags = sub ? (await get(`/subscribers/${sub.id}/tags`)).tags ?? [] : [];
       out.push({
         packSentAt: row.trip_pack_sent_at,
-        expected: ["london-trip-pack", row.trip_pack_source],
+        // Gluten-free pack signups without the weekly box are never in Kit (2026-12-29).
+        expected: [
+          String(row.trip_pack_source).startsWith("gf-hotels-pack") ? "gluten-free-hotels-pack" : "london-trip-pack",
+          row.trip_pack_source,
+        ],
         inKit: !!sub,
         state: sub?.state ?? null,
         tags: tags.map((t: { name: string; tagged_at?: string }) => ({ name: t.name, taggedAt: t.tagged_at ?? null })),

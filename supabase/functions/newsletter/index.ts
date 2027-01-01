@@ -1,7 +1,8 @@
 // Newsletter signup with double opt-in.
 //
 // One public endpoint, three actions (POST JSON body {action, ...}):
-//   subscribe   {email, source?, website?}  -> stores a *pending* row and emails
+//   subscribe   {email, source?, website?, newsletter_opt_in?}
+//                                           -> stores a *pending* row and emails
 //                                              a confirmation link. A London trip pack
 //                                              source (trip-pack.ts) gets the pack's own
 //                                              email; someone already confirmed is
@@ -13,6 +14,9 @@
 //                                              asked for the newsletter, 3+ days
 //                                              after their confirmation email
 //                                              (2026-12-28, see below)
+//   welcome_sequence {dry_run?}             -> admin only (x-cron-secret): the 4
+//                                              welcome emails of the gluten-free
+//                                              hotels pack (2026-12-29, see below)
 //   email_card  {email, source, language, allergies, translated_text, guide_path, website?}
 //                                           -> emails the visitor their allergy
 //                                              translation card (2026-12-20). A new
@@ -49,7 +53,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
 import { kitConfigured, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
 import { cardEmail, parseCardInput } from "./card-email.ts";
-import { tripPackConfirmEmail, tripPackLinkEmail, tripPackPage, tripPackTags } from "./trip-pack.ts";
+import {
+  isGfPackSource, packOf, packParam, tripPackConfirmEmail, tripPackLinkEmail, tripPackPage, tripPackTags,
+} from "./trip-pack.ts";
+import { dueWelcomeStep, welcomeEmail, WELCOME_STEPS } from "./welcome-email.ts";
 import { confirmReminderEmail, REMINDER_NOTICE } from "./reminder-email.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
@@ -73,6 +80,8 @@ const REMINDER_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
 const REMINDER_WINDOW_MS = CONFIRM_LINK_TTL_MS;
 /** At most this many reminders per run, inside the shared hourly email cap. */
 const MAX_REMINDERS_PER_RUN = 20;
+/** At most this many welcome emails per run, inside the shared hourly email cap. */
+const MAX_WELCOME_PER_RUN = 20;
 
 const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -126,7 +135,7 @@ type Db = ReturnType<typeof createClient>;
 
 /**
  * Addresses this function emailed in the last hour (confirmation,
- * translation-card and trip pack emails share one budget, MAX_CONFIRMATION_EMAILS_PER_HOUR).
+ * translation-card, trip pack and welcome emails share one budget, MAX_CONFIRMATION_EMAILS_PER_HOUR).
  * null = couldn't check, and callers then refuse (fail closed).
  */
 async function emailsSentLastHour(db: Db): Promise<number | null> {
@@ -134,7 +143,9 @@ async function emailsSentLastHour(db: Db): Promise<number | null> {
   const { count, error } = await db
     .from("newsletter_subscribers")
     .select("id", { count: "exact", head: true })
-    .or(`confirmation_sent_at.gt.${hourAgo},card_sent_at.gt.${hourAgo},trip_pack_sent_at.gt.${hourAgo}`);
+    .or(
+      `confirmation_sent_at.gt.${hourAgo},card_sent_at.gt.${hourAgo},trip_pack_sent_at.gt.${hourAgo},welcome_sent_at.gt.${hourAgo}`,
+    );
   if (error || count === null) {
     console.error("newsletter cap check failed:", error?.message);
     return null;
@@ -148,9 +159,11 @@ async function emailsSentLastHour(db: Db): Promise<number | null> {
  */
 async function syncToKit(
   db: Db,
-  row: { id: string; email: string; source: string | null; trip_pack_source: string | null },
+  row: { id: string; email: string; source: string | null; trip_pack_source: string | null; pack_only?: boolean | null },
 ): Promise<boolean> {
-  if (!kitConfigured()) return false;
+  // A gluten-free pack signup that didn't tick the weekly box never reaches Kit
+  // (Kit sends the weekly issue to everyone active there).
+  if (!kitConfigured() || row.pack_only) return false;
   try {
     // The pack tags are added even when a later signup elsewhere replaced `source`.
     const tags = new Set([...kitTagsFor(row.source), ...tripPackTags(row.trip_pack_source)]);
@@ -199,12 +212,24 @@ async function sendPackToSubscriber(
   db: Db,
   resendApiKey: string,
   from: string,
-  sub: { id: string; email: string; source: string; page: string; lastSentAt: string | null },
+  sub: {
+    id: string;
+    email: string;
+    source: string;
+    page: string;
+    lastSentAt: string | null;
+    packOnly: boolean;
+    welcomeStep: number;
+  },
 ): Promise<string | null> {
   if (sub.lastSentAt && Date.now() - new Date(sub.lastSentAt).getTime() < RESEND_COOLDOWN_MS) return null;
+  const nowIso = new Date().toISOString();
+  // Gluten-free pack: this link email stands in for welcome email 1, so the
+  // daily run continues with email 2 two days later.
+  const welcome = isGfPackSource(sub.source) && sub.welcomeStep === 0 ? { welcome_step: 1, welcome_sent_at: nowIso } : {};
   const { error } = await db
     .from("newsletter_subscribers")
-    .update({ trip_pack_source: sub.source, trip_pack_sent_at: new Date().toISOString() })
+    .update({ trip_pack_source: sub.source, trip_pack_sent_at: nowIso, ...welcome })
     .eq("id", sub.id);
   if (error) {
     console.error("newsletter trip pack update failed:", error.message);
@@ -218,10 +243,16 @@ async function sendPackToSubscriber(
   } catch (e) {
     console.error("newsletter trip pack send failed:", e instanceof Error ? e.message : e);
     // Release the cooldown/cap reservation so the visitor can retry.
-    await db.from("newsletter_subscribers").update({ trip_pack_sent_at: sub.lastSentAt }).eq("id", sub.id);
+    await db
+      .from("newsletter_subscribers")
+      .update({
+        trip_pack_sent_at: sub.lastSentAt,
+        ...(Object.keys(welcome).length ? { welcome_step: 0, welcome_sent_at: null } : {}),
+      })
+      .eq("id", sub.id);
     return "send_failed";
   }
-  if (kitConfigured()) {
+  if (kitConfigured() && !sub.packOnly) {
     try {
       await kitSubscribe(sub.email, tripPackTags(sub.source));
     } catch (e) {
@@ -305,7 +336,7 @@ serve(async (req) => {
 
     const { data: row, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, trip_pack_source, status, confirmation_sent_at, kit_synced_at")
+      .select("id, email, source, trip_pack_source, pack_only, status, confirmation_sent_at, kit_synced_at")
       .eq("confirm_token", token)
       .maybeSingle();
     if (error) {
@@ -317,7 +348,8 @@ serve(async (req) => {
     const packPage = tripPackPage(row.trip_pack_source);
     const pack = packPage ? { trip_pack_page: packPage } : {};
     if (row.status === "confirmed") {
-      // Confirmed before Kit was connected, or the first Kit push failed.
+      // Confirmed before Kit was connected, or the first Kit push failed
+      // (syncToKit leaves pack-only rows out).
       if (!row.kit_synced_at) await syncToKit(supabase, row);
       return json(req, { ok: true, already: true, ...pack });
     }
@@ -338,7 +370,9 @@ serve(async (req) => {
       console.error("newsletter confirm update failed:", updErr.message);
       return json(req, { ok: false, code: "server_error" }, 500);
     }
-    // Only now, after the double opt-in click, does the address reach Kit.
+    // Only now, after the double opt-in click, does the address reach Kit
+    // (not a pack-only signup: see syncToKit). The gluten-free pack's welcome
+    // emails start from confirmed_at (action welcome_sequence).
     await syncToKit(supabase, row);
     return json(req, { ok: true, ...pack });
   }
@@ -388,6 +422,11 @@ serve(async (req) => {
     const source =
       typeof body.source === "string" && SOURCE_RE.test(body.source) ? body.source : null;
     const packPage = tripPackPage(source);
+    // Gluten-free hotels pack (2026-12-29): the weekly newsletter is its own
+    // unticked box. Unticked = pack only: PDF + 4 welcome emails, never Kit.
+    const weeklyOptIn = body.newsletter_opt_in === true;
+    const gfPack = isGfPackSource(source);
+    const packOnly = gfPack && !weeklyOptIn;
 
     // Fail closed: without a configured sender we could not deliver the
     // confirmation, so don't collect addresses we can't confirm.
@@ -409,7 +448,7 @@ serve(async (req) => {
 
     const { data: existing, error: selErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id, status, confirmation_sent_at, trip_pack_sent_at")
+      .select("id, email, source, trip_pack_source, status, confirmation_sent_at, trip_pack_sent_at, pack_only, welcome_step")
       .eq("email", email)
       .maybeSingle();
     if (selErr) {
@@ -432,6 +471,7 @@ serve(async (req) => {
           // Asked for the newsletter itself, and this email mentions the reminder.
           newsletter_requested_at: nowIso,
           ...(packPage ? { trip_pack_source: source } : {}),
+          pack_only: packOnly,
         })
         .select("id, confirm_token")
         .single();
@@ -449,6 +489,13 @@ serve(async (req) => {
       // The one exception is the trip pack, which they asked for: they get its
       // link by email. The answer to the browser is the same either way.
       if (existing.status === "confirmed") {
+        // A pack-only address now asks for the weekly newsletter (any newsletter
+        // form, or the gluten-free pack form with the box ticked): it joins Kit.
+        const joinsWeekly = existing.pack_only === true && !packOnly;
+        if (joinsWeekly) {
+          await supabase.from("newsletter_subscribers").update({ pack_only: false }).eq("id", existing.id);
+          await syncToKit(supabase, { ...existing, pack_only: false });
+        }
         if (packPage) {
           const code = await sendPackToSubscriber(supabase, resendApiKey, from, {
             id: existing.id,
@@ -456,6 +503,8 @@ serve(async (req) => {
             source: source as string,
             page: packPage,
             lastSentAt: existing.trip_pack_sent_at,
+            packOnly: existing.pack_only === true && !joinsWeekly,
+            welcomeStep: existing.welcome_step ?? 0,
           });
           if (code) return json(req, { ok: false, code }, 502);
         }
@@ -470,7 +519,7 @@ serve(async (req) => {
         if (packPage && existing.status === "pending") {
           await supabase
             .from("newsletter_subscribers")
-            .update({ trip_pack_source: source })
+            .update({ trip_pack_source: source, pack_only: packOnly })
             .eq("id", existing.id);
         }
         return json(req, { ok: true });
@@ -489,6 +538,7 @@ serve(async (req) => {
           unsubscribed_at: null,
           ...(source ? { source } : {}),
           ...(packPage ? { trip_pack_source: source } : {}),
+          pack_only: packOnly,
         })
         .eq("id", existing.id)
         .select("id, confirm_token")
@@ -501,8 +551,8 @@ serve(async (req) => {
       confirmToken = updated.confirm_token;
     }
 
-    const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${confirmToken}${packPage ? "&pack=london" : ""}`;
-    const msg = packPage ? tripPackConfirmEmail(confirmUrl) : confirmationEmail(confirmUrl);
+    const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${confirmToken}${packPage ? `&pack=${packParam(packPage)}` : ""}`;
+    const msg = packPage ? tripPackConfirmEmail(confirmUrl, packPage, weeklyOptIn) : confirmationEmail(confirmUrl);
     try {
       const resend = new Resend(resendApiKey);
       const res = await resend.emails.send({
@@ -563,7 +613,7 @@ serve(async (req) => {
 
     const { data: existing, error: selErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, status, confirm_token, confirmation_sent_at, card_sent_at")
+      .select("id, email, source, trip_pack_source, status, confirm_token, confirmation_sent_at, card_sent_at, pack_only")
       .eq("email", email)
       .maybeSingle();
     if (selErr) {
@@ -645,7 +695,12 @@ serve(async (req) => {
 
     // An already-confirmed subscriber who makes a card gets the card tags in
     // Kit too (they're on the list already; no new consent is involved).
-    if (existing?.status === "confirmed" && kitConfigured()) {
+    // A pack-only address joins Kit only when it ticked "Also send me travel guides".
+    if (existing?.status === "confirmed" && existing.pack_only && optIn) {
+      await supabase.from("newsletter_subscribers").update({ pack_only: false }).eq("id", existing.id);
+      await syncToKit(supabase, { ...existing, pack_only: false });
+    }
+    if (existing?.status === "confirmed" && kitConfigured() && (!existing.pack_only || optIn)) {
       try {
         await kitSubscribe(email, kitTagsFor(source));
       } catch (e) {
@@ -672,6 +727,7 @@ serve(async (req) => {
       .from("newsletter_subscribers")
       .select("id, email, source, trip_pack_source")
       .eq("status", "confirmed")
+      .eq("pack_only", false)
       .is("kit_synced_at", null)
       .limit(200);
     if (error) return json(req, { ok: false, code: "server_error" }, 500);
@@ -729,7 +785,7 @@ serve(async (req) => {
     const notBefore = new Date(now - REMINDER_WINDOW_MS).toISOString();
     const { data: due, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, confirm_token, trip_pack_source, confirmation_sent_at")
+      .select("id, email, confirm_token, trip_pack_source, confirmation_sent_at, pack_only")
       .eq("status", "pending")
       .not("newsletter_requested_at", "is", null)
       .is("confirm_reminder_sent_at", null)
@@ -778,8 +834,12 @@ serve(async (req) => {
       if (claimErr || !claimed || claimed.length === 0) continue;
 
       const packPage = tripPackPage(row.trip_pack_source);
-      const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${row.confirm_token}${packPage ? "&pack=london" : ""}`;
-      const msg = confirmReminderEmail(confirmUrl, packPage !== null);
+      const confirmUrl = `${SITE_URL}/newsletter/confirm/?token=${row.confirm_token}${packPage ? `&pack=${packParam(packPage)}` : ""}`;
+      const msg = confirmReminderEmail(
+        confirmUrl,
+        packOf(packPage) === "gluten-free-hotels" ? "gluten-free-hotels" : packPage !== null,
+        !row.pack_only,
+      );
       try {
         const res = await resend.emails.send({ from, to: [row.email], subject: msg.subject, html: msg.html, text: msg.text });
         if ("error" in res && res.error) throw new Error(JSON.stringify(res.error));
@@ -795,6 +855,130 @@ serve(async (req) => {
       }
     }
     return json(req, { ok: true, due: dueCount, sent, failed, held_by_hourly_cap: Math.max(0, dueCount - budget) });
+  }
+
+  // -------------------------------------------------------- welcome_sequence
+  // Admin only (x-cron-secret = CRON_SHARED_SECRET), called once a day by the
+  // Site Agent (.github/workflows/newsletter-reminders.yml). Owner, 2026-12-29:
+  // the 4 welcome emails of the gluten-free hotels pack (welcome-email.ts),
+  // days 0, 2, 5 and 9 after the confirmation click. Rules:
+  //   - only status 'confirmed' rows whose trip_pack_source is a gluten-free
+  //     pack source (they asked for it; the form and the confirmation email
+  //     said these emails come);
+  //   - at most one email per address per run, each step once (welcome_step,
+  //     claimed before sending so two runs can't both send it);
+  //   - inside the shared hourly email cap, at most MAX_WELCOME_PER_RUN;
+  //   - every email has the unsubscribe link, the one-click header and the
+  //     postal address, and replies go to NEWSLETTER_REPLY_TO (email 4 asks for one).
+  // Fails closed: unless the Supabase secret WELCOME_EMAILS_LIVE is exactly
+  // "true", or when dry_run isn't false, it only reports counts. Without
+  // NEWSLETTER_POSTAL_ADDRESS or NEWSLETTER_REPLY_TO it sends nothing.
+  // Returns counts only, never addresses.
+  if (action === "welcome_sequence") {
+    const cronSecret = Deno.env.get("CRON_SHARED_SECRET");
+    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+      return json(req, { ok: false, code: "forbidden" }, 403);
+    }
+    const { data: rows, error } = await supabase
+      .from("newsletter_subscribers")
+      .select("id, email, unsubscribe_token, pack_only, confirmed_at, welcome_step, welcome_sent_at")
+      .eq("status", "confirmed")
+      .in("trip_pack_source", ["gf-hotels-pack", "gf-hotels-pack-hub"])
+      .lt("welcome_step", WELCOME_STEPS)
+      .order("confirmed_at", { ascending: true })
+      .limit(500);
+    if (error) {
+      console.error("newsletter welcome lookup failed:", error.message);
+      return json(req, { ok: false, code: "server_error" }, 500);
+    }
+    const now = Date.now();
+    const due = (rows ?? [])
+      .map((r) => ({ ...r, step: dueWelcomeStep(r.welcome_step ?? 0, r.confirmed_at, r.welcome_sent_at, now) }))
+      .filter((r): r is typeof r & { step: number } => r.step !== null);
+    const dueByStep: Record<string, number> = {};
+    for (const r of due) dueByStep[`email_${r.step}`] = (dueByStep[`email_${r.step}`] ?? 0) + 1;
+
+    const live = Deno.env.get("WELCOME_EMAILS_LIVE") === "true";
+    if (body.dry_run !== false || !live) {
+      return json(req, {
+        ok: true,
+        dry_run: true,
+        ...(live ? {} : { skipped: "welcome_live_disabled" }),
+        due: due.length,
+        due_by_step: dueByStep,
+      });
+    }
+    if (due.length === 0) return json(req, { ok: true, due: 0, sent: 0, failed: 0 });
+
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("NEWSLETTER_FROM");
+    const postalAddress = (Deno.env.get("NEWSLETTER_POSTAL_ADDRESS") ?? "").trim();
+    const replyTo = (Deno.env.get("NEWSLETTER_REPLY_TO") ?? "").trim();
+    if (!resendApiKey || !from || !postalAddress || !replyTo) {
+      console.error("newsletter welcome: RESEND_API_KEY / NEWSLETTER_FROM / NEWSLETTER_POSTAL_ADDRESS / NEWSLETTER_REPLY_TO missing");
+      return json(req, { ok: false, code: "not_configured" }, 503);
+    }
+    const sentLastHour = await emailsSentLastHour(supabase);
+    if (sentLastHour === null) return json(req, { ok: false, code: "try_later" }, 503);
+    const budget = Math.min(MAX_WELCOME_PER_RUN, Math.max(0, MAX_CONFIRMATION_EMAILS_PER_HOUR - sentLastHour));
+
+    let sent = 0;
+    let failed = 0;
+    for (const row of due.slice(0, budget)) {
+      const nowIso = new Date().toISOString();
+      // Claim this step first (still confirmed, still at the previous step).
+      const { data: claimed, error: claimErr } = await supabase
+        .from("newsletter_subscribers")
+        .update({ welcome_step: row.step, welcome_sent_at: nowIso })
+        .eq("id", row.id)
+        .eq("status", "confirmed")
+        .eq("welcome_step", row.step - 1)
+        .select("id");
+      if (claimErr || !claimed || claimed.length === 0) continue;
+
+      const msg = welcomeEmail(row.step, {
+        unsubscribeUrl: `${SITE_URL}/newsletter/unsubscribe/?token=${row.unsubscribe_token}`,
+        postalAddress,
+        weeklyOptIn: !row.pack_only,
+      });
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from,
+            to: [row.email],
+            subject: msg.subject,
+            html: msg.html,
+            text: msg.text,
+            reply_to: replyTo,
+            headers: {
+              "List-Unsubscribe": `<${supabaseUrl}/functions/v1/newsletter?action=unsubscribe&token=${row.unsubscribe_token}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        sent++;
+      } catch (e) {
+        console.error("newsletter welcome send failed:", e instanceof Error ? e.message : e);
+        failed++;
+        // Release the claim so tomorrow's run tries this step again.
+        await supabase
+          .from("newsletter_subscribers")
+          .update({ welcome_step: row.step - 1, welcome_sent_at: row.welcome_sent_at })
+          .eq("id", row.id)
+          .eq("welcome_step", row.step);
+      }
+    }
+    return json(req, {
+      ok: true,
+      due: due.length,
+      due_by_step: dueByStep,
+      sent,
+      failed,
+      held_by_hourly_cap: Math.max(0, due.length - budget),
+    });
   }
 
   return json(req, { ok: false, code: "invalid_action" }, 400);

@@ -68,6 +68,10 @@ const picks = [
     (r) => r.primary.includes('I have celiac') && !r.warning && r.evidence && !labels(r.primary).some((l) => /problem|mixed/i.test(l))],
   ['Cake Fit, Panama City (hand-checked: refused to show the ingredients)', ['Cake Fit also do great breakfasts. As I am gluten intolerant and on a strict nutrition plan for my training, I don\'t visit as often as I would like.', 'I asked today for a list of ingredients to make sure I’m not eating something that I don’t want to. They refused to disclose them. They just asked me if I had some allergies.'],
     (r) => r.primary.startsWith('Cake Fit') && r.warning?.includes('refused to disclose') && r.evidence],
+  ['18° sin gluten, Las Palmas (hand-checked: knowing about cross-contamination is praise)', ["Lovely place, all gluten-free, the owner is very knowledgeable on all things allergies and cross-contamination. Much of the menu is lactose-free and nut-free as well. I have celiac's, my mom is intolerant to lactose, and my wife has a nut allergy; and we all somehow ate a proper dinner."],
+    (r) => !r.warning && r.evidence && !labels(r.primary).some((l) => /problem|mixed/i.test(l))],
+  ['Calma café, Gran Canaria (hand-checked: wrong or contaminated dishes)', ['The food is the best and suitable for vegetarians, vegans and gluten-allergic people.', "It's a shame that orders were a bit careless: on a couple of occasions, we received incorrect or contaminated dishes (including a dish with bacon and real eggs despite the specific request being vegan). When dealing with special diets or intolerances, a little more precision is required."],
+    (r) => r.primary.startsWith('The food is the best') && r.warning?.includes('contaminated dishes') && r.evidence],
 ];
 for (const [name, texts, ok] of picks) {
   const r = pickReviews(texts);

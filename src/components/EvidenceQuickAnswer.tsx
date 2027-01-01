@@ -36,8 +36,9 @@ export function EvidenceQuickAnswer({ kind, venues }: EvidenceQuickAnswerProps) 
         })}
       </ul>
       <p className="mt-3 text-sm">
-        These are single guest reports, not a safety guarantee. Always confirm your allergen directly with
-        the {venue} before booking and again on arrival.
+        These are single guest reports from public Google reviews, not a safety guarantee. Each card below
+        says when we retrieved the review and links to it on Google Maps. Always confirm your allergen
+        directly with the {venue} before booking and again on arrival.
       </p>
     </section>
   );

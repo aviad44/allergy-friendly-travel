@@ -5,7 +5,7 @@ import { DESTINATION_OG_IMAGES } from '@/utils/socialSharing';
 
 const AthensGlutenFree = () => {
   const pageTitle = "Top 10 Gluten-Free Restaurants in Athens for Celiacs";
-  const pageDescription = "Discover the top 10 gluten-free restaurants in Athens, Greece — safe for celiacs. Includes fully GF spots, menus, reviews & allergy-safe tips.";
+  const pageDescription = "Discover the top 10 gluten-free restaurants in Athens, Greece for celiacs. Includes fully GF spots, menus, reviews & allergy tips.";
   const canonicalUrl = "https://www.allergy-free-travel.com/destinations/athens";
   const imageUrl = DESTINATION_OG_IMAGES['athens'];
 

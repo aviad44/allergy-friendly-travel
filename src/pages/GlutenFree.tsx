@@ -4,7 +4,7 @@ import { Languages, Plane, BedDouble, Search, ChevronRight } from 'lucide-react'
 import { MetaManager } from '@/components/MetaManager';
 import { ArticleByline } from '@/components/ArticleByline';
 import { TravelEssentials } from '@/components/TravelEssentials';
-import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
+import { GfHotelsPackOffer } from '@/components/newsletter/GfHotelsPackOffer';
 import { WhatsAppChannelLink } from '@/components/newsletter/WhatsAppChannelLink';
 import { SITE_AUTHOR } from '@/constants/author';
 import { SUPPORTED_LANGUAGE_COUNT } from '@/constants/allergyCard';
@@ -353,10 +353,12 @@ const GlutenFree = () => {
           </p>
         </section>
 
-        {/* 7. Newsletter (Kit tag "gluten-free"), WhatsApp line, SafetyWing with disclosure */}
+        {/* 7. Free gluten-free hotels PDF (owner, 2026-12-29; replaces the plain newsletter
+            form, whose weekly emails are now the box under the field), WhatsApp line,
+            SafetyWing with disclosure */}
         <section aria-labelledby="updates" className="mb-10">
           <h2 id="updates" className="sr-only">Get new gluten-free guides</h2>
-          <NewsletterSignup source="gluten-free" />
+          <GfHotelsPackOffer page="gluten-free-hub" placement="end" />
           <WhatsAppChannelLink placement="gluten_free_hub" className="mt-3" />
         </section>
 

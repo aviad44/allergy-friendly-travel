@@ -6,12 +6,19 @@ export interface NewsletterResult {
   code?: string;
   /** confirm/unsubscribe: the address was already in the requested state. */
   already?: boolean;
-  /** confirm: the guide this address asked for the London trip pack on, e.g. "london-hotels". */
+  /** confirm: the page this address asked for a pack on, e.g. "london-hotels" or "gluten-free-hotels". */
   trip_pack_page?: string;
 }
 
 type NewsletterRequest =
-  | { action: "subscribe"; email: string; source?: string; website?: string }
+  | {
+      action: "subscribe";
+      email: string;
+      source?: string;
+      website?: string;
+      /** Gluten-free hotels pack form: the visitor ticked the weekly newsletter box (2026-12-29). */
+      newsletter_opt_in?: boolean;
+    }
   | { action: "confirm"; token: string }
   | { action: "unsubscribe"; token: string }
   | {

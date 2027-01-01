@@ -1,0 +1,68 @@
+{
+  "_comment": "Gluten-free hotels pack (owner approved the 7 hotels on 2026-12-29). Each summary is in our own words: no review text in the PDF (Google Maps Platform Terms). reviewHash identifies the guest excerpt the summary was written from, as shown on guideRoute; scripts/gf-hotels-pack.mjs stops the pack when it changes. If a hotel or its review changes on its guide, reread the review, rewrite the summary and update reviewHash.",
+  "hotels": [
+    {
+      "name": "Relais Borgo Gentile",
+      "area": "Tarano, Lazio, Italy (countryside north of Rome)",
+      "guideRoute": "/destinations/italy-allergy-friendly-hotels-guide",
+      "guideLabel": "Italy hotel guide",
+      "summary": "A guest with coeliac disease, who reacts to small traces, wrote that every meal here is made without gluten by the owner, who does the cooking and is coeliac herself. They had no reaction during their visit.",
+      "question": "Is every dish still made without gluten, and who cooks when the owner is away?",
+      "reviewHash": "dbae27929c08"
+    },
+    {
+      "name": "Hotel Virgilio",
+      "area": "Rome, Italy",
+      "guideRoute": "/destinations/rome",
+      "guideLabel": "Rome hotel guide",
+      "summary": "A coeliac guest ate from both the hot and the cold breakfast buffet, with gluten-free bread on offer, and found a gluten-free bakery a short walk from the hotel.",
+      "question": "How do you keep the gluten-free bread and food apart from the rest of the buffet?",
+      "reviewHash": "223fdc840edf"
+    },
+    {
+      "name": "Hotel Don Giovanni Prague",
+      "area": "Prague, Czech Republic",
+      "guideRoute": "/destinations/prague-christmas-markets-allergy-friendly-hotels",
+      "guideLabel": "Prague hotel guide",
+      "summary": "A guest singled out the breakfast's own section for people avoiding gluten or lactose, set apart from the rest. The review doesn't say whether the guest has coeliac disease.",
+      "question": "Is the gluten-free section kept apart from the toaster and the other bread?",
+      "reviewHash": "11b3b702625f"
+    },
+    {
+      "name": "Daios Cove",
+      "area": "Crete, Greece (beach resort)",
+      "guideRoute": "/destinations/crete",
+      "guideLabel": "Crete hotel guide",
+      "summary": "A guest travelling with a coeliac partner wrote that the staff understood her needs and took real care with her food.",
+      "question": "Can the chef plan my meals with me before I arrive, and in which of your restaurants?",
+      "reviewHash": "f1466f4830c7"
+    },
+    {
+      "name": "Sinae Phuket",
+      "area": "Phuket, Thailand",
+      "guideRoute": "/destinations/phuket-food-allergy-travel-guide",
+      "guideLabel": "Phuket hotel guide",
+      "summary": "A guest with coeliac disease, nervous about eating in Thailand, met the chef, who went through the sauces with them, and was given a separate gluten-free menu.",
+      "question": "Which of your sauces contain soy sauce or wheat, and do you have gluten-free versions?",
+      "reviewHash": "85ced3fc5a35"
+    },
+    {
+      "name": "UNO RETREAT Kyoto Gluten Free & Vegan Hotel",
+      "area": "Kyoto, Japan",
+      "guideRoute": "/destinations/navigating-food-allergies-in-kyoto",
+      "guideLabel": "Kyoto hotel guide",
+      "summary": "A guest with coeliac disease recommended it to coeliac travellers looking for a memorable stay in Kyoto. The hotel's name says it is gluten-free and vegan, but this review doesn't describe the food.",
+      "question": "Is the whole kitchen gluten-free, including the restaurant next to the hotel?",
+      "reviewHash": "99360a9b50ee"
+    },
+    {
+      "name": "Stowe Meadows",
+      "area": "Stowe, Vermont, USA",
+      "guideRoute": "/destinations/us-ski-vacation-allergy-friendly-hotels",
+      "guideLabel": "US ski hotel guide",
+      "summary": "A guest wrote that the two-course breakfast served each morning was completely gluten-free. The review doesn't say whether the guest has coeliac disease.",
+      "question": "Is breakfast gluten-free for every guest, and can you help with other meals nearby?",
+      "reviewHash": "b910c6511e7d"
+    }
+  ]
+}

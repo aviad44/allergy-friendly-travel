@@ -18,7 +18,9 @@ import { buildLlmsTxt } from './llms-txt.mjs';
 import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } from './hotels-feed.mjs';
 import { buildPinterestFeed, scheduledPins, allergenLabels, pinHeadline } from './pinterest-feed.mjs';
 import { renderPins } from './pin-image.mjs';
+import { writePinterestTestPack } from './pinterest-test.mjs';
 import { writeTripPack, HOTEL_GUIDE_ROUTE, RESTAURANT_GUIDE_ROUTE } from './trip-pack.mjs';
+import { writeGfHotelsPack } from './gf-hotels-pack.mjs';
 
 const DIST = path.resolve('dist');
 const PORT = process.env.PRERENDER_PORT || 4173;
@@ -329,8 +331,13 @@ async function main() {
 
   await writeHotelsFeed(results.flatMap((r) => (r.agentRows || []).filter((row) => row.kind === 'hotel')));
   await writePinterestFeed(browser, articles);
+  // Pinterest 30-day test pack (scripts/pinterest-test.mjs): images + weekly
+  // CSVs under /pinterest-test/, uploaded by hand. Posts nothing.
+  await writePinterestTestPack(browser, DIST);
   const rowsOf = (route) => results.find((r) => r.route === route)?.agentRows || [];
   const tripPackOk = await writeTripPack(browser, DIST, rowsOf(HOTEL_GUIDE_ROUTE), rowsOf(RESTAURANT_GUIDE_ROUTE));
+  // Gluten-free hotels pack: its hotels come from several guides.
+  const gfPackOk = await writeGfHotelsPack(browser, DIST, new Map(results.map((r) => [r.route, r.agentRows || []])));
   await browser.close();
   server.close();
 
@@ -355,6 +362,10 @@ async function main() {
   // The guides offer this download, so a deploy without it would break the link.
   if (!tripPackOk) {
     console.error('[prerender] No London trip pack PDF, failing the build');
+    process.exit(1);
+  }
+  if (!gfPackOk) {
+    console.error('[prerender] No gluten-free hotels pack PDF, failing the build');
     process.exit(1);
   }
 }

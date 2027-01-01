@@ -3,7 +3,7 @@
 import { DestinationContent } from '@/types/definitions';
 
 export const romeContent: DestinationContent = {
-  intro: "Discover Rome's most accommodating hotels for travelers with food allergies and dietary restrictions. From gluten-free breakfast options to dedicated allergy-aware kitchens, these hotels ensure a safe and enjoyable stay in the Eternal City.",
+  intro: "Discover Rome's most accommodating hotels for travelers with food allergies and dietary restrictions. From gluten-free breakfast options to dedicated allergy-aware kitchens, these hotels were described positively by guests with allergies in the Eternal City.",
   hotels: [
     {
       name: "Singer Palace Hotel Roma",
@@ -26,7 +26,7 @@ export const romeContent: DestinationContent = {
       features: [
         "⭐ 4-star countryside retreat",
         "🌿 Farm-to-table with allergen controls",
-        "🍇 Organic, allergy-safe ingredients"
+        "🍇 Organic ingredients"
       ],
       description: "A peaceful countryside retreat with excellent allergy-friendly service.",
       quote: "The staff are incredibly accommodating, friendly and accommodating. The entire stay is completely gluten free, and although my husband and I are not gluten intolerant, we had some of the best food of our life here.",

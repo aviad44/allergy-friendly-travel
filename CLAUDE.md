@@ -75,6 +75,8 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
 ## Where things live
 
 - **No "Allergy score" on the site** (2026-12-21). `hotels/restaurants.allergy_score` is a keyword-classifier bucket (3.8 = "mentions a food allergy"), used only for sorting; never show it as a rating. Card tags come only from the quoted excerpt (`src/utils/venueEvidence.ts`); the quoted Quick answer, hiding places with no allergy evidence, and hand-checked guide text are rolled out in owner-approved batches (`src/data/evidenceGuides.ts`). Listing policy wording is on `/about/#listing-policy`.
+- **Google Places calls go through the checked-place registry** (2026-12-30, `supabase/functions/_shared/placeChecks.ts`, table `place_checks`, `docs/google-places-cost.md`): ask Details only for `REVIEW_FIELDS` (`reviews,url`), read `website` only for a place that passes, skip places already checked and not due, and never store Google content in `place_checks` (only the place ID may be kept long term under Google's terms). Discovery searches with Text Search (New) for place IDs only (`_shared/textSearch.ts`, free); never add a place field to its field mask (that makes every request paid), and count every legacy fallback page.
+- **Short links** (2026-12-31, `docs/go-links.md`): `/go/<slug>` is a 302 with noindex from the edge function `netlify/edge-functions/go-links.js`; slugs live only in `netlify/go-links.mjs`. Never link to `/go/` from the site or list it in the sitemap (`scripts/test-go-links.mjs` fails the deploy); paid ads link straight to the page.
 - **Reviews from site visitors** (2026-12-17): table `place_reviews` + Edge Function `place-review`.
   A visitor's review shows on a guide's hotel/restaurant card only after they confirmed their email
   AND the owner approved it from his email. Never insert or approve reviews from code or automation,
@@ -143,6 +145,10 @@ Supabase project id: `embuxlxugjkjgsusrmlx`.
   `src/data/tripPackLondon.json` have a summary in our own words and a link to the guide. An extra only: never gate
   guide content or the allergy card behind a signup, and no partner links in the PDF. If a picked place or its review
   changes on a London guide, update that JSON, or the PDF stops updating (error annotation on the deploy).
+- **Gluten-free hotels pack** (2026-12-29): free PDF `/downloads/gluten-free-hotels-pack.pdf` (`scripts/gf-hotels-pack.mjs`, picks in
+  `src/data/tripPackGlutenFreeHotels.json`), offered on `/gluten-free-hotels/` and `/gluten-free/`. Same rules as the London pack. The weekly
+  newsletter is a separate unticked box: unticked rows are `pack_only` and must never reach Kit or the weekly issue. 4 welcome emails
+  (`newsletter/welcome-email.ts`, action `welcome_sequence`), off until `WELCOME_EMAILS_LIVE=true`. No paid guide until the signup gate is met.
 - **SEO + GEO agent** (`seo-geo-agent`, called by the Site Agent: `mode=daily`
   after publishing, `mode=weekly` on the Monday reports run after
   `gsc-report`): site-file checks, recent-article audit, Google indexing

@@ -115,6 +115,7 @@ const ThaiPeanutAllergyCard = () => {
         <meta property="og:description" content={description} />
         <meta property="og:url" content={PAGE_URL} />
         <meta property="og:image" content="https://www.allergy-free-travel.com/assets/og/allergy-translation-card.png" />
+        <meta property="og:image:secure_url" content="https://www.allergy-free-travel.com/assets/og/allergy-translation-card.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />

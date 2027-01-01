@@ -24,11 +24,13 @@ import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink
 import { guideMidNewsletterSource, guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { SITE_AUTHOR } from "@/constants/author";
 import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/venueEvidence";
 import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
 import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
+import { sourceForQuote } from "@/utils/quoteSource";
 
 interface Article {
   title: string;
@@ -108,7 +110,7 @@ const ArticleDetail = () => {
             .in('id', data.hotel_ids),
           supabase
             .from('hotel_sources')
-            .select('hotel_id, snippet, raw_text')
+            .select('hotel_id, snippet, raw_text, source_url, scraped_at')
             .in('hotel_id', data.hotel_ids)
             .eq('source_type', 'google'),
           // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
@@ -132,6 +134,10 @@ const ArticleDetail = () => {
           const listed = (hotelRows as HotelRow[]).filter(
             (h) => !hidesPlacesWithoutEvidence(data.slug) || reviewsOf(h.id).evidence,
           );
+          // Source line under each quote: Google Maps link + retrieval date (src/utils/quoteSource.ts).
+          const sourcesOf = (id: string) => (sourceRows || [])
+            .filter((s) => s.hotel_id === id)
+            .map((s) => ({ snippet: s.snippet, raw_text: s.raw_text, source_url: s.source_url, retrieved_at: s.scraped_at }));
           const mergedHotels: Hotel[] = listed.map((hotel) => {
             const { primary: quote, warning } = reviewsOf(hotel.id);
             const features = [...secondReviewTags(warning), ...evidenceTags(quote)].map(tagText);
@@ -143,6 +149,8 @@ const ArticleDetail = () => {
               features,
               quote: quote || undefined,
               warningQuote: warning,
+              quoteSource: sourceForQuote(sourcesOf(hotel.id), quote),
+              warningQuoteSource: sourceForQuote(sourcesOf(hotel.id), warning),
               bookingUrl: hotel.booking_url || hotel.website_url || undefined,
               description: '',
             };
@@ -261,6 +269,9 @@ const ArticleDetail = () => {
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-3 text-blue-800">{article.title}</h1>
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
+
+          {/* Before the first Booking.com link (Quick answer table, cards). */}
+          {hotels.length > 0 && <AffiliateNotice className="mb-4" />}
 
           {!evidenceQuickAnswer && (
             <QuickAnswer

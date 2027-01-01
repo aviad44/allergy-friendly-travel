@@ -19,7 +19,7 @@ export const BookingButtonSection = ({ hotel }: BookingButtonSectionProps) => {
     <section className="my-6">
       <div className="bg-blue-50 p-6 rounded-xl">
         <h3 className="text-xl font-semibold mb-3">Book Your Stay</h3>
-        <p className="mb-4">Ready to experience a worry-free vacation with expert allergy care at {hotel.name}?</p>
+        <p className="mb-4">Thinking of staying at {hotel.name}? Tell the hotel about your allergy when you book and again on arrival.</p>
         
         <div className="flex flex-col sm:flex-row gap-3">
           <Button 

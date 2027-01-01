@@ -15,8 +15,8 @@ export const torontoContent: DestinationContent = {
       answer: "Most modern restaurants do. Vegan, GF, and dairy-free items are usually marked clearly."
     },
     {
-      question: "Is Toronto safe for people with severe food allergies?",
-      answer: "Yes—but always call ahead, especially for sesame, nuts, or multiple allergies."
+      question: "Is Toronto a good city for people with severe food allergies?",
+      answer: "Many Toronto restaurants are used to allergy requests, but none can promise your meal is free of your allergen. Always call ahead, especially for sesame, nuts, or multiple allergies."
     },
     {
       question: "Can I find kosher and halal options with allergy accommodations?",

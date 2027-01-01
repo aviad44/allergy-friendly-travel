@@ -202,6 +202,12 @@
   to = "/404.html"
   status = 404
 
+# /go/<slug> short campaign links (2026-12-31) are NOT redirect rules here:
+# the edge function netlify/edge-functions/go-links.js answers them (302,
+# X-Robots-Tag noindex) from the slug map in netlify/go-links.mjs, and edge
+# functions run before these rules. An unknown slug falls through to the
+# `/* -> /404.html 404` rule below. See docs/go-links.md.
+
 # Hotel badge images. Hotels embed /badges/<slug>.svg on their own sites; the
 # SVG is drawn by the hotel-badge Edge Function so an expired badge stops
 # showing as valid without anyone touching the hotel's page.
@@ -329,6 +335,14 @@
   for = "/downloads/*"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+    X-Robots-Tag = "noindex"
+
+# Pinterest 30-day test pack (scripts/pinterest-test.mjs): pin images, weekly
+# upload CSVs and a contact sheet. Pinterest needs the images public; search
+# engines don't need any of it.
+[[headers]]
+  for = "/pinterest-test/*"
+  [headers.values]
     X-Robots-Tag = "noindex"
 
 # Thank-you page after the trip pack signup. The page sets noindex itself once

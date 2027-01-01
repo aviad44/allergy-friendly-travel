@@ -1,0 +1,168 @@
+{
+  "about": "Pinterest 30-day test (owner list, 2026-12-30). 20 fresh pins, 5 a week for 4 weeks. Built by scripts/pinterest-test.mjs into dist/pinterest-test/. Nothing is posted by code: the owner uploads each week's CSV in Pinterest (Settings > Import content). Titles are the owner's; descriptions only say what the page itself says. No counts where the page's own numbers disagree (Rome restaurants, Madrid, New York).",
+  "campaignPrefix": "pinterest_test_w",
+  "weekStarts": ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"],
+  "publishHourUtc": 15,
+  "pins": [
+    {
+      "n": 1, "week": 1, "key": "rome-restaurants", "path": "/restaurants/gluten-free-eating-in-rome/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Rome, Reviewed by Guests",
+      "description": "Rome restaurants where guests wrote about gluten-free food and celiac disease, quoted from their own Google reviews, including a guest who reported a problem. Handy for planning gluten-free meals on an Italy trip. Guest reports only, not a guarantee: confirm ingredients and cross-contact directly with each restaurant before you order.",
+      "keywords": "gluten free Rome, celiac Rome, Rome restaurants, Italy travel, guest reviews",
+      "alt": "Pin titled Gluten-Free Restaurants in Rome, Reviewed by Guests, over a photo of the Colosseum in Rome.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1552832230-c0197dd311b5?ixlib=rb-4.1.0", "credit": "Photo by David Köhler on Unsplash", "chips": ["Gluten-free", "Celiac"] }
+    },
+    {
+      "n": 2, "week": 1, "key": "london-hotels", "path": "/destinations/london/", "board": "Allergy-Friendly Hotels",
+      "title": "London Hotels With Gluten-Free Breakfast Reports",
+      "description": "London hotels where guests reported gluten-free breakfasts, a separate toaster or food-allergy care, quoted from their own reviews. For planning a gluten-free or celiac stay in London. Guest reports only, not a guarantee: confirm your needs with the hotel directly before you book.",
+      "keywords": "gluten free London hotels, celiac London, allergy friendly hotels, separate toaster, guest reviews",
+      "alt": "Pin titled London Hotels With Gluten-Free Breakfast Reports, over a photo of a London street.",
+      "creative": { "type": "photo", "kicker": "Hotels · guest reviews", "photo": "https://images.unsplash.com/photo-1765925385541-6107b72bdc92?ixlib=rb-4.1.0", "credit": "Photo by Philippe BONTEMPS on Unsplash", "chips": ["Gluten-free breakfast", "Separate toaster"] }
+    },
+    {
+      "n": 3, "week": 1, "key": "allergy-card-hub", "path": "/allergy-translation-card/", "board": "Allergy Cards by Language",
+      "title": "Free Allergy Translation Card in 28 Languages",
+      "description": "Make a free allergy translation card in 28 languages: pick your allergens, then print it or keep it on your phone. No signup. Show it to restaurant staff before you order. Translations are automatic, so have a local speaker read the card back and confirm ingredients directly with the staff.",
+      "keywords": "allergy translation card, food allergy card, printable allergy card, travel allergy, no signup",
+      "alt": "Pin showing a sample allergy card with the language names Japanese, Spanish, Italian, French and Thai, titled Free Allergy Translation Card in 28 Languages.",
+      "creative": { "type": "cardHub", "kicker": "Free · printable · no signup" }
+    },
+    {
+      "n": 4, "week": 1, "key": "airlines-56", "path": "/destinations/airlines/", "board": "Airline Allergy Policies",
+      "title": "Airline Nut Allergy Policies: 56 Airlines Compared",
+      "description": "The published food allergy policies of 56 airlines side by side, low-cost included: who serves peanuts, who makes an announcement, buffer zones and early boarding to wipe your seat. Checked on December 21, 2026 from each airline's own pages. Policies change, so confirm with the airline before you fly.",
+      "keywords": "airline nut allergy policy, buffer zone, preboarding allergy, flying with food allergies, airline comparison",
+      "alt": "Pin titled Airline Nut Allergy Policies: 56 Airlines Compared, with three questions: do they serve peanuts, is there a buffer zone, can you board early to wipe your seat.",
+      "creative": { "type": "airline", "kicker": "Policies checked Dec 21, 2026", "photo": "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?ixlib=rb-4.1.0", "credit": "Photo on Unsplash", "questions": ["Do they serve peanuts?", "Is there a buffer zone?", "Can you board early to wipe your seat?"] }
+    },
+    {
+      "n": 5, "week": 1, "key": "gluten-free-hub", "path": "/gluten-free/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Travel Guides From Real Guest Reviews",
+      "description": "Gluten-free and celiac travel guides to hotels and restaurants, built from what guests wrote in their own reviews, plus a free celiac card for eating out abroad. Guest reports only, not a guarantee: confirm your needs with each hotel or restaurant directly.",
+      "keywords": "gluten free travel, celiac travel guides, gluten free hotels, gluten free restaurants, allergy card",
+      "alt": "Pin titled Gluten-Free Travel Guides From Real Guest Reviews, with city names such as Rome, London, Tokyo, Barcelona and New York.",
+      "creative": { "type": "cityHub", "kicker": "Hotels and restaurants", "cities": ["Rome", "London", "Tokyo", "Barcelona", "New York", "Athens", "Madrid", "Vienna", "Lisbon", "Amsterdam"] }
+    },
+    {
+      "n": 6, "week": 2, "key": "rome-hotels", "path": "/destinations/rome/", "board": "Allergy-Friendly Hotels",
+      "title": "Rome Hotels Where Guests Reported Gluten-Free Breakfast",
+      "description": "Rome hotels where guests wrote about a gluten-free breakfast, celiac disease or a food allergy, quoted from their own reviews. For planning a celiac or gluten-free stay in Italy. Guest reports only, not a guarantee: confirm your needs with the hotel directly before you book.",
+      "keywords": "gluten free hotels Rome, celiac hotel Rome, Rome breakfast, food allergy hotels Italy",
+      "alt": "Pin titled Rome Hotels Where Guests Reported Gluten-Free Breakfast, over a photo of the Colosseum at dusk.",
+      "creative": { "type": "photo", "kicker": "Hotels · guest reviews", "photo": "https://images.unsplash.com/photo-1515542622106-78bda8ba0e5b?ixlib=rb-4.1.0", "credit": "Photo by Mathew Schwartz on Unsplash", "chips": ["Gluten-free breakfast", "Celiac"] }
+    },
+    {
+      "n": 7, "week": 2, "key": "athens-restaurants", "path": "/restaurants/athens/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Athens, Guest Reviewed",
+      "description": "Athens restaurants where guests wrote about gluten-free food, celiac disease or a food allergy, quoted from their own Google reviews. Not every place on the page is mentioned for gluten-free food, so read each review. Guest reports only, not a guarantee: confirm ingredients and cross-contact with the restaurant directly.",
+      "keywords": "gluten free Athens, celiac Greece, Athens restaurants, nut allergy Athens",
+      "alt": "Pin titled Gluten-Free Restaurants in Athens, Guest Reviewed, over a photo of a street in Athens.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1583656696771-2afded31a36c?ixlib=rb-4.1.0", "credit": "Photo by David Tip on Unsplash", "chips": ["Gluten-free", "Celiac"] }
+    },
+    {
+      "n": 8, "week": 2, "key": "japanese-allergy-card", "path": "/allergy-translation-card/japanese/", "board": "Allergy Cards by Language",
+      "title": "Free Japanese Allergy Card for Restaurants",
+      "description": "Free Japanese allergy card: allergen words in Japanese with romaji, phrases for restaurant staff, Japan's 119 ambulance number, and soy sauce, dashi and soba traps. Printable, no signup. Have a local speaker read it back, and confirm ingredients with the staff before you order.",
+      "keywords": "Japanese allergy card, food allergy Japan, peanut allergy Japanese, gluten free Japan, printable card",
+      "alt": "Pin showing a Japanese allergy card with allergen words in Japanese and English, titled Free Japanese Allergy Card for Restaurants.",
+      "creative": { "type": "card", "lang": "japanese", "kicker": "Free · printable · no signup" }
+    },
+    {
+      "n": 9, "week": 2, "key": "tokyo-restaurants", "path": "/restaurants/gluten-free-dining-tokyo-food-allergies/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Tokyo, Reviewed by Guests",
+      "description": "Tokyo restaurants where guests wrote about gluten-free, dairy-free or egg-free food and celiac disease, quoted from their own Google reviews, including a guest who reported a problem. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly before you order.",
+      "keywords": "gluten free Tokyo, celiac Japan, Tokyo restaurants, dairy free Tokyo, egg free",
+      "alt": "Pin titled Gluten-Free Restaurants in Tokyo, Reviewed by Guests, over a photo of Tokyo buildings.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1531219435494-8e90d22adc1e?ixlib=rb-4.1.0", "credit": "Photo by Ryo Yoshitake on Unsplash", "chips": ["Gluten-free", "Dairy-free", "Egg-free"] }
+    },
+    {
+      "n": 10, "week": 2, "key": "new-york-restaurants", "path": "/restaurants/new-york-food-allergy-restaurants/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in New York, Guest Reviewed",
+      "description": "New York restaurants where guests wrote about gluten-free food, celiac disease or an egg or dairy allergy, quoted from their own Google reviews. For planning gluten-free meals in NYC. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly.",
+      "keywords": "gluten free NYC, celiac New York restaurants, dairy allergy NYC, egg allergy",
+      "alt": "Pin titled Gluten-Free Restaurants in New York, Guest Reviewed, over a photo of the Manhattan skyline.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?ixlib=rb-4.1.0", "credit": "Photo by Michael Discenza on Unsplash", "chips": ["Gluten-free", "Dairy", "Egg"] }
+    },
+    {
+      "n": 11, "week": 3, "key": "madrid-restaurants", "path": "/restaurants/gluten-free-dining-madrid-food-allergies/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Madrid for Celiac Travelers",
+      "description": "Madrid restaurants where guests wrote about gluten-free (sin gluten) food, celiac disease or food allergies, quoted from their own Google reviews, including the problems two guests reported. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly before you order.",
+      "keywords": "gluten free Madrid, sin gluten Madrid, celiac Spain, Madrid restaurants",
+      "alt": "Pin titled Gluten-Free Restaurants in Madrid for Celiac Travelers, over a photo of Madrid.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1748337040320-c0cf6edb7d9b?ixlib=rb-4.1.0", "credit": "Photo by Raúl Mermans García on Unsplash", "chips": ["Sin gluten", "Celiac"] }
+    },
+    {
+      "n": 12, "week": 3, "key": "amsterdam-restaurants", "path": "/restaurants/amsterdam-food-allergies-guide/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Amsterdam, Guest Reviewed",
+      "description": "Amsterdam restaurants where guests wrote about gluten-free food or celiac disease, quoted from their own Google reviews, including one guest who reported a problem. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly before you order.",
+      "keywords": "gluten free Amsterdam, celiac Netherlands, Amsterdam pancakes, allergy friendly restaurants",
+      "alt": "Pin titled Gluten-Free Restaurants in Amsterdam, Guest Reviewed, on a green background with a pattern of canal houses.",
+      "creative": { "type": "type", "kicker": "Restaurants · guest reviews", "city": "Amsterdam", "chips": ["Gluten-free", "Celiac"] }
+    },
+    {
+      "n": 13, "week": 3, "key": "spanish-allergy-card", "path": "/allergy-translation-card/spanish/", "board": "Allergy Cards by Language",
+      "title": "Free Spanish Allergy Card, Printable and No Signup",
+      "description": "Free Spanish allergy card (tarjeta de alergia): allergen words in Spanish with pronunciation, phrases for waiters, Spain's 112 emergency number, and fryer, nut and hidden-milk traps. Printable, no signup. Have a local speaker read it back, and confirm ingredients with the staff before you order.",
+      "keywords": "Spanish allergy card, tarjeta de alergia, food allergy Spain, sin gluten, peanut allergy Spanish",
+      "alt": "Pin showing a Spanish allergy card with allergen words in Spanish and English, titled Free Spanish Allergy Card, Printable and No Signup.",
+      "creative": { "type": "card", "lang": "spanish", "kicker": "Free · printable · no signup" }
+    },
+    {
+      "n": 14, "week": 3, "key": "bangkok-restaurants", "path": "/restaurants/food-allergies-bangkok-restaurants-guide/", "board": "Allergy friendly travel guides",
+      "title": "Allergy-Friendly Restaurants in Bangkok, Guest Reviewed",
+      "description": "Bangkok restaurants where guest reviews mention gluten-free or nut-free options, celiac disease or a food allergy, in the guests' own words. Ask about peanuts, shared woks and sauces every time. Guest reports only, not a guarantee: confirm directly with each restaurant.",
+      "keywords": "gluten free Bangkok, nut allergy Thailand, celiac Bangkok, dairy allergy Bangkok",
+      "alt": "Pin titled Allergy-Friendly Restaurants in Bangkok, Guest Reviewed, over a photo of a Bangkok street.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1580327942498-53a877c6d0ce?ixlib=rb-4.1.0", "credit": "Photo by Steven Wilcox on Unsplash", "chips": ["Gluten-free", "Nut-free", "Celiac"] }
+    },
+    {
+      "n": 15, "week": 3, "key": "las-vegas-restaurants", "path": "/restaurants/las-vegas-food-allergy-friendly-dining/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Las Vegas, Reviewed by Guests",
+      "description": "Las Vegas restaurants where guests wrote about gluten-free food, celiac disease or a food allergy, quoted from their own Google reviews. Where a restaurant describes its own menu, that is the restaurant's claim, not ours. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly.",
+      "keywords": "gluten free Las Vegas, celiac Las Vegas, allergy friendly dining Vegas",
+      "alt": "Pin titled Gluten-Free Restaurants in Las Vegas, Reviewed by Guests, on a dark background with a neon-style pattern.",
+      "creative": { "type": "type", "kicker": "Restaurants · guest reviews", "city": "Las Vegas", "chips": ["Gluten-free", "Celiac"] }
+    },
+    {
+      "n": 16, "week": 4, "key": "barcelona-restaurants", "path": "/restaurants/barcelona-gluten-free-restaurants-food-allergies/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Restaurants in Barcelona, Guest Reviewed",
+      "description": "Barcelona restaurants where guests wrote about gluten-free, dairy-free or lactose-free food or a food allergy, quoted from their own Google reviews, including one celiac guest's problem. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly before you order.",
+      "keywords": "gluten free Barcelona, celiac Barcelona, sin gluten, dairy free Barcelona",
+      "alt": "Pin titled Gluten-Free Restaurants in Barcelona, Guest Reviewed, over a photo of a colourful tiled bench in Barcelona.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1722545358667-aed031bf982a?ixlib=rb-4.1.0", "credit": "Photo by Alex on Unsplash", "chips": ["Gluten-free", "Dairy-free"] }
+    },
+    {
+      "n": 17, "week": 4, "key": "italian-allergy-card", "path": "/allergy-translation-card/italian/", "board": "Allergy Cards by Language",
+      "title": "Free Italian Allergy Card for Eating Out",
+      "description": "Free Italian allergy card: allergen words in Italian with pronunciation, phrases for staff, Italy's 112 emergency number, and pasta water and pizzeria flour traps. Senza glutine, printable, no signup. Have a local speaker read it back, and confirm ingredients with the staff before you order.",
+      "keywords": "Italian allergy card, senza glutine, food allergy Italy, celiac Italy, printable card",
+      "alt": "Pin showing an Italian allergy card with allergen words in Italian and English, titled Free Italian Allergy Card for Eating Out.",
+      "creative": { "type": "card", "lang": "italian", "kicker": "Free · printable · no signup" }
+    },
+    {
+      "n": 18, "week": 4, "key": "thai-peanut-card", "path": "/allergy-translation-card/thai-peanut-allergy/", "board": "Allergy Cards by Language",
+      "title": "Thai Peanut Allergy Card, Free and Printable",
+      "description": "Free printable peanut allergy card in Thai, with key phrases, Thai dishes that often contain peanuts such as pad thai, and what to say in an emergency. No signup. The card asks staff to leave out peanuts, peanut oil and peanut sauce and to use clean pans. Confirm cross-contact directly before you order.",
+      "keywords": "peanut allergy Thailand, Thai allergy card, pad thai peanut, cross-contact, printable",
+      "alt": "Pin showing a Thai peanut allergy card with the Thai sentence for I have a severe peanut allergy, titled Thai Peanut Allergy Card, Free and Printable.",
+      "creative": { "type": "thaiCard", "kicker": "Free · printable · no signup" }
+    },
+    {
+      "n": 19, "week": 4, "key": "vienna-restaurants", "path": "/restaurants/vienna-food-allergy-guide/", "board": "Allergy friendly travel guides",
+      "title": "Gluten-Free Vienna: Schnitzel and Allergy Labels",
+      "description": "Five Vienna restaurants where guests reported a nut allergy handled, gluten-free schnitzel and clear allergen labels, quoted from their own reviews. Guest reports only, not a guarantee: confirm ingredients and cross-contact with each restaurant directly before you order.",
+      "keywords": "gluten free Vienna, gluten free schnitzel, nut allergy Vienna, allergen labels Austria",
+      "alt": "Pin titled Gluten-Free Vienna: Schnitzel and Allergy Labels, over a photo of people dining in Vienna.",
+      "creative": { "type": "photo", "kicker": "Restaurants · guest reviews", "photo": "https://images.unsplash.com/photo-1761142621842-de37137d7c53?ixlib=rb-4.1.0", "credit": "Photo by Florian Schindler on Unsplash", "chips": ["Gluten-free schnitzel", "Nut allergy"] }
+    },
+    {
+      "n": 20, "week": 4, "key": "french-allergy-card", "path": "/allergy-translation-card/french/", "board": "Allergy Cards by Language",
+      "title": "Free French Allergy Card for Restaurants",
+      "description": "Free French allergy card: allergen words in French with pronunciation, phrases for waiters, France's 15 and 112 emergency numbers, and butter, nut oil and bakery traps. Sans gluten, printable, no signup. Have a local speaker read it back, and confirm ingredients with the staff before you order.",
+      "keywords": "French allergy card, food allergy Paris, sans gluten, peanut allergy French, printable card",
+      "alt": "Pin showing a French allergy card with allergen words in French and English, titled Free French Allergy Card for Restaurants.",
+      "creative": { "type": "card", "lang": "french", "kicker": "Free · printable · no signup" }
+    }
+  ]
+}

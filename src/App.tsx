@@ -34,6 +34,8 @@ const AllergyTranslationCard = lazy(() => import('@/pages/AllergyTranslationCard
 const ThaiPeanutAllergyCard = lazy(() => import('@/pages/ThaiPeanutAllergyCard'));
 const AllergyCardLanguagePage = lazy(() => import('@/pages/AllergyCardLanguagePage'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
+const AffiliateDisclosure = lazy(() => import('@/pages/AffiliateDisclosure'));
+const Accessibility = lazy(() => import('@/pages/Accessibility'));
 const CruiseLines = lazy(() => import('@/pages/destinations/CruiseLines'));
 const Airlines = lazy(() => import('./pages/destinations/Airlines'));
 const NewYearsEve = lazy(() => import('./pages/destinations/NewYearsEve'));
@@ -122,6 +124,8 @@ const AppContent = () => {
               <Route key={l.slug} path={`/allergy-translation-card/${l.slug}`} element={<AllergyCardLanguagePage language={l} />} />
             ))}
             <Route path="/privacy" element={<Privacy />} />
+            <Route path="/affiliate-disclosure" element={<AffiliateDisclosure />} />
+            <Route path="/accessibility" element={<Accessibility />} />
             <Route path="/destinations/cruise-lines" element={<CruiseLines />} />
             <Route path="/destinations/airlines" element={<Airlines />} />
             <Route path="/destinations/new-years-eve-food-allergies" element={<NewYearsEve />} />
@@ -138,6 +142,7 @@ const AppContent = () => {
             <Route path="/newsletter/confirm" element={<NewsletterAction action="confirm" />} />
             <Route path="/newsletter/unsubscribe" element={<NewsletterAction action="unsubscribe" />} />
             <Route path="/trip-pack/london" element={<TripPackThanks />} />
+            <Route path="/trip-pack/gluten-free-hotels" element={<TripPackThanks pack="gluten-free-hotels" />} />
             {/* Hotel badge program: questionnaire, email confirmation landing (noindex), public list. */}
             <Route path="/get-the-badge" element={<GetTheBadge />} />
             <Route path="/get-the-badge/confirm" element={<HotelBadgeConfirm />} />
