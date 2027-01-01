@@ -14,6 +14,7 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 import { createClient } from '@supabase/supabase-js';
 import { STATIC_PATHS } from '../netlify/functions/sitemap.cjs';
+import { embedGuideSnapshot } from './guide-snapshot.mjs';
 import { buildLlmsTxt } from './llms-txt.mjs';
 import { collectHotels, buildHotelsJson, buildHotelsTxt, llmsTxtFeedSection } from './hotels-feed.mjs';
 import { buildPinterestFeed, scheduledPins, allergenLabels, pinHeadline } from './pinterest-feed.mjs';
@@ -245,12 +246,16 @@ async function renderRoute(browser, route, attempt = 1) {
     // media="all" — turning the font CSS into a render-blocking request on
     // every prerendered page (PageSpeed "Render blocking requests"). Restore
     // the original async pattern in the saved HTML.
-    const html = (await page.content())
+    const snapshot = GUIDE_ROUTE_RE.test(route)
+      ? await page.evaluate(() => window.__guideSnapshot ?? null)
+      : null;
+    const rendered = (await page.content())
       .replaceAll(
         `media="all" onload="this.media='all'"`,
         `media="print" onload="this.media='all'"`,
       )
       .replace(THIRD_PARTY_SCRIPT_RE, '');
+    const html = embedGuideSnapshot(rendered, snapshot);
 
     // A guide page must never be saved with robots noindex. That only
     // happens when the article's data failed to load at build time and the
@@ -269,7 +274,7 @@ async function renderRoute(browser, route, attempt = 1) {
     const outDir = route === '/' ? DIST : path.join(DIST, route);
     await mkdir(outDir, { recursive: true });
     await writeFile(path.join(outDir, 'index.html'), html);
-    return { route, ok: true, bytes: html.length, agentRows };
+    return { route, ok: true, bytes: html.length, agentRows, snapshot: !!snapshot };
   } catch (err) {
     if (attempt < 2) return renderRoute(browser, route, attempt + 1);
     return { route, ok: false, error: err.message };
@@ -340,6 +345,8 @@ async function main() {
   const gfPackOk = await writeGfHotelsPack(browser, DIST, new Map(results.map((r) => [r.route, r.agentRows || []])));
   await browser.close();
   server.close();
+
+  console.log(`[prerender] Guide data embedded in ${results.filter((r) => r.snapshot).length} of ${articles.length} guides`);
 
   const failed = results.filter((r) => !r.ok);
   for (const { route } of failed) {
