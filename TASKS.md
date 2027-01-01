@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Guides stay complete without Supabase (duplicate-canonical fix, 2027-01-01)
+  - RATIONALE: 6 restaurant guides are out of Google as "duplicates" of another city's guide; Googlebot's renderer often doesn't load the article, which left an identical "Loading…" page.
+  - HOW-TO: after the owner approves: merge (deploys by itself), then request indexing for the 6 guides in Search Console.
+  - DoD: `seo_index_status` shows the 6 guides as indexed with their own canonical after Google re-crawls them (check 2 and 4 weeks after deploy).
 - [ ] Short links /go/<slug> (2026-12-31)
   - RATIONALE: readable campaign links (go/card, go/nye-fb) that carry UTM tags, stay out of search and the sitemap, and can be repointed later. See `docs/go-links.md`.
   - HOW-TO: owner checks the 4 slugs' destinations and UTMs in `netlify/go-links.mjs`, then merges. To add one: one line in `GO_LINKS`.
