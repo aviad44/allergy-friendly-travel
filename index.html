@@ -111,8 +111,13 @@
       !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?
         n.callMethod.apply(n,arguments):n.queue.push(arguments)};
         if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];}(window);
+      // Health data guard (audience plan, 2027-01-01): no automatic events
+      // (button clicks, page data), no automatic PageView on in-app
+      // navigation (React sends those itself, see src/utils/metaPixel.ts),
+      // and no PageView for an address with the visitor's own allergies.
+      fbq.disablePushState = true;
+      fbq('set', 'autoConfig', false, '1064364525938635');
       fbq('init', '1064364525938635');
-      fbq('track', 'PageView');
 
       (function () {
         var KEY = 'aft_consent_v1';
@@ -172,6 +177,10 @@
           }
           if (ads && !pixelLoaded) {
             pixelLoaded = true;
+            // PageView for the page on screen now, unless its address carries
+            // the visitor's allergies (same check as urlHasVisitorAllergies in
+            // src/utils/audienceContext.ts).
+            if (!/[?&](allergies|allergens)=/.test(location.search)) fbq('track', 'PageView');
             addScript('https://connect.facebook.net/en_US/fbevents.js');
           }
         }

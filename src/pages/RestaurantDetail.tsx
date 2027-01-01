@@ -41,6 +41,7 @@ import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { OwnerProvidedDetails } from "@/components/OwnerProvidedDetails";
 import { ownerDetailsFor } from "@/data/ownerProvidedDetails";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
+import { useGuideAudience } from "@/hooks/useGuideAudience";
 
 interface Article {
   title: string;
@@ -117,7 +118,7 @@ const RestaurantDetail = () => {
   const [reviewsByRestaurant, setReviewsByRestaurant] = useState<Record<string, PlaceReview[]>>(initial?.reviewsByRestaurant ?? {});
   const [destinationCity, setDestinationCity] = useState<string | null>(initial?.destinationCity ?? null);
   const [destinationCountry, setDestinationCountry] = useState<string | null>(initial?.destinationCountry ?? null);
-  const [, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>(initial?.relatedGuides ?? []);
@@ -274,6 +275,16 @@ const RestaurantDetail = () => {
   // Conversion blocks (src/data/restaurantGuideConversion.ts). Only with a real
   // city from the guide's restaurant rows, which the UTMs and Kit tag use.
   const conversion = hasConversionBlocks(article?.slug) && !!destinationCity;
+
+  // Audience plan (2027-01-01): guide_view, and the city for restaurant clicks / signups.
+  useGuideAudience({
+    slug: article?.slug,
+    title: article?.title,
+    kind: "restaurants",
+    // A prerendered guide is complete from its snapshot; otherwise wait for the load.
+    ready: !!article && (!isLoading || !!initial),
+    destination: destinationCity || destinationCountry,
+  });
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;

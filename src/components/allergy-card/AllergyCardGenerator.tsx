@@ -140,8 +140,8 @@ export const AllergyCardGenerator = ({ initialLanguage, utmMedium }: AllergyCard
               isTranslating={isTranslating}
               onRequestTranslation={handleTranslationRequest}
               onCopyToClipboard={() => handleCopyToClipboard(generatedCard, translatedCard)}
-              onDownloadPDF={() => handleDownloadPDF(selectedAllergies, translatedCard)}
-              onDownloadPNG={() => handleDownloadPNG(selectedAllergies, translatedCard)}
+              onDownloadPDF={() => handleDownloadPDF(selectedAllergies, translatedCard, form.getValues().targetLanguage)}
+              onDownloadPNG={() => handleDownloadPNG(selectedAllergies, translatedCard, form.getValues().targetLanguage)}
               onShareToWhatsApp={() => handleShareToWhatsApp(generatedCard, translatedCard)}
             />
           </div>
@@ -158,7 +158,7 @@ export const AllergyCardGenerator = ({ initialLanguage, utmMedium }: AllergyCard
         </Button>
         
         <Button
-          onClick={step === Step.Download ? () => handleDownloadPDF(selectedAllergies, translatedCard) : handleNext}
+          onClick={step === Step.Download ? () => handleDownloadPDF(selectedAllergies, translatedCard, form.getValues().targetLanguage) : handleNext}
           disabled={(step === Step.SelectAllergies && selectedAllergies.length === 0) ||
                   (step === Step.ChooseLanguage && !form.getValues().targetLanguage)}
           className="gap-1 bg-teal-600 hover:bg-teal-700"

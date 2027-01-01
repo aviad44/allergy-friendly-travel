@@ -32,6 +32,7 @@ import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/ve
 import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
 import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
 import { sourceForQuote } from "@/utils/quoteSource";
+import { useGuideAudience } from "@/hooks/useGuideAudience";
 
 interface Article {
   title: string;
@@ -80,7 +81,7 @@ const ArticleDetail = () => {
   const [guideCities, setGuideCities] = useState<string[]>(initial?.guideCities ?? []);
   const [venueCities, setVenueCities] = useState<[string, string | null][]>(initial?.venueCities ?? []);
   const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>(initial?.relatedGuides ?? []);
-  const [, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -221,6 +222,18 @@ const ArticleDetail = () => {
 
     fetchArticle();
   }, [slug]);
+
+  // Audience plan (2027-01-01): guide_view, and the city for booking clicks / signups.
+  useGuideAudience({
+    slug: article?.slug,
+    title: article?.title,
+    kind: "hotels",
+    // A prerendered guide is complete from its snapshot; otherwise wait for the load.
+    ready: !!article && (!isLoading || !!initial),
+    destination: new Set(venueCities.map(([, c]) => (c || '').trim().toLowerCase()).filter(Boolean)).size > 1
+      ? destinationCountry
+      : destinationCity,
+  });
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/destinations/" backLabel="All destination guides" />;
