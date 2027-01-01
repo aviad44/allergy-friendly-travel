@@ -87,6 +87,8 @@ const subs = [
   { source: 'footer', status: 'confirmed', created_at: '2026-12-26T10:00:00Z', confirmed_at: '2026-12-26T11:00:00Z', signup_campaign: 'nye_2026', signup_destination: null, signup_topic: null },
   { source: 'prague-guide', status: 'pending', created_at: '2026-12-31T23:59:00Z', confirmed_at: null },
   { source: 'old', status: 'confirmed', created_at: '2026-11-01T00:00:00Z', confirmed_at: '2026-11-02T00:00:00Z' },
+  { source: 'allergy-card-thai', status: 'pending', created_at: '2026-12-27T10:00:00Z', confirmed_at: null, newsletter_requested_at: null },
+  { source: 'allergy-card-greek', status: 'pending', created_at: '2026-12-28T10:00:00Z', confirmed_at: null, newsletter_requested_at: '2026-12-28T10:00:00Z' },
 ];
 const dash = await buildAudienceDashboard({
   ga4: fakeGa4, subscribers: subs, columnsReady: true, topicTagsOn: false, window: { start: '2026-12-25', end: '2026-12-31' },
@@ -98,11 +100,15 @@ assert.deepEqual(dash.search_no_result.total, { status: 'no_events', reason: NO_
 assert.equal(dash.top_topics.ga4_guide_views.status, 'not_measured', 'all (not set) = not measured');
 assert.equal(dash.top_topics.signups.status, 'not_measured', 'topic switch off');
 assert.deepEqual(dash.signups.conversion_by_page, { status: 'ok', rows: [{ key: '/a/', value: 2, rate: 2 }] }, 'page with 0 views dropped, no guessed rate');
-assert.deepEqual(dash.signups.database.requests, { status: 'ok', value: 2 }, 'window includes its last day');
+assert.deepEqual(dash.signups.database.requests, { status: 'ok', value: 4 }, 'window includes its last day');
+assert.deepEqual(dash.signups.database.list_requests, { status: 'ok', value: 3 }, 'a card with the box ticked is a list request');
+assert.deepEqual(dash.signups.database.card_only, { status: 'ok', value: 1 }, 'a card without the box is not a signup');
+assert.deepEqual(dash.signups.database.list_confirmed, { status: 'ok', value: 1 });
 assert.deepEqual(dash.signups.database.confirmed, { status: 'ok', value: 1 });
 const noGa = await buildAudienceDashboard({ ga4: null, ga4Off: 'GA4 not configured', subscribers: null, columnsReady: false, topicTagsOn: false, window: { start: '2026-12-25', end: '2026-12-31' } });
 assert.equal(noGa.visits.sessions.status, 'not_measured');
 assert.equal(noGa.signups.database.requests.status, 'not_measured');
+assert.equal(noGa.signups.database.list_requests.status, 'not_measured');
 assert.equal(signupStats(subs, { start: '2026-12-25', end: '2026-12-31' }, false).by_campaign.status, 'not_measured');
 assert.deepEqual(rates({ status: 'no_events', reason: 'r' }, { status: 'ok', rows: [] }), { status: 'no_events', reason: 'r' });
 const md = audienceMarkdown(dash);
