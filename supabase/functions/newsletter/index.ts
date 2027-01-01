@@ -24,6 +24,15 @@
 //                                              same email carries the double opt-in
 //                                              link; nobody joins the list or Kit
 //                                              without clicking it.
+//   erase       {email, dry_run?}           -> admin only (x-cron-secret): delete on
+//                                              request (2027-01-01). Removes every Kit
+//                                              tag and unsubscribes in Kit, then deletes
+//                                              the row. Dry run unless dry_run is false.
+//
+// Audience fields (2027-01-01, audience.ts): subscribe and email_card may send
+// signup_page / signup_destination / signup_topic / signup_campaign. They are
+// validated, stored on a new or pending row, and become Kit tags (dest-,
+// campaign-, and topic- only while KIT_TOPIC_TAGS=true) at the confirm click.
 //
 // The confirm/unsubscribe links in emails point at SPA pages
 // (/newsletter/confirm/, /newsletter/unsubscribe/) that POST here when the
@@ -51,13 +60,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@2.0.0";
-import { kitConfigured, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
+import { kitConfigured, kitEraseSubscriber, kitSubscribe, kitTagsFor, kitUnsubscribe } from "./kit.ts";
 import { cardEmail, parseCardInput } from "./card-email.ts";
 import {
   isGfPackSource, packOf, packParam, tripPackConfirmEmail, tripPackLinkEmail, tripPackPage, tripPackTags,
 } from "./trip-pack.ts";
 import { dueWelcomeStep, welcomeEmail, WELCOME_STEPS } from "./welcome-email.ts";
 import { confirmReminderEmail, REMINDER_NOTICE } from "./reminder-email.ts";
+import { audienceColumns, audienceKitTags, parseSignupAudience, topicTagsEnabled } from "./audience.ts";
 
 const SITE_URL = "https://www.allergy-free-travel.com";
 
@@ -159,14 +169,22 @@ async function emailsSentLastHour(db: Db): Promise<number | null> {
  */
 async function syncToKit(
   db: Db,
-  row: { id: string; email: string; source: string | null; trip_pack_source: string | null; pack_only?: boolean | null },
+  row: {
+    id: string; email: string; source: string | null; trip_pack_source: string | null; pack_only?: boolean | null;
+    signup_destination?: string | null; signup_topic?: string | null; signup_campaign?: string | null;
+  },
 ): Promise<boolean> {
   // A gluten-free pack signup that didn't tick the weekly box never reaches Kit
   // (Kit sends the weekly issue to everyone active there).
   if (!kitConfigured() || row.pack_only) return false;
   try {
     // The pack tags are added even when a later signup elsewhere replaced `source`.
-    const tags = new Set([...kitTagsFor(row.source), ...tripPackTags(row.trip_pack_source)]);
+    const tags = new Set([
+      ...kitTagsFor(row.source),
+      ...tripPackTags(row.trip_pack_source),
+      // Audience plan (2027-01-01): destination, campaign and (switch on) topic.
+      ...audienceKitTags(row, topicTagsEnabled(Deno.env.get("KIT_TOPIC_TAGS"))),
+    ]);
     await kitSubscribe(row.email, [...tags]);
     await db
       .from("newsletter_subscribers")
@@ -336,7 +354,7 @@ serve(async (req) => {
 
     const { data: row, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, trip_pack_source, pack_only, status, confirmation_sent_at, kit_synced_at")
+      .select("id, email, source, trip_pack_source, pack_only, status, confirmation_sent_at, kit_synced_at, signup_destination, signup_topic, signup_campaign")
       .eq("confirm_token", token)
       .maybeSingle();
     if (error) {
@@ -426,6 +444,8 @@ serve(async (req) => {
     // unticked box. Unticked = pack only: PDF + 4 welcome emails, never Kit.
     const weeklyOptIn = body.newsletter_opt_in === true;
     const gfPack = isGfPackSource(source);
+    // Where the signup happened (audience plan). Stored only on a new or pending row.
+    const audience = audienceColumns(parseSignupAudience(body, topicTagsEnabled(Deno.env.get("KIT_TOPIC_TAGS"))));
     const packOnly = gfPack && !weeklyOptIn;
 
     // Fail closed: without a configured sender we could not deliver the
@@ -448,7 +468,7 @@ serve(async (req) => {
 
     const { data: existing, error: selErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, trip_pack_source, status, confirmation_sent_at, trip_pack_sent_at, pack_only, welcome_step")
+      .select("id, email, source, trip_pack_source, status, confirmation_sent_at, trip_pack_sent_at, pack_only, welcome_step, signup_destination, signup_topic, signup_campaign")
       .eq("email", email)
       .maybeSingle();
     if (selErr) {
@@ -472,6 +492,7 @@ serve(async (req) => {
           newsletter_requested_at: nowIso,
           ...(packPage ? { trip_pack_source: source } : {}),
           pack_only: packOnly,
+          ...audience,
         })
         .select("id, confirm_token")
         .single();
@@ -539,6 +560,7 @@ serve(async (req) => {
           ...(source ? { source } : {}),
           ...(packPage ? { trip_pack_source: source } : {}),
           pack_only: packOnly,
+          ...audience,
         })
         .eq("id", existing.id)
         .select("id, confirm_token")
@@ -596,6 +618,9 @@ serve(async (req) => {
     // Ticked "Also send me travel guides" (2026-12-26). Only changes how the
     // email asks: the confirm button moves to the top. Still double opt-in.
     const optIn = body.newsletter_opt_in === true;
+    // Page and campaign only (audience plan): never a topic, because the
+    // card's allergies are the visitor's own and never become a Kit tag.
+    const { signup_topic: _noTopic, ...cardAudience } = audienceColumns(parseSignupAudience(body, false));
 
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("NEWSLETTER_FROM");
@@ -613,7 +638,7 @@ serve(async (req) => {
 
     const { data: existing, error: selErr } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, trip_pack_source, status, confirm_token, confirmation_sent_at, card_sent_at, pack_only")
+      .select("id, email, source, trip_pack_source, status, confirm_token, confirmation_sent_at, card_sent_at, pack_only, signup_destination, signup_topic, signup_campaign")
       .eq("email", email)
       .maybeSingle();
     if (selErr) {
@@ -644,6 +669,7 @@ serve(async (req) => {
           card_sent_at: nowIso,
           // Only a ticked box counts as asking for the newsletter (and allows the reminder).
           ...(optIn ? { newsletter_requested_at: nowIso } : {}),
+          ...cardAudience,
         })
         .select("id, confirm_token")
         .single();
@@ -663,6 +689,7 @@ serve(async (req) => {
         confirmToken = existing.confirm_token;
         update.confirmation_sent_at = nowIso;
         update.source = source;
+        Object.assign(update, cardAudience);
         // Ticked the box: this email leads with the confirm button and mentions the reminder.
         if (optIn) update.newsletter_requested_at = nowIso;
       }
@@ -711,6 +738,56 @@ serve(async (req) => {
     return json(req, { ok: true });
   }
 
+  // ------------------------------------------------------------------ erase
+  // Delete on request (audience plan, 2027-01-01). Admin only (x-cron-secret),
+  // run by hand from Actions -> "Privacy: erase a subscriber" when someone asks
+  // to be deleted. Kit first (tags removed + unsubscribed; Kit's API can't
+  // delete a record, the owner does that in Kit's app), then our row. If Kit
+  // fails, our row is kept so the request can be retried. The answer holds
+  // counts only, never the address. Dry run unless dry_run is false.
+  if (action === "erase") {
+    const cronSecret = Deno.env.get("CRON_SHARED_SECRET");
+    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+      return json(req, { ok: false, code: "forbidden" }, 403);
+    }
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email.length < 3 || email.length > 254 || !EMAIL_RE.test(email)) {
+      return json(req, { ok: false, code: "invalid_email" }, 400);
+    }
+    const dryRun = body.dry_run !== false;
+    const { data: rows, error } = await supabase.from("newsletter_subscribers").select("id").eq("email", email);
+    if (error) return json(req, { ok: false, code: "server_error" }, 500);
+    // Reviews are published content with their own confirm/approve flow: counted
+    // here so the owner can decide, never deleted by this action.
+    const { count: reviewCount } = await supabase
+      .from("place_reviews")
+      .select("id", { count: "exact", head: true })
+      .eq("email", email);
+    const found = rows?.length ?? 0;
+    if (dryRun) {
+      return json(req, { ok: true, dry_run: true, subscriber_rows: found, kit_configured: kitConfigured(), place_reviews: reviewCount ?? null });
+    }
+    let kit: { found: number; tagsRemoved: number } | null = null;
+    if (kitConfigured()) {
+      try {
+        kit = await kitEraseSubscriber(email);
+      } catch (e) {
+        console.error("newsletter erase: Kit failed:", e instanceof Error ? e.message : e);
+        return json(req, { ok: false, code: "kit_failed", subscriber_rows: found }, 502);
+      }
+    }
+    const { error: delErr } = await supabase.from("newsletter_subscribers").delete().eq("email", email);
+    if (delErr) return json(req, { ok: false, code: "server_error" }, 500);
+    return json(req, {
+      ok: true,
+      deleted_rows: found,
+      kit_records: kit?.found ?? 0,
+      kit_tags_removed: kit?.tagsRemoved ?? 0,
+      kit_next_step: kit && kit.found > 0 ? "delete the subscriber in Kit's app (the API can only unsubscribe)" : null,
+      place_reviews: reviewCount ?? null,
+    });
+  }
+
   // --------------------------------------------------------------- kit_sync
   // Admin only (x-cron-secret = CRON_SHARED_SECRET): pushes confirmed
   // subscribers that never reached Kit (signed up before Kit was connected,
@@ -725,7 +802,7 @@ serve(async (req) => {
     const dryRun = body.dry_run !== false;
     const { data: rows, error } = await supabase
       .from("newsletter_subscribers")
-      .select("id, email, source, trip_pack_source")
+      .select("id, email, source, trip_pack_source, signup_destination, signup_topic, signup_campaign")
       .eq("status", "confirmed")
       .eq("pack_only", false)
       .is("kit_synced_at", null)

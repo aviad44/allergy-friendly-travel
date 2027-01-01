@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import { trackMetaPageView } from '@/utils/metaPixel';
 import {
   BrowserRouter as Router,
   Route,
@@ -76,6 +77,21 @@ const ScrollToTop = () => {
   return null;
 };
 
+// Meta Pixel PageView on in-app navigation (the Pixel's own history tracking
+// is off, see index.html). The first page is reported by index.html.
+const MetaRoutePageViews = () => {
+  const { pathname, search } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    trackMetaPageView();
+  }, [pathname, search]);
+  return null;
+};
+
 const AppContent = () => {
   const { theme, setTheme } = useTheme();
   const location = useLocation();
@@ -94,6 +110,7 @@ const AppContent = () => {
   return (
     <>
       <ScrollToTop />
+      <MetaRoutePageViews />
       <SEOHead />
       <DefaultMetaTags />
       <Toaster />

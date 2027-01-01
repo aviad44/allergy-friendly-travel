@@ -1,6 +1,6 @@
 import { MessageCircle } from "lucide-react";
 import { WHATSAPP_CHANNEL_URL } from "@/constants/whatsapp";
-import { trackGAEvent } from "@/utils/googleAnalytics";
+import { trackWhatsAppClick } from "@/utils/googleAnalytics";
 
 interface WhatsAppChannelLinkProps {
   /** Where the line sits ('footer', 'guide', ...), sent with the GA click event. */
@@ -22,7 +22,7 @@ export function WhatsAppChannelLink({ placement, className = "" }: WhatsAppChann
         target="_blank"
         rel="noopener noreferrer"
         className="underline underline-offset-2 hover:text-primary transition-colors"
-        onClick={() => trackGAEvent("whatsapp_channel_click", { placement })}
+        onClick={() => trackWhatsAppClick(placement)}
       >
         Get one allergy-friendly travel tip a week on WhatsApp
       </a>

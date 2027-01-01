@@ -3,6 +3,7 @@ import { Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { callNewsletter } from "@/utils/newsletter";
+import { signupContext, type GuideTopic } from "@/utils/audienceContext";
 
 interface EmailSignupFormProps {
   /** Which placement this is, stored with the subscriber and used for the Kit tag. */
@@ -24,6 +25,16 @@ interface EmailSignupFormProps {
    * `newsletter_opt_in`. No box when left out.
    */
   optInLabel?: ReactNode;
+  /**
+   * What the form's page is about when no guide sets it (the gluten-free pack
+   * offer: "gluten"). Describes the page, not the visitor.
+   */
+  topic?: GuideTopic;
+}
+
+function audienceFields(topic?: GuideTopic) {
+  const ctx = signupContext(typeof window !== "undefined" ? window.location.pathname : "");
+  return topic && topic !== "general" ? { ...ctx, signup_topic: topic } : ctx;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -35,7 +46,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 /** One email field with a honeypot, shared by the newsletter box and the trip pack offer. */
 export function EmailSignupForm({
-  source, buttonLabel, submittingLabel, doneMessage, intro, privacy, className, onSubscribed, optInLabel,
+  source, buttonLabel, submittingLabel, doneMessage, intro, privacy, className, onSubscribed, optInLabel, topic,
 }: EmailSignupFormProps) {
   const [email, setEmail] = useState("");
   // Honeypot: hidden from people, tempting to bots. Anything in here => the
@@ -58,6 +69,10 @@ export function EmailSignupForm({
       source,
       website,
       ...(optInLabel ? { newsletter_opt_in: optIn } : {}),
+      // Audience plan (2027-01-01): page, destination, topic and landing
+      // campaign, for Kit tags. The server keeps the topic only while the
+      // KIT_TOPIC_TAGS switch is on (docs/audience-data-plan.md).
+      ...audienceFields(topic),
     });
     if (result.ok) {
       setStatus("done");

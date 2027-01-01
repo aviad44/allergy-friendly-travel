@@ -2,7 +2,7 @@
 import { toast } from "sonner";
 import { copyToClipboard, downloadAsPDF, downloadAsPNG, shareToWhatsApp } from '../utils/cardGeneration';
 import { DEFAULT_SOCIAL_IMAGE } from "@/utils/socialSharing";
-import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from "@/utils/googleAnalytics";
+import { trackCardDownload, trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from "@/utils/googleAnalytics";
 
 export function useAllergyCardSharing() {
   const handleCopyToClipboard = (generatedCard: string | null, translatedCard: string | null) => {
@@ -16,17 +16,20 @@ export function useAllergyCardSharing() {
 
   // Export tracking fires only after the file was actually generated and
   // handed to the browser (the download functions resolve true), never on a
-  // failed export, and at most once per session per format. No card content,
-  // allergens or language are sent.
-  const handleDownloadPDF = async (allergies: string[], translatedCard: string | null) => {
+  // failed export, and at most once per session per format. No card content
+  // or allergens are sent. `card_download` (audience plan, 2027-01-01) counts
+  // every download with the card's language; the allergies stay out.
+  const handleDownloadPDF = async (allergies: string[], translatedCard: string | null, language?: string) => {
     if (await downloadAsPDF(allergies, translatedCard)) {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.pdfExported);
+      trackCardDownload('pdf', language);
     }
   };
 
-  const handleDownloadPNG = async (allergies: string[], translatedCard: string | null) => {
+  const handleDownloadPNG = async (allergies: string[], translatedCard: string | null, language?: string) => {
     if (await downloadAsPNG(allergies, translatedCard)) {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.pngExported);
+      trackCardDownload('png', language);
     }
   };
 

@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Audience data plan: GA4 events, Kit tags, weekly dashboard, privacy (2027-01-01)
+  - RATIONALE: owner wants to know who the site reaches (visits, signups, destinations, allergen topics, Booking clicks) lawfully, with consent, never sharing health data. See `docs/audience-data-plan.md`.
+  - HOW-TO: owner creates the GA4 custom dimensions and the `allergies` URL redaction; apply `20270101090000_newsletter_signup_audience.sql`; deploy `newsletter` + `weekly-content-plan`; merge. `KIT_TOPIC_TAGS=true` only after a lawyer's yes.
+  - DoD: GA4 DebugView shows `guide_view`, `card_download`, `search_no_result` with their parameters only after "Accept"; no facebook.com request from a `/search-results?...allergies=` page; a new confirmed signup has `dest-`/`campaign-` tags in Kit; the Monday run summary shows the audience dashboard; "Privacy: erase a subscriber" dry run returns counts only.
 - [ ] Short links /go/<slug> (2026-12-31)
   - RATIONALE: readable campaign links (go/card, go/nye-fb) that carry UTM tags, stay out of search and the sitemap, and can be repointed later. See `docs/go-links.md`.
   - HOW-TO: owner checks the 4 slugs' destinations and UTMs in `netlify/go-links.mjs`, then merges. To add one: one line in `GO_LINKS`.
