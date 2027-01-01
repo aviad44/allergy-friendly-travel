@@ -115,7 +115,7 @@ function inWindow(iso: string | null | undefined, start: string, endExclusive: s
 /**
  * A translation-card email with the newsletter box left unticked. The visitor
  * asked for their card, not for the email list, so such a row is never an
- * unconfirmed signup (2027-01-01: 11 of the week's 14 "signup requests" were
+ * unconfirmed signup (2027-01-01: 10 of the week's 14 "signup requests" were
  * these, which made the confirmation rate look like 1 in 14). Card rows from
  * before 2026-12-28 carry no newsletter_requested_at even if the box was ticked.
  */
