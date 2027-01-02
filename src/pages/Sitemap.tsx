@@ -25,6 +25,7 @@ const MAIN_PAGES: SitemapLink[] = [
   { title: 'Gluten-Free Hotels', path: '/gluten-free-hotels' },
   { title: "New Year's Eve With Food Allergies", path: '/destinations/new-years-eve-food-allergies' },
   { title: "Valentine's Day Hotels for Couples With Food Allergies", path: '/destinations/valentines-day-allergy-friendly-hotels' },
+  { title: 'Gluten-Free Pizza for Celiacs', path: '/destinations/gluten-free-pizza-celiac' },
   { title: 'Allergy Translation Card', path: '/allergy-translation-card' },
   { title: 'Thai Peanut Allergy Card', path: '/allergy-translation-card/thai-peanut-allergy' },
   { title: 'Japanese Allergy Card', path: '/allergy-translation-card/japanese' },
