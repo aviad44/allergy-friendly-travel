@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { copyToClipboard, downloadAsPDF, downloadAsPNG, shareToWhatsApp } from '../utils/cardGeneration';
 import { DEFAULT_SOCIAL_IMAGE } from "@/utils/socialSharing";
 import { trackCardDownload, trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from "@/utils/googleAnalytics";
+import { notifyCardDownloaded } from "@/utils/cardDownloadSignal";
 
 export function useAllergyCardSharing() {
   const handleCopyToClipboard = (generatedCard: string | null, translatedCard: string | null) => {
@@ -18,11 +19,13 @@ export function useAllergyCardSharing() {
   // handed to the browser (the download functions resolve true), never on a
   // failed export, and at most once per session per format. No card content
   // or allergens are sent. `card_download` (audience plan, 2027-01-01) counts
-  // every download with the card's language; the allergies stay out.
+  // every download with the card's language; the allergies stay out. The
+  // support offer in the thank-you block listens for notifyCardDownloaded().
   const handleDownloadPDF = async (allergies: string[], translatedCard: string | null, language?: string) => {
     if (await downloadAsPDF(allergies, translatedCard)) {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.pdfExported);
       trackCardDownload('pdf', language);
+      notifyCardDownloaded('pdf');
     }
   };
 
@@ -30,6 +33,7 @@ export function useAllergyCardSharing() {
     if (await downloadAsPNG(allergies, translatedCard)) {
       trackGAEventOncePerSession(TRANSLATION_CARD_EVENTS.pngExported);
       trackCardDownload('png', language);
+      notifyCardDownloaded('png');
     }
   };
 

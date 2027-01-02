@@ -4,6 +4,7 @@ import { AFFILIATE_REL, SAFETYWING_REFERRAL_URL, isSafetyWingActive } from '@/co
 import { trackGAEvent } from '@/utils/googleAnalytics';
 import { NewsletterSignup } from '@/components/newsletter/NewsletterSignup';
 import { WhatsAppChannelLink } from '@/components/newsletter/WhatsAppChannelLink';
+import { SupportOffer } from './SupportOffer';
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
 import { getLanguageNameFromCode } from '../utils/translationService';
 import {
@@ -26,7 +27,7 @@ interface CardThankYouProps {
  * Thank-you block shown under the generator once a card is ready (owner,
  * 2026-12-20). Inline, never a popup, and nothing in it is needed to get the
  * card: the card stays free with no signup. Order is fixed: matched guide,
- * email signup, WhatsApp line.
+ * support offer (only after a download), email signup, WhatsApp line.
  */
 export function CardThankYou({ languageCode, utmMedium = 'thank_you' }: CardThankYouProps) {
   const guides = guidesForLanguage(languageCode);
@@ -97,6 +98,11 @@ export function CardThankYou({ languageCode, utmMedium = 'thank_you' }: CardThan
           </p>
         )}
       </div>
+
+      {/* Support pilot (owner, 2027-01-02): renders nothing until a PDF/PNG was
+          handed to the browser, once per session. Placed after the guides so
+          the guide links keep the first spot. */}
+      <SupportOffer />
 
       {/* b. Same Kit-connected, double opt-in form as the guides */}
       <NewsletterSignup

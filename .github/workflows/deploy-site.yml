@@ -109,6 +109,12 @@ jobs:
         if: steps.mode.outputs.mode != 'hook'
         run: node --experimental-strip-types scripts/test-gluten-guide.mjs
 
+      - name: Support offer tests
+        if: steps.mode.outputs.mode != 'hook'
+        # Offline: the $5 support offer stays off production until a provider
+        # link is set, and the link can only be a provider's own page.
+        run: node --experimental-strip-types scripts/test-support-offer.mjs
+
       - name: Build, prerender and verify canonicals
         if: steps.mode.outputs.mode != 'hook'
         run: npm run build && npm run prerender && npm run verify-seo
