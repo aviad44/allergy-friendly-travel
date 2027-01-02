@@ -40,6 +40,7 @@ const Accessibility = lazy(() => import('@/pages/Accessibility'));
 const CruiseLines = lazy(() => import('@/pages/destinations/CruiseLines'));
 const Airlines = lazy(() => import('./pages/destinations/Airlines'));
 const NewYearsEve = lazy(() => import('./pages/destinations/NewYearsEve'));
+const ValentinesDayHotels = lazy(() => import('./pages/destinations/ValentinesDayHotels'));
 const GlutenFreePizza = lazy(() => import('./pages/destinations/GlutenFreePizza'));
 const Madrid = lazy(() => import('./pages/destinations/Madrid'));
 const FlyingWithEpipens = lazy(() => import('./pages/destinations/FlyingWithEpipens'));
@@ -147,6 +148,7 @@ const AppContent = () => {
             <Route path="/destinations/cruise-lines" element={<CruiseLines />} />
             <Route path="/destinations/airlines" element={<Airlines />} />
             <Route path="/destinations/new-years-eve-food-allergies" element={<NewYearsEve />} />
+            <Route path="/destinations/valentines-day-allergy-friendly-hotels" element={<ValentinesDayHotels />} />
             <Route path="/destinations/gluten-free-pizza-celiac" element={<GlutenFreePizza />} />
             <Route path="/destinations/madrid" element={<Madrid />} />
             <Route path="/destinations/flying-with-epipens" element={<FlyingWithEpipens />} />
