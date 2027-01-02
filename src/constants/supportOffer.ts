@@ -13,6 +13,10 @@
 // (allergies, language, the card itself) is ever added to it.
 export const SUPPORT_OFFER_URL = '';
 
+// PayPal sandbox payment link, for test payments on PR previews and local dev
+// only (never used on the production site). Empty = placeholder button.
+export const SUPPORT_OFFER_SANDBOX_URL = '';
+
 /** Shown on the button. The real amount is fixed on the provider's page. */
 export const SUPPORT_OFFER_AMOUNT_LABEL = '$5';
 
@@ -37,8 +41,27 @@ export function isAllowedSupportUrl(url: string): boolean {
   }
 }
 
+export function isAllowedSandboxUrl(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === 'https:' && u.hostname === 'www.sandbox.paypal.com' && !u.search && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
 export function isSupportOfferLive(): boolean {
   return isAllowedSupportUrl(SUPPORT_OFFER_URL);
+}
+
+/**
+ * The link the button opens: the real one once it is set; on previews only,
+ * the sandbox one for a test payment. '' = placeholder button.
+ */
+export function supportOfferHref(): string {
+  if (isSupportOfferLive()) return SUPPORT_OFFER_URL.trim();
+  if (isPreviewHost() && isAllowedSandboxUrl(SUPPORT_OFFER_SANDBOX_URL)) return SUPPORT_OFFER_SANDBOX_URL.trim();
+  return '';
 }
 
 /** Live on any host once the URL is set; before that, previews only. */

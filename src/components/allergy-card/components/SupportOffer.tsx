@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { HandHeart } from 'lucide-react';
 import {
   SUPPORT_OFFER_AMOUNT_LABEL,
-  SUPPORT_OFFER_URL,
   isSupportOfferActive,
   isSupportOfferLive,
+  supportOfferHref,
 } from '@/constants/supportOffer';
 import { CARD_DOWNLOADED_EVENT, claimSupportOfferForSession } from '@/utils/cardDownloadSignal';
 import { SUPPORT_OFFER_EVENTS, trackGAEventOncePerSession } from '@/utils/googleAnalytics';
@@ -54,9 +54,10 @@ export function SupportOffer() {
   if (!active || !visible) return null;
 
   const live = isSupportOfferLive();
+  const href = supportOfferHref();
   const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     trackGAEventOncePerSession(SUPPORT_OFFER_EVENTS.click);
-    if (!live) e.preventDefault();
+    if (!href) e.preventDefault();
   };
 
   return (
@@ -78,8 +79,8 @@ export function SupportOffer() {
         supports the development of more resources for travellers with food allergies.
       </p>
       <a
-        href={live ? SUPPORT_OFFER_URL : '#'}
-        target={live ? '_blank' : undefined}
+        href={href || '#'}
+        target={href ? '_blank' : undefined}
         rel="noopener noreferrer"
         onClick={onClick}
         className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition-colors sm:w-auto"
@@ -88,7 +89,9 @@ export function SupportOffer() {
       </a>
       <p className="mt-2 text-xs text-muted-foreground">Optional. Your allergy card is always free.</p>
       {!live && (
-        <p className="mt-2 text-xs font-medium text-amber-800">Preview only: the payment link is not connected yet.</p>
+        <p className="mt-2 text-xs font-medium text-amber-800">
+          {href ? 'Preview only: PayPal sandbox, no real money.' : 'Preview only: the payment link is not connected yet.'}
+        </p>
       )}
     </div>
   );

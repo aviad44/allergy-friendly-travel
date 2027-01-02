@@ -37,6 +37,9 @@ promises no tax benefit.
 - Test: `node --experimental-strip-types scripts/test-support-offer.mjs`
   (also in the Deploy site job).
 
+Test payments: `SUPPORT_OFFER_SANDBOX_URL` (a `www.sandbox.paypal.com`
+link) is used on PR previews and local dev only, never on production.
+
 To go live: set `SUPPORT_OFFER_URL` to the provider's hosted $5 page. To
 stop: set it back to `''` and deploy.
 
@@ -44,7 +47,7 @@ stop: set it back to `''` and deploy.
 
 | Provider | Israel | Fee on a one-off $5 | Net per $5 (estimate) | Notes |
 |---|---|---|---|---|
-| PayPal payment link (recommended) | Yes, business account, no setup or monthly fee | 4.40% + $0.30 (US, Canada, Europe payers), 5.40% + $0.30 (others), plus 18% VAT on the fee | about $4.39 (US/EU), $4.33 (others); about $4.26 / $4.20 after converting to shekels (2.95% incl. VAT) | Sandbox for test payments, fixed amount, card without a PayPal account, refunds free (the fee isn't returned), dispute fee 30 ILS + VAT. Withdrawal to an Israeli bank: 8 ILS + VAT under 1,000 ILS, free above. |
+| PayPal payment link (recommended; owner picked it 2027-01-02) | Yes, business account, no setup or monthly fee | 4.40% + $0.30 (US, Canada, Europe payers), 5.40% + $0.30 (others), plus 18% VAT on the fee | about $4.39 (US/EU), $4.33 (others); about $4.26 / $4.20 after converting to shekels (2.95% incl. VAT) | Sandbox for test payments, fixed amount, card without a PayPal account, refunds free (the fee isn't returned), dispute fee 30 ILS + VAT. Withdrawal to an Israeli bank: 8 ILS + VAT under 1,000 ILS, free above. |
 | Ko-fi on PayPal | Yes, through PayPal (Stripe is not available in Israel) | Ko-fi 0% on one-off tips, then the same PayPal fee | same as PayPal | Nicer tip page, but no test environment, no return to the site, Ko-fi branding. |
 | Buy Me a Coffee | Yes, payouts through Stripe Express | 5% + Stripe 2.9% + $0.30, +1.5% for non-US cards | about $4.31 (US card), $4.23 (other cards), before 1.25% + $0.50 per cross-border payout and currency conversion | Apple Pay / Google Pay through Stripe. Highest cost; a new Stripe Express onboarding. |
 

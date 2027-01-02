@@ -2,7 +2,7 @@
 //   node --experimental-strip-types scripts/test-support-offer.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SUPPORT_OFFER_URL, isAllowedSupportUrl, isPreviewHost } from '../src/constants/supportOffer.ts';
+import { SUPPORT_OFFER_SANDBOX_URL, SUPPORT_OFFER_URL, isAllowedSandboxUrl, isAllowedSupportUrl, isPreviewHost } from '../src/constants/supportOffer.ts';
 
 // Shown on PR previews and local dev only while no provider link is set.
 for (const h of ['pr-201--allergy-free-travel.netlify.app', 'localhost', '127.0.0.1']) assert.equal(isPreviewHost(h), true, h);
@@ -18,6 +18,13 @@ for (const u of ['', 'http://www.paypal.com/ncp/payment/ABC', 'https://paypal.co
 
 // Whatever is committed must be empty (pilot off) or an allowed link.
 assert.ok(SUPPORT_OFFER_URL === '' || isAllowedSupportUrl(SUPPORT_OFFER_URL), 'SUPPORT_OFFER_URL must be empty or a provider page');
+
+// The sandbox link is PayPal's sandbox only, and never counts as a live link.
+assert.equal(isAllowedSandboxUrl('https://www.sandbox.paypal.com/ncp/payment/ABC123'), true);
+assert.equal(isAllowedSupportUrl('https://www.sandbox.paypal.com/ncp/payment/ABC123'), false);
+for (const u of ['https://www.paypal.com/ncp/payment/ABC', 'https://sandbox.paypal.com.evil.com/x', 'https://www.sandbox.paypal.com/x?a=1'])
+  assert.equal(isAllowedSandboxUrl(u), false, u);
+assert.ok(SUPPORT_OFFER_SANDBOX_URL === '' || isAllowedSandboxUrl(SUPPORT_OFFER_SANDBOX_URL), 'SUPPORT_OFFER_SANDBOX_URL must be empty or a PayPal sandbox page');
 
 // The offer's wording and links: "support"/"contribution", never a donation;
 // the events carry no parameters; the link never sends the referrer.
