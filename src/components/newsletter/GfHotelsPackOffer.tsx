@@ -47,6 +47,7 @@ export function GfHotelsPackOffer({ page, placement }: GfHotelsPackOfferProps) {
     <section ref={ref} aria-labelledby={headingId} className="my-10">
       <EmailSignupForm
         source={GF_PACK_SIGNUP_SOURCE[page]}
+        topic="gluten"
         className="rounded-xl border border-teal-200 bg-teal-50/60 p-5 sm:p-6"
         buttonLabel="Send me the PDF"
         submittingLabel="Sending…"

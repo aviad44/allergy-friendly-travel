@@ -99,6 +99,12 @@ jobs:
         if: steps.mode.outputs.mode != 'hook'
         run: node scripts/test-go-links.mjs
 
+      - name: Audience data plan tests
+        if: steps.mode.outputs.mode != 'hook'
+        # Offline: topic/campaign parsing, Kit tags, the dashboard's "not
+        # measured" rules, and that Meta gets no allergies (docs/audience-data-plan.md).
+        run: node --experimental-strip-types scripts/test-audience.mjs
+
       - name: Build, prerender and verify canonicals
         if: steps.mode.outputs.mode != 'hook'
         run: npm run build && npm run prerender && npm run verify-seo

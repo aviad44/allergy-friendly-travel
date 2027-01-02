@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { callNewsletter } from '@/utils/newsletter';
 import { NEWSLETTER_ENABLED } from '@/constants/newsletter';
 import { trackGAEventOncePerSession, TRANSLATION_CARD_EVENTS } from '@/utils/googleAnalytics';
+import { getLandingCampaign } from '@/utils/audienceContext';
 import { CARD_PAGE_URL, cardNewsletterSource, primaryGuidePath } from '../utils/cardFollowUp';
 
 interface CardEmailAndShareProps {
@@ -80,6 +81,10 @@ export function CardEmailAndShare({ languageCode, selectedAllergies, translatedC
       translated_text: translatedCard,
       guide_path: primaryGuidePath(languageCode),
       newsletter_opt_in: wantsGuides,
+      // Audience plan (2027-01-01): page and landing campaign only. The card's
+      // allergies above are used for the email and never become a Kit tag.
+      signup_page: typeof window !== 'undefined' ? window.location.pathname.slice(0, 120) : null,
+      signup_campaign: getLandingCampaign(),
     });
     if (result.ok) {
       setStatus('sent');

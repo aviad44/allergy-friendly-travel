@@ -77,12 +77,12 @@ const Privacy = () => {
                   <td className="p-2 border-b">Consent (off until you accept)</td>
                 </tr>
                 <tr>
-                  <td className="p-2 border-b">Advertising measurement (Meta Pixel): pages viewed and searches made after arriving from our Facebook or Instagram ads</td>
+                  <td className="p-2 border-b">Advertising measurement (Meta Pixel): pages viewed after arriving from our Facebook or Instagram ads (never a search results page, whose address holds the allergies you searched for)</td>
                   <td className="p-2 border-b">To measure our ads</td>
                   <td className="p-2 border-b">Consent (off until you accept)</td>
                 </tr>
                 <tr>
-                  <td className="p-2 border-b">Newsletter and free PDFs: email address, signup form, dates you asked and confirmed</td>
+                  <td className="p-2 border-b">Newsletter and free PDFs: email address, signup form, the page, destination and ad campaign you signed up from, dates you asked and confirmed</td>
                   <td className="p-2 border-b">To send what you asked for</td>
                   <td className="p-2 border-b">Consent (double opt-in)</td>
                 </tr>
@@ -143,7 +143,7 @@ const Privacy = () => {
             <li>Supabase: database and server functions (newsletter list, reviews, questionnaire answers).</li>
             <li>Netlify: website hosting (server logs).</li>
             <li>Resend: sending confirmation emails, the translation card email, review confirmations and welcome emails.</li>
-            <li>Kit (ConvertKit): the weekly newsletter, only if you subscribe to it.</li>
+            <li>Kit (ConvertKit): the weekly newsletter, only if you subscribe to it. Kit gets your email address with tags for the page, destination and campaign you signed up from, never the allergies you enter on a translation card or in a search.</li>
             <li>OpenAI: translating the text of your allergy translation card, and answering questions you type into our chat tool, where offered. We don't send your name or email with them, so please don't type them in.</li>
             <li>Google: Google Analytics (only with your consent), Google Places (to look up hotels and restaurants for a destination you search), and Google Fonts (font files load from Google's servers, which see your IP address).</li>
             <li>Meta Platforms: the Meta Pixel (only with your consent).</li>

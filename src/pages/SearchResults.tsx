@@ -14,7 +14,8 @@ import { AlertCircle, ExternalLink } from "lucide-react";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
 import { useBookingDates, bookingDatesFromParams, setBookingDates } from "@/utils/bookingDates";
 import { BookingDatePicker } from "@/components/booking/BookingDatePicker";
-import { trackHotelBookingClick } from "@/utils/googleAnalytics";
+import { trackHotelBookingClick, trackSearchNoResult } from "@/utils/googleAnalytics";
+import { setGuideContext } from "@/utils/audienceContext";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RestaurantInfo } from "@/types/restaurant";
 import { trackSiteSearch } from "@/utils/metaPixel";
@@ -153,6 +154,13 @@ const SearchResults = () => {
   const mode = searchParams.get("mode") || "hotels";
   const allergies = allergiesParam;
 
+  // Audience plan (2027-01-01): booking clicks from a search carry its city.
+  // Only the destination: the allergies searched for never go to analytics.
+  useEffect(() => {
+    setGuideContext(destination ? { destination, topic: "general" } : null);
+    return () => setGuideContext(null);
+  }, [destination]);
+
   // A stay carried in the URL (from the date picker's Search button, or a
   // shared link) becomes the page's stay, so every result opens Booking.com
   // with those dates.
@@ -230,6 +238,7 @@ const SearchResults = () => {
           // "we've hit our budget" message reads as broken/alarming rather
           // than as an ordinary empty result.
           setHotelError('No allergy-friendly hotels found for your search criteria.');
+          trackSearchNoResult(destination, "hotels");
           console.log(data?.budgetLimitReached ? '🛑 Monthly search budget reached (shown to user as a normal empty result)' : '⚠️ No hotels found in response');
         }
       } catch (error) {
@@ -285,6 +294,7 @@ const SearchResults = () => {
       }
       
       setRestaurants(data.places || []);
+      if (!data.places || data.places.length === 0) trackSearchNoResult(destination, "restaurants");
       setQueryPhrase(data.queryPhrase || 'allergy friendly');
       setFallbackUrl(data.fallbackUrl || `https://www.google.com/maps/search/allergy+friendly+restaurants+in+${encodeURIComponent(destination)}`);
       
