@@ -173,15 +173,17 @@ export const TRANSLATION_CARD_EVENTS = {
 } as const;
 
 // "Support the project" pilot (owner, 2027-01-02; docs/support-offer-pilot.md).
-// Both once per session. No parameters at all: never a payment detail, an
-// email, the card's allergies or its language. Like every gtag call, they
+// Both once per session. The click carries only `amount_tier` ('5', '10' or
+// '20', the button pressed); never a payment detail, an email, the card's
+// allergies or its language. Register `amount_tier` as an event-scoped custom
+// dimension before relying on it (it doesn't apply to earlier events). Like every gtag call, they
 // only reach Google after the visitor accepts analytics (index.html), so the
 // pilot counts consenting visitors only. A completed payment is NEVER read
 // from these: payments are counted from the provider's own report.
 export const SUPPORT_OFFER_EVENTS = {
   /** At least half of the offer was on screen after a card download. */
   view: 'support_offer_view',
-  /** Clicked "Support the project" (opens the provider's page). */
+  /** Clicked an amount button (opens the provider's page). */
   click: 'support_offer_click',
 } as const;
 
