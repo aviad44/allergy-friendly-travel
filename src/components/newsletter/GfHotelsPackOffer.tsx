@@ -2,18 +2,18 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { NEWSLETTER_ENABLED } from "@/constants/newsletter";
-import { GF_PACK_HOTEL_COUNT, GF_PACK_SIGNUP_SOURCE, type GfPackPage } from "@/constants/tripPack";
+import { GF_PACK_HOTEL_COUNT, gfPackSignupSource, type GfPackOfferPage } from "@/constants/tripPack";
 import { EmailSignupForm } from "@/components/newsletter/EmailSignupForm";
 import { TRIP_PACK_EVENTS, trackEmailSignup, trackGAEvent, trackGAEventOncePerSession } from "@/utils/googleAnalytics";
 
 interface GfHotelsPackOfferProps {
-  page: GfPackPage;
+  page: GfPackOfferPage;
   placement: "intro" | "end";
 }
 
 /**
  * Offer for the free gluten-free hotels pack PDF (owner, 2026-12-29), inline on
- * /gluten-free-hotels/ and /gluten-free/. Never a popup and never a gate: every
+ * /gluten-free-hotels/, /gluten-free/ and gluten-free city guides. Never a popup and never a gate: every
  * hotel in the pack is also listed on /gluten-free-hotels/ with its guest quote.
  * The weekly newsletter is a separate box, unticked by default.
  */
@@ -46,7 +46,7 @@ export function GfHotelsPackOffer({ page, placement }: GfHotelsPackOfferProps) {
   return (
     <section ref={ref} aria-labelledby={headingId} className="my-10">
       <EmailSignupForm
-        source={GF_PACK_SIGNUP_SOURCE[page]}
+        source={gfPackSignupSource(page)}
         topic="gluten"
         className="rounded-xl border border-teal-200 bg-teal-50/60 p-5 sm:p-6"
         buttonLabel="Send me the PDF"

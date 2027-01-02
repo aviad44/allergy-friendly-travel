@@ -24,6 +24,9 @@ import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
 import { tripPackPageFor } from "@/constants/tripPack";
+import { GfHotelsPackOffer } from "@/components/newsletter/GfHotelsPackOffer";
+import { GlutenFreeHubLinks } from "@/components/GlutenFreeHubLinks";
+import { isGlutenFreeGuide } from "@/utils/glutenGuide";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown, guestReportDescription } from "@/utils/jsonld";
 import { GuideSummaryTable } from "@/components/GuideSummaryTable";
@@ -302,6 +305,7 @@ const RestaurantDetail = () => {
   // a redirect (see buildCanonical in utils/seo.ts for why).
   const articleUrl = `https://www.allergy-free-travel.com/restaurants/${article.slug}/`;
   const tripPackPage = tripPackPageFor(article.slug);
+  const glutenFreeGuide = isGlutenFreeGuide(article.title, article.slug);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -476,14 +480,28 @@ const RestaurantDetail = () => {
             />
           </div>
 
+          {glutenFreeGuide && (
+            <div className="mb-10">
+              <GlutenFreeHubLinks kind="restaurant" />
+            </div>
+          )}
+
           {conversion ? (
             <div className="mb-10">
-              <NewsletterSignup source={guideNewsletterSource(article.slug, [destinationCity])} />
+              {glutenFreeGuide && !tripPackPage ? (
+                <GfHotelsPackOffer page="guide" placement="end" />
+              ) : (
+                <NewsletterSignup source={guideNewsletterSource(article.slug, [destinationCity])} />
+              )}
               <WhatsAppChannelLink placement="restaurant-guide" className="mt-3 px-1" />
             </div>
           ) : (
             <div className="mb-10">
-              {tripPackPage && <TripPackOffer page={tripPackPage} placement="end" />}
+              {tripPackPage ? (
+                <TripPackOffer page={tripPackPage} placement="end" />
+              ) : (
+                glutenFreeGuide && <GfHotelsPackOffer page="guide" placement="end" />
+              )}
               <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
             </div>
           )}

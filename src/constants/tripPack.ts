@@ -37,7 +37,8 @@ export const TRIP_PACK_COUNTS = {
 // ---------------------------------------------------------------------------
 // Gluten-free hotels pack (owner approved, 2026-12-29): a free PDF of 7 hotels
 // from our guides where guests reported gluten-free meals, built by
-// scripts/gf-hotels-pack.mjs. Offered on /gluten-free-hotels/ and /gluten-free/.
+// scripts/gf-hotels-pack.mjs. Offered on /gluten-free-hotels/, /gluten-free/ and,
+// since 2027-01-02, on gluten-free city guides.
 // The weekly newsletter is a separate, unticked box; without it the signup
 // gets the PDF and the 4 welcome emails only (newsletter/welcome-email.ts).
 
@@ -52,6 +53,17 @@ export const GF_PACK_SIGNUP_SOURCE: Record<GfPackPage, string> = {
   "gluten-free-hotels": "gf-hotels-pack",
   "gluten-free-hub": "gf-hotels-pack-hub",
 };
+
+/**
+ * Where the pack offer is shown. "guide" = a city guide whose title is about
+ * gluten-free / coeliac travel (2027-01-02, isGlutenFreeGuide). Guide signups
+ * reuse the gf-hotels-pack source, so the newsletter function and the welcome
+ * emails need no change; signup_page (audience fields) says which guide.
+ */
+export type GfPackOfferPage = GfPackPage | "guide";
+
+export const gfPackSignupSource = (page: GfPackOfferPage): string =>
+  GF_PACK_SIGNUP_SOURCE[page === "guide" ? "gluten-free-hotels" : page];
 
 export const isGfPackPage = (value: unknown): value is GfPackPage =>
   value === "gluten-free-hotels" || value === "gluten-free-hub";

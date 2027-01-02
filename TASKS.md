@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Gluten-free guides link to the gluten-free hubs and the PDF (2027-01-02)
+  - RATIONALE: gluten-free pages bring half the Booking clicks, but `/gluten-free-hotels/` gets them from paid social and ranks around 46 on Google; no guide linked to it or to `/gluten-free/`.
+  - HOW-TO: owner reviews the draft PR's preview on a gluten-free guide (e.g. `/destinations/rome/`, `/restaurants/gluten-free-eating-in-rome/`) and a non-gluten guide (e.g. `/destinations/crete/`), then merges.
+  - DoD: the links box and the PDF offer show on gluten-free guides only; Search Console shows impressions for `/gluten-free/` and a better position for `/gluten-free-hotels/` 4 to 8 weeks after merge; guide signups appear with `trip_pack_source` `gf-hotels-pack` and a guide's `signup_page`.
 - [ ] Audience data plan: GA4 events, Kit tags, weekly dashboard, privacy (2027-01-01)
   - RATIONALE: owner wants to know who the site reaches (visits, signups, destinations, allergen topics, Booking clicks) lawfully, with consent, never sharing health data. See `docs/audience-data-plan.md`.
   - HOW-TO: owner creates the GA4 custom dimensions and the `allergies` URL redaction; apply `20270101090000_newsletter_signup_audience.sql`; deploy `newsletter` + `weekly-content-plan`; merge. `KIT_TOPIC_TAGS=true` only after a lawyer's yes.
