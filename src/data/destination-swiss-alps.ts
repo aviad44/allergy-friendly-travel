@@ -5,7 +5,7 @@ import { DestinationContent } from '@/types/definitions';
 console.log("Loading destination-swiss-alps.ts module");
 
 export const swissAlpsContent: DestinationContent = {
-  intro: "Experience the majestic Swiss Alps with peace of mind, offering allergy-aware accommodations across stunning mountain regions.",
+  intro: "Allergy-aware hotels and chalets across the Swiss Alps, with what guests reported about food allergies.",
   hotels: [
     {
       name: "Giardino Mountain",
@@ -44,12 +44,12 @@ export const swissAlpsContent: DestinationContent = {
       answer: "Many Swiss hotels offer personalized meal planning, separate cooking areas, and staff trained in cross-contamination prevention."
     },
     {
-      question: "Are mountain accommodations safe for allergy sufferers?",
-      answer: "Yes, many Alpine hotels now provide hypoallergenic rooms, HEPA air filters, and detailed allergy management protocols."
+      question: "How do Alpine hotels handle allergies?",
+      answer: "Some Alpine hotels offer hypoallergenic rooms, air filters and written allergy procedures, but no hotel can promise a meal free of your allergen. Ask each hotel what it does before you book."
     },
     {
       question: "Can I find self-catering options for severe allergies?",
-      answer: "Absolutely. Many chalets and Airbnbs like Haus Andorra and Chesa Plattner offer allergy-safe kitchens with separate utensils and fragrance-free cleaning."
+      answer: "Yes. Self-catering chalets and apartments, such as Haus Andorra and Chesa Plattner, let you cook for yourself. Ask the host about utensils, cleaning products and what was cooked there before."
     },
     {
       question: "What should I tell hotels in advance about my allergies?",

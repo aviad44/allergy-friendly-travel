@@ -32,7 +32,7 @@ const RESTAURANTS_PER_PAGE = 6;
 const MIN_PAGES = 8;
 const MAX_PAGES = 10;
 
-function esc(text) {
+export function esc(text) {
   return String(text ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -41,7 +41,7 @@ export const siteUrl = (route) => `${SITE}${route.endsWith('/') ? route : `${rou
 
 const link = (route, label) => `<a href="${esc(siteUrl(route))}">${esc(label)}</a>`;
 
-const chunk = (list, size) =>
+export const chunk = (list, size) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
 /** Identifies the review a summary was written from, without storing its text. */
@@ -200,7 +200,11 @@ export function packHtml({ hotels, restaurants, airlineCount, date }) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>London trip pack | Allergy-Free Travel</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=block" rel="stylesheet">
 <style>
-  @page{size:A4;margin:0}
+${PACK_CSS}</style></head><body>${body}</body></html>`;
+}
+
+/** Page styles shared by every pack (A4, one .page section per page). */
+export const PACK_CSS = `  @page{size:A4;margin:0}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font:400 12pt/1.5 'Inter',Arial,sans-serif;color:#1f2937;-webkit-print-color-adjust:exact}
   .page{width:210mm;height:297mm;padding:18mm 20mm 0;display:flex;flex-direction:column;break-after:page;overflow:hidden}
@@ -244,14 +248,13 @@ export function packHtml({ hotels, restaurants, airlineCount, date }) {
   .checklist li::before{content:'';position:absolute;left:0;top:.8mm;width:4.2mm;height:4.2mm;border:.4mm solid #0f766e;border-radius:.8mm}
   .lines div{height:9mm;border-bottom:.3mm solid #d1d5db}
   .more dt{font-size:13pt;margin-top:6mm}
-</style></head><body>${body}</body></html>`;
-}
+`;
 
 /** Number of pages in a PDF written by Chrome (its page objects are uncompressed). */
 export const pdfPageCount = (buffer) =>
   (Buffer.from(buffer).toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
 
-export async function renderPack(browser, html) {
+export async function renderPack(browser, html, { minPages = MIN_PAGES, maxPages = MAX_PAGES } = {}) {
   const page = await browser.newPage();
   try {
     await page.setContent(html, { waitUntil: 'load', timeout: 30000 });
@@ -267,22 +270,22 @@ export async function renderPack(browser, html) {
     const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     const count = pdfPageCount(pdf);
     if (count !== total) throw new Error(`expected ${total} pages, got ${count}`);
-    if (count < MIN_PAGES || count > MAX_PAGES) throw new Error(`${count} pages, expected ${MIN_PAGES} to ${MAX_PAGES}`);
+    if (count < minPages || count > maxPages) throw new Error(`${count} pages, expected ${minPages} to ${maxPages}`);
     return { pdf, count };
   } finally {
     await page.close();
   }
 }
 
-async function countAirlines() {
+export async function countAirlines() {
   const source = await readFile(path.resolve('src/data/airlinePolicies.ts'), 'utf8');
   const count = (source.match(/^\s*airline:\s*["'`]/gm) || []).length;
   if (count === 0) throw new Error('could not count the airlines in src/data/airlinePolicies.ts');
   return count;
 }
 
-async function fetchLivePdf() {
-  const res = await fetch(`${SITE}/${PDF_PATH}`, { signal: AbortSignal.timeout(30000) });
+export async function fetchLivePdf(pdfPath = PDF_PATH) {
+  const res = await fetch(`${SITE}/${pdfPath}`, { signal: AbortSignal.timeout(30000) });
   const body = Buffer.from(await res.arrayBuffer());
   // A missing file is answered with the site's HTML and status 200.
   if (!res.ok || body.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('there is no live PDF');

@@ -93,6 +93,22 @@ jobs:
         if: steps.mode.outputs.mode != 'hook'
         run: npm ci
 
+      # /go/<slug> short links (netlify/go-links.mjs): slug map, 302 + noindex,
+      # UTMs, never in the sitemap or an internal link. 2026-12-31.
+      - name: Short link tests
+        if: steps.mode.outputs.mode != 'hook'
+        run: node scripts/test-go-links.mjs
+
+      - name: Audience data plan tests
+        if: steps.mode.outputs.mode != 'hook'
+        # Offline: topic/campaign parsing, Kit tags, the dashboard's "not
+        # measured" rules, and that Meta gets no allergies (docs/audience-data-plan.md).
+        run: node --experimental-strip-types scripts/test-audience.mjs
+
+      - name: Gluten-free guide tests
+        if: steps.mode.outputs.mode != 'hook'
+        run: node --experimental-strip-types scripts/test-gluten-guide.mjs
+
       - name: Build, prerender and verify canonicals
         if: steps.mode.outputs.mode != 'hook'
         run: npm run build && npm run prerender && npm run verify-seo

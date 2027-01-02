@@ -82,7 +82,19 @@ const routeMeta: Record<string, RouteMeta> = {
   "/privacy": {
     title: "Privacy Policy | Allergy-Free Travel",
     description:
-      "Our privacy policy outlines how we collect, use, and protect your personal information when using our service.",
+      "Who is responsible for your data on Allergy-Free Travel, what we collect, why, how long we keep it, who processes it, and your rights and choices.",
+    image: DEFAULT_SOCIAL_IMAGE,
+  },
+  "/affiliate-disclosure": {
+    title: "Affiliate Disclosure | Allergy-Free Travel",
+    description:
+      "How Allergy-Free Travel earns money from affiliate links to Booking.com and other partners, and why it never decides which places we list.",
+    image: DEFAULT_SOCIAL_IMAGE,
+  },
+  "/accessibility": {
+    title: "Accessibility Statement | Allergy-Free Travel",
+    description:
+      "What Allergy-Free Travel does to make the site accessible, the gaps we know about, and how to ask for help.",
     image: DEFAULT_SOCIAL_IMAGE,
   },
   "/terms": {

@@ -8,6 +8,8 @@ name: Weekly content plan
 #   - which cities content-pipeline tries first (before its normal rotation)
 #   - up to 3 proven articles social-poster re-promotes on Wed + Sat
 #   - title/description suggestions (never applied automatically)
+#   - the weekly audience dashboard (7 days: visits, signups, conversion by
+#     page/source, destinations, allergen topics, Booking clicks), 2027-01-01
 # It spends no API budget and posts nothing itself.
 #
 # No schedule of its own: the Site Agent (site-agent.yml) calls it on the
@@ -101,6 +103,10 @@ jobs:
               out += ["", "### Data sources"]
               for k, v in plan.get("inputs", {}).get("sources", {}).items():
                   out.append(f"- {k}: {v}")
+              # Weekly audience dashboard (2027-01-01, audience.ts): Hebrew,
+              # counts only, "not measured" where a number can't be read.
+              if plan.get("audience_markdown"):
+                  out += ["", plan["audience_markdown"]]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write("\n".join(out) + "\n")
           PY

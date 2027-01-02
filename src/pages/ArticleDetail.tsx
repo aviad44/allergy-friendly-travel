@@ -7,6 +7,7 @@ import { TopHotelsSection } from "@/components/reviews/TopHotelsSection";
 import { Hotel } from "@/types/definitions";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
+import { publishGuideSnapshot, readGuideSnapshot } from "@/utils/guideSnapshot";
 import { loadPublishedGuide, loadRelatedGuides, type RelatedGuide } from "@/utils/guideData";
 import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
@@ -20,15 +21,21 @@ import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
 import { tripPackPageFor } from "@/constants/tripPack";
+import { GfHotelsPackOffer } from "@/components/newsletter/GfHotelsPackOffer";
+import { GlutenFreeHubLinks } from "@/components/GlutenFreeHubLinks";
+import { isGlutenFreeGuide } from "@/utils/glutenGuide";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { SITE_AUTHOR } from "@/constants/author";
 import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { evidenceTags, tagText, pickReviews, secondReviewTags } from "@/utils/venueEvidence";
 import { EvidenceQuickAnswer } from "@/components/EvidenceQuickAnswer";
 import { usesEvidenceQuickAnswer, hidesPlacesWithoutEvidence } from "@/data/evidenceGuides";
+import { sourceForQuote } from "@/utils/quoteSource";
+import { useGuideAudience } from "@/hooks/useGuideAudience";
 
 interface Article {
   title: string;
@@ -52,18 +59,32 @@ interface HotelRow {
   booking_url: string | null;
 }
 
+// Everything the page shows, as embedded in its static HTML (src/utils/guideSnapshot.ts).
+interface GuideState {
+  article: Article | null;
+  hotels: Hotel[];
+  summaryRows: SummaryRow[];
+  reviewsByHotel: Record<string, PlaceReview[]>;
+  destinationCity: string | null;
+  destinationCountry: string | null;
+  guideCities: string[];
+  venueCities: [string, string | null][];
+  relatedGuides: RelatedGuide[];
+}
+
 const ArticleDetail = () => {
   const { slug } = useParams<{ slug: string }>();
-  const [article, setArticle] = useState<Article | null>(null);
-  const [hotels, setHotels] = useState<Hotel[]>([]);
-  const [summaryRows, setSummaryRows] = useState<SummaryRow[]>([]);
-  const [reviewsByHotel, setReviewsByHotel] = useState<Record<string, PlaceReview[]>>({});
-  const [destinationCity, setDestinationCity] = useState<string | null>(null);
-  const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
-  const [guideCities, setGuideCities] = useState<string[]>([]);
-  const [venueCities, setVenueCities] = useState<[string, string | null][]>([]);
-  const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
-  const [, setIsLoading] = useState(true);
+  const [initial] = useState(() => readGuideSnapshot<GuideState>('hotel', slug));
+  const [article, setArticle] = useState<Article | null>(initial?.article ?? null);
+  const [hotels, setHotels] = useState<Hotel[]>(initial?.hotels ?? []);
+  const [summaryRows, setSummaryRows] = useState<SummaryRow[]>(initial?.summaryRows ?? []);
+  const [reviewsByHotel, setReviewsByHotel] = useState<Record<string, PlaceReview[]>>(initial?.reviewsByHotel ?? {});
+  const [destinationCity, setDestinationCity] = useState<string | null>(initial?.destinationCity ?? null);
+  const [destinationCountry, setDestinationCountry] = useState<string | null>(initial?.destinationCountry ?? null);
+  const [guideCities, setGuideCities] = useState<string[]>(initial?.guideCities ?? []);
+  const [venueCities, setVenueCities] = useState<[string, string | null][]>(initial?.venueCities ?? []);
+  const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>(initial?.relatedGuides ?? []);
+  const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -75,7 +96,23 @@ const ArticleDetail = () => {
       markPrerenderNotReady();
       setNotFound(false);
       setLoadFailed(false);
-      setArticle(null);
+      // A prerendered guide is already complete on screen: refresh it in the
+      // background and keep it if that fails. Otherwise start from nothing.
+      const embedded = readGuideSnapshot<GuideState>('hotel', slug);
+      const state: GuideState = embedded ? { ...embedded } : { article: null, hotels: [], summaryRows: [], reviewsByHotel: {}, destinationCity: null, destinationCountry: null, guideCities: [], venueCities: [], relatedGuides: [] };
+      const show = () => {
+        setArticle(state.article);
+        setHotels(state.hotels);
+        setSummaryRows(state.summaryRows);
+        setReviewsByHotel(state.reviewsByHotel);
+        setDestinationCity(state.destinationCity);
+        setDestinationCountry(state.destinationCountry);
+        setGuideCities(state.guideCities);
+        setVenueCities(state.venueCities);
+        setRelatedGuides(state.relatedGuides);
+      };
+      if (embedded) show();
+      else setArticle(null);
       const result = await loadPublishedGuide<Article>(
         slug, 'hotel',
         'title, slug, meta_description, content_markdown, hotel_ids, published_at, updated_at, hero_image_url, hero_image_credit',
@@ -90,33 +127,35 @@ const ArticleDetail = () => {
       if (result.state === 'error') {
         // Not "ready": prerender must not snapshot this (see GuideLoadFailed).
         console.error('Guide failed to load:', result.message);
-        setLoadFailed(true);
+        if (!embedded) setLoadFailed(true);
         setIsLoading(false);
         return;
       }
       const data = result.data;
 
-      setArticle(data);
+      state.article = data;
+      if (!embedded) setArticle(data);
 
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
 
       if (data.hotel_ids && data.hotel_ids.length > 0) {
-        const [{ data: hotelRows }, { data: sourceRows }, approvedReviews] = await Promise.all([
+        const [{ data: hotelRows }, { data: sourceRows, error: sourcesError }, approvedReviews] = await Promise.all([
           supabase
             .from('hotels')
             .select('id, name, address, city, country, website_url, booking_url')
             .in('id', data.hotel_ids),
           supabase
             .from('hotel_sources')
-            .select('hotel_id, snippet, raw_text')
+            .select('hotel_id, snippet, raw_text, source_url, scraped_at')
             .in('hotel_id', data.hotel_ids)
             .eq('source_type', 'google'),
           // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
           loadApprovedReviews('hotel', data.hotel_ids),
         ]);
-        setReviewsByHotel(approvedReviews);
+        if (!embedded || Object.keys(approvedReviews).length > 0) state.reviewsByHotel = approvedReviews;
 
-        if (hotelRows) {
+        // A partly failed refresh must not strip quotes or tags off a complete page.
+        if (hotelRows && !(embedded && sourcesError)) {
           // Each card's tags come only from the guest review excerpt shown on
           // that card (src/utils/venueEvidence.ts). The old "Allergy score:
           // x/5" was a keyword-classifier bucket, not a rating (3.8/5 on 491
@@ -132,6 +171,10 @@ const ArticleDetail = () => {
           const listed = (hotelRows as HotelRow[]).filter(
             (h) => !hidesPlacesWithoutEvidence(data.slug) || reviewsOf(h.id).evidence,
           );
+          // Source line under each quote: Google Maps link + retrieval date (src/utils/quoteSource.ts).
+          const sourcesOf = (id: string) => (sourceRows || [])
+            .filter((s) => s.hotel_id === id)
+            .map((s) => ({ snippet: s.snippet, raw_text: s.raw_text, source_url: s.source_url, retrieved_at: s.scraped_at }));
           const mergedHotels: Hotel[] = listed.map((hotel) => {
             const { primary: quote, warning } = reviewsOf(hotel.id);
             const features = [...secondReviewTags(warning), ...evidenceTags(quote)].map(tagText);
@@ -143,12 +186,14 @@ const ArticleDetail = () => {
               features,
               quote: quote || undefined,
               warningQuote: warning,
+              quoteSource: sourceForQuote(sourcesOf(hotel.id), quote),
+              warningQuoteSource: sourceForQuote(sourcesOf(hotel.id), warning),
               bookingUrl: hotel.booking_url || hotel.website_url || undefined,
               description: '',
             };
           });
-          setHotels(mergedHotels);
-          setSummaryRows(listed.map((hotel, i) => ({
+          state.hotels = mergedHotels;
+          state.summaryRows = listed.map((hotel, i) => ({
             evidence: reviewsOf(hotel.id).evidence,
             warningQuote: mergedHotels[i].warningQuote,
             id: hotel.id,
@@ -159,23 +204,39 @@ const ArticleDetail = () => {
             features: mergedHotels[i].features || [],
             quote: mergedHotels[i].quote,
             link: mergedHotels[i].bookingUrl,
-          })));
-          setVenueCities(listed.map((h) => [h.name, h.city]));
+          }));
+          state.venueCities = listed.map((h) => [h.name, h.city]);
           const firstCity = (hotelRows as HotelRow[]).find((h) => h.city)?.city;
-          if (firstCity) setDestinationCity(firstCity);
-          setGuideCities((hotelRows as HotelRow[]).map((h) => h.city).filter((c): c is string => !!c));
+          if (firstCity) state.destinationCity = firstCity;
+          state.guideCities = (hotelRows as HotelRow[]).map((h) => h.city).filter((c): c is string => !!c);
           const firstCountry = (hotelRows as HotelRow[]).find((r) => r.country)?.country;
-          if (firstCountry) setDestinationCountry(firstCountry);
+          if (firstCountry) state.destinationCountry = firstCountry;
         }
+        show();
       }
 
-      setRelatedGuides(await relatedPromise);
+      const related = await relatedPromise;
+      if (related.length > 0) state.relatedGuides = related;
+      show();
+      publishGuideSnapshot({ kind: 'hotel', slug, state });
       setIsLoading(false);
       markPrerenderReady();
     };
 
     fetchArticle();
   }, [slug]);
+
+  // Audience plan (2027-01-01): guide_view, and the city for booking clicks / signups.
+  useGuideAudience({
+    slug: article?.slug,
+    title: article?.title,
+    kind: "hotels",
+    // A prerendered guide is complete from its snapshot; otherwise wait for the load.
+    ready: !!article && (!isLoading || !!initial),
+    destination: new Set(venueCities.map(([, c]) => (c || '').trim().toLowerCase()).filter(Boolean)).size > 1
+      ? destinationCountry
+      : destinationCity,
+  });
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/destinations/" backLabel="All destination guides" />;
@@ -229,6 +290,7 @@ const ArticleDetail = () => {
   const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
   const ctas = GUIDE_CTAS[article.slug];
   const tripPackPage = tripPackPageFor(article.slug);
+  const glutenFreeGuide = isGlutenFreeGuide(article.title, article.slug);
   // Quoted Quick answer (3 facts from the cards below), guide by guide while
   // the owner reviews each batch (src/data/evidenceGuides.ts). Falls back to
   // the generic one-paragraph answer when no excerpt qualifies.
@@ -261,6 +323,9 @@ const ArticleDetail = () => {
           <h1 className="font-display text-3xl sm:text-4xl font-bold mb-3 text-blue-800">{article.title}</h1>
 
           <ArticleByline publishedAt={article.published_at} updatedAt={article.updated_at} />
+
+          {/* Before the first Booking.com link (Quick answer table, cards). */}
+          {hotels.length > 0 && <AffiliateNotice className="mb-4" />}
 
           {!evidenceQuickAnswer && (
             <QuickAnswer
@@ -331,9 +396,17 @@ const ArticleDetail = () => {
             <TravelEssentials city={destinationCity} kind="hotel" />
           </div>
 
+          {glutenFreeGuide && (
+            <div className="mb-10">
+              <GlutenFreeHubLinks kind="hotel" />
+            </div>
+          )}
+
           <div className="mb-10">
             {tripPackPage ? (
               <TripPackOffer page={tripPackPage} placement="end" />
+            ) : glutenFreeGuide ? (
+              <GfHotelsPackOffer page="guide" placement="end" />
             ) : (
               <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
             )}

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { JWT } from "npm:google-auth-library@9";
 import { instagramResearch, type InstagramResearch } from "./instagram.ts";
+import { audienceMarkdown, buildAudienceDashboard, type Ga4Runner, type SubscriberRow } from "./audience.ts";
 
 // Weekly feedback loop (2026-12-09, owner asked for the agent to pick next
 // week's articles and Facebook/Instagram promotions from real performance
@@ -493,6 +494,62 @@ serve(async (req) => {
       } catch (e) { sources.cj = `error: ${e instanceof Error ? e.message : String(e)}`; }
     } else sources.cj = 'not configured (CJ_PERSONAL_ACCESS_TOKEN / CJ_PUBLISHER_CID); booking clicks come from GA4 hotel_booking_click';
 
+    // --- Weekly audience dashboard (2027-01-01, audience.ts): last 7 days.
+    // Never fails the plan: anything it can't read is marked "not measured".
+    let audience: Awaited<ReturnType<typeof buildAudienceDashboard>> | null = null;
+    let audienceMd = '';
+    try {
+      const aWindow = { start: fmt(daysAgo(7)), end: fmt(daysAgo(1)) };
+      let ga4: Ga4Runner | null = null;
+      let ga4Off = 'GA4 not configured (GOOGLE_ANALYTICS_CREDENTIALS / GA4_PROPERTY_ID)';
+      if (gaCreds && propertyId) {
+        try {
+          const aToken = await googleToken(gaCreds, 'https://www.googleapis.com/auth/analytics.readonly', 'GOOGLE_ANALYTICS_CREDENTIALS');
+          ga4 = async (q) => {
+            const res = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${aToken}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                dateRanges: [{ startDate: aWindow.start, endDate: aWindow.end }],
+                dimensions: q.dimensions.map((name) => ({ name })),
+                metrics: [{ name: q.metric }],
+                ...(q.event ? { dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { value: q.event } } } } : {}),
+                limit: String(q.limit ?? 100),
+              }),
+            });
+            if (!res.ok) throw new Error(`Analytics Data API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+            return (((await res.json()).rows || []) as any[]).map((r) => ({
+              d: (r.dimensionValues || []).map((x: any) => x.value as string),
+              n: parseInt(r.metricValues[0].value, 10) || 0,
+            }));
+          };
+        } catch (e) { ga4Off = `GA4 sign-in failed: ${e instanceof Error ? e.message : String(e)}`; }
+      }
+      // No email column is read. The signup_* columns come with migration
+      // 20270101090000; until it is applied, read without them.
+      const since = new Date(Date.now() - 9 * 86_400_000).toISOString();
+      let columnsReady = true;
+      let subs: SubscriberRow[] | null = null;
+      const full = await supabase.from('newsletter_subscribers')
+        .select('source, status, created_at, confirmed_at, signup_page, signup_destination, signup_topic, signup_campaign')
+        .or(`created_at.gte.${since},confirmed_at.gte.${since}`).limit(5000);
+      if (!full.error) subs = (full.data || []) as SubscriberRow[];
+      else {
+        columnsReady = false;
+        const basic = await supabase.from('newsletter_subscribers')
+          .select('source, status, created_at, confirmed_at')
+          .or(`created_at.gte.${since},confirmed_at.gte.${since}`).limit(5000);
+        subs = basic.error ? null : (basic.data || []) as SubscriberRow[];
+      }
+      audience = await buildAudienceDashboard({
+        ga4, ga4Off, subscribers: subs, columnsReady,
+        topicTagsOn: Deno.env.get('KIT_TOPIC_TAGS') === 'true',
+        window: aWindow,
+      });
+      audienceMd = audienceMarkdown(audience);
+      sources.audience = `ok: ${aWindow.start}..${aWindow.end}${columnsReady ? '' : ' (signup columns not applied yet)'}`;
+    } catch (e) { sources.audience = `error: ${e instanceof Error ? e.message : String(e)}`; }
+
     if (!sources.search_console.startsWith('ok') && !sources.ga4.startsWith('ok')) {
       throw new Error(`No performance data available. Search Console: ${sources.search_console}. GA4: ${sources.ga4}`);
     }
@@ -741,6 +798,7 @@ serve(async (req) => {
           top_posts: socialPosts.slice(0, 15),
         },
         conversions: conversionsBlock,
+        audience,
       },
       ...(existing ? {} : { tried_cities: [], boosts: [] }),
     };
@@ -762,7 +820,7 @@ serve(async (req) => {
       await supabase.from('pipeline_log').update({ status: 'success', error_message: summary, finished_at: new Date().toISOString() }).eq('id', logRow.id);
     }
 
-    return new Response(JSON.stringify({ dryRun, summary, ...row }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ dryRun, summary, ...row, audience_markdown: audienceMd }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (err) {
     const message = err instanceof Error ? err.message : JSON.stringify(err);
     if (logRow) {

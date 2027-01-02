@@ -4,7 +4,7 @@ import { DESTINATION_OG_IMAGES } from '@/utils/socialSharing';
 
 const AbuDhabi = () => {
   // SEO metadata
-  const pageTitle = "Allergy-Friendly Hotels in Abu Dhabi | Safe Dining for Dietary Restrictions";
+  const pageTitle = "Allergy-Friendly Hotels in Abu Dhabi | Guest Reviews & Dining Tips";
   const pageDescription = "Discover the best allergy-friendly hotels in Abu Dhabi. Expert reviews of accommodations catering to gluten-free, dairy-free, and other dietary needs.";
   const canonicalUrl = "https://www.allergy-free-travel.com/destinations/abu-dhabi";
   const imageUrl = DESTINATION_OG_IMAGES['abu-dhabi'];

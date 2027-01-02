@@ -4,8 +4,10 @@ import { ArticleMarkdown } from "@/components/ArticleMarkdown";
 import { supabase } from "@/integrations/supabase/client";
 import { MetaManager } from "@/components/MetaManager";
 import { HotelCard } from "@/components/hotels/HotelCard";
+import { type QuoteSource, sourceForQuote } from "@/utils/quoteSource";
 import NotFound from "@/pages/NotFound";
 import { markPrerenderNotReady, markPrerenderReady } from "@/utils/prerenderReady";
+import { publishGuideSnapshot, readGuideSnapshot } from "@/utils/guideSnapshot";
 import {
   loadPublishedGuide,
   loadRelatedGuides,
@@ -22,6 +24,9 @@ import { GuideLoadFailed } from "@/components/GuideLoadFailed";
 import { RelatedGuides } from "@/components/RelatedGuides";
 import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
 import { tripPackPageFor } from "@/constants/tripPack";
+import { GfHotelsPackOffer } from "@/components/newsletter/GfHotelsPackOffer";
+import { GlutenFreeHubLinks } from "@/components/GlutenFreeHubLinks";
+import { isGlutenFreeGuide } from "@/utils/glutenGuide";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { placesItemListJsonLd, faqJsonLdFromMarkdown, guestReportDescription } from "@/utils/jsonld";
 import { GuideSummaryTable } from "@/components/GuideSummaryTable";
@@ -39,6 +44,7 @@ import { loadApprovedReviews, type PlaceReview } from "@/utils/placeReviews";
 import { OwnerProvidedDetails } from "@/components/OwnerProvidedDetails";
 import { ownerDetailsFor } from "@/data/ownerProvidedDetails";
 import { PlaceReviews } from "@/components/placeReviews/PlaceReviews";
+import { useGuideAudience } from "@/hooks/useGuideAudience";
 
 interface Article {
   title: string;
@@ -90,22 +96,36 @@ interface RestaurantCard {
   features: string[];
   quote?: string;
   warningQuote?: string;
+  quoteSource?: QuoteSource;
+  warningQuoteSource?: QuoteSource;
   city?: string | null;
   bookingUrl?: string;
 }
 
+// Everything the page shows, as embedded in its static HTML (src/utils/guideSnapshot.ts).
+interface GuideState {
+  article: Article | null;
+  restaurants: RestaurantCard[];
+  reviewsByRestaurant: Record<string, PlaceReview[]>;
+  destinationCity: string | null;
+  destinationCountry: string | null;
+  relatedGuides: RelatedGuide[];
+  nearbyGuides: NearbyRestaurantGuide[];
+}
+
 const RestaurantDetail = () => {
   const { slug } = useParams<{ slug: string }>();
-  const [article, setArticle] = useState<Article | null>(null);
-  const [restaurants, setRestaurants] = useState<RestaurantCard[]>([]);
-  const [reviewsByRestaurant, setReviewsByRestaurant] = useState<Record<string, PlaceReview[]>>({});
-  const [destinationCity, setDestinationCity] = useState<string | null>(null);
-  const [destinationCountry, setDestinationCountry] = useState<string | null>(null);
-  const [, setIsLoading] = useState(true);
+  const [initial] = useState(() => readGuideSnapshot<GuideState>('restaurant', slug));
+  const [article, setArticle] = useState<Article | null>(initial?.article ?? null);
+  const [restaurants, setRestaurants] = useState<RestaurantCard[]>(initial?.restaurants ?? []);
+  const [reviewsByRestaurant, setReviewsByRestaurant] = useState<Record<string, PlaceReview[]>>(initial?.reviewsByRestaurant ?? {});
+  const [destinationCity, setDestinationCity] = useState<string | null>(initial?.destinationCity ?? null);
+  const [destinationCountry, setDestinationCountry] = useState<string | null>(initial?.destinationCountry ?? null);
+  const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>([]);
-  const [nearbyGuides, setNearbyGuides] = useState<NearbyRestaurantGuide[]>([]);
+  const [relatedGuides, setRelatedGuides] = useState<RelatedGuide[]>(initial?.relatedGuides ?? []);
+  const [nearbyGuides, setNearbyGuides] = useState<NearbyRestaurantGuide[]>(initial?.nearbyGuides ?? []);
 
   useEffect(() => {
     if (!slug) return;
@@ -115,7 +135,21 @@ const RestaurantDetail = () => {
       markPrerenderNotReady();
       setNotFound(false);
       setLoadFailed(false);
-      setArticle(null);
+      // A prerendered guide is already complete on screen: refresh it in the
+      // background and keep it if that fails. Otherwise start from nothing.
+      const embedded = readGuideSnapshot<GuideState>('restaurant', slug);
+      const state: GuideState = embedded ? { ...embedded } : { article: null, restaurants: [], reviewsByRestaurant: {}, destinationCity: null, destinationCountry: null, relatedGuides: [], nearbyGuides: [] };
+      const show = () => {
+        setArticle(state.article);
+        setRestaurants(state.restaurants);
+        setReviewsByRestaurant(state.reviewsByRestaurant);
+        setDestinationCity(state.destinationCity);
+        setDestinationCountry(state.destinationCountry);
+        setRelatedGuides(state.relatedGuides);
+        setNearbyGuides(state.nearbyGuides);
+      };
+      if (embedded) show();
+      else setArticle(null);
       const result = await loadPublishedGuide<Article>(
         slug, 'restaurant',
         'title, slug, meta_description, content_markdown, restaurant_ids, published_at, updated_at, hero_image_url, hero_image_credit',
@@ -130,13 +164,14 @@ const RestaurantDetail = () => {
       if (result.state === 'error') {
         // Not "ready": prerender must not snapshot this (see GuideLoadFailed).
         console.error('Guide failed to load:', result.message);
-        setLoadFailed(true);
+        if (!embedded) setLoadFailed(true);
         setIsLoading(false);
         return;
       }
       const data = result.data;
 
-      setArticle(data);
+      state.article = data;
+      if (!embedded) setArticle(data);
 
       const relatedPromise = loadRelatedGuides({ slug: data.slug, title: data.title });
       const nearbyPromise = hasConversionBlocks(data.slug)
@@ -144,14 +179,14 @@ const RestaurantDetail = () => {
         : Promise.resolve([]);
 
       if (data.restaurant_ids && data.restaurant_ids.length > 0) {
-        const [{ data: restaurantRows }, { data: sourceRows }, { data: allergyRows }, approvedReviews] = await Promise.all([
+        const [{ data: restaurantRows }, { data: sourceRows, error: sourcesError }, { data: allergyRows, error: allergyError }, approvedReviews] = await Promise.all([
           supabase
             .from('restaurants')
             .select('id, name, address, city, country, cuisine_type, website_url, booking_url')
             .in('id', data.restaurant_ids),
           supabase
             .from('restaurant_sources')
-            .select('restaurant_id, snippet, raw_text')
+            .select('restaurant_id, snippet, raw_text, source_url, created_at')
             .in('restaurant_id', data.restaurant_ids)
             .eq('source_type', 'google'),
           supabase
@@ -161,9 +196,11 @@ const RestaurantDetail = () => {
           // Loaded before markPrerenderReady() so approved reviews are in the static HTML.
           loadApprovedReviews('restaurant', data.restaurant_ids),
         ]);
-        setReviewsByRestaurant(approvedReviews);
+        // A partly failed refresh must not strip quotes or tags off a complete page.
+        const keepEmbedded = embedded && (sourcesError || allergyError);
+        if (!embedded || Object.keys(approvedReviews).length > 0) state.reviewsByRestaurant = approvedReviews;
 
-        if (restaurantRows) {
+        if (restaurantRows && !keepEmbedded) {
           // Same city name, other country (Athens, GA, USA in the Athens,
           // Greece guide): off the page. Everything below (table, cards,
           // counts, JSON-LD) is built from this one list.
@@ -181,6 +218,10 @@ const RestaurantDetail = () => {
             const verifiedVegan = (allergyRows || []).some((a) => a.restaurant_id === r.id && a.allergen_type === 'vegan_verified');
             return verifiedVegan || reviewsOf(r.id).evidence;
           });
+          // Source line under each quote: Google Maps link + date we stored it (src/utils/quoteSource.ts).
+          const sourcesOf = (id: string) => (sourceRows || [])
+            .filter((s) => s.restaurant_id === id)
+            .map((s) => ({ snippet: s.snippet, raw_text: s.raw_text, source_url: s.source_url, retrieved_at: s.created_at }));
           const merged: RestaurantCard[] = listed.map((restaurant) => {
             let allergens = (allergyRows || []).filter((a) => a.restaurant_id === restaurant.id);
             const fullyVegan = allergens.some((a) => a.allergen_type === 'vegan_verified');
@@ -204,23 +245,28 @@ const RestaurantDetail = () => {
               features,
               quote: quote || undefined,
               warningQuote: warning,
+              quoteSource: sourceForQuote(sourcesOf(restaurant.id), quote),
+              warningQuoteSource: sourceForQuote(sourcesOf(restaurant.id), warning),
               city: restaurant.city,
               bookingUrl: restaurant.booking_url || restaurant.website_url || undefined,
             };
           });
-          setRestaurants(merged);
+          state.restaurants = merged;
           const firstCity = inCountry.find((r) => r.city)?.city;
-          if (firstCity) setDestinationCity(firstCity);
+          if (firstCity) state.destinationCity = firstCity;
           const firstCountry = inCountry.find((r) => r.country)?.country;
-          if (firstCountry) setDestinationCountry(firstCountry);
+          if (firstCountry) state.destinationCountry = firstCountry;
         }
+        show();
       }
 
       const [related, nearby] = await Promise.all([relatedPromise, nearbyPromise]);
-      setNearbyGuides(nearby);
+      if (nearby.length > 0) state.nearbyGuides = nearby;
       // Don't list a guide twice when it is already in the nearby block.
-      const nearbySlugs = new Set(nearby.map((g) => g.slug));
-      setRelatedGuides(related.filter((g) => !(g.content_type === 'restaurant' && nearbySlugs.has(g.slug))));
+      const nearbySlugs = new Set(state.nearbyGuides.map((g) => g.slug));
+      if (related.length > 0) state.relatedGuides = related.filter((g) => !(g.content_type === 'restaurant' && nearbySlugs.has(g.slug)));
+      show();
+      publishGuideSnapshot({ kind: 'restaurant', slug, state });
       setIsLoading(false);
       markPrerenderReady();
     };
@@ -232,6 +278,16 @@ const RestaurantDetail = () => {
   // Conversion blocks (src/data/restaurantGuideConversion.ts). Only with a real
   // city from the guide's restaurant rows, which the UTMs and Kit tag use.
   const conversion = hasConversionBlocks(article?.slug) && !!destinationCity;
+
+  // Audience plan (2027-01-01): guide_view, and the city for restaurant clicks / signups.
+  useGuideAudience({
+    slug: article?.slug,
+    title: article?.title,
+    kind: "restaurants",
+    // A prerendered guide is complete from its snapshot; otherwise wait for the load.
+    ready: !!article && (!isLoading || !!initial),
+    destination: destinationCity || destinationCountry,
+  });
 
   if (notFound) return <NotFound />;
   if (loadFailed) return <GuideLoadFailed backTo="/restaurants/" backLabel="All restaurant guides" />;
@@ -249,6 +305,7 @@ const RestaurantDetail = () => {
   // a redirect (see buildCanonical in utils/seo.ts for why).
   const articleUrl = `https://www.allergy-free-travel.com/restaurants/${article.slug}/`;
   const tripPackPage = tripPackPageFor(article.slug);
+  const glutenFreeGuide = isGlutenFreeGuide(article.title, article.slug);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -384,6 +441,8 @@ const RestaurantDetail = () => {
                     features={restaurant.features}
                     quote={restaurant.quote}
                     warningQuote={restaurant.warningQuote}
+                    quoteSource={restaurant.quoteSource}
+                    warningQuoteSource={restaurant.warningQuoteSource}
                     bookingUrl={restaurant.bookingUrl || '#'}
                     category="restaurant"
                     afterQuote={ownerDetails && <OwnerProvidedDetails details={ownerDetails} />}
@@ -421,14 +480,28 @@ const RestaurantDetail = () => {
             />
           </div>
 
+          {glutenFreeGuide && (
+            <div className="mb-10">
+              <GlutenFreeHubLinks kind="restaurant" />
+            </div>
+          )}
+
           {conversion ? (
             <div className="mb-10">
-              <NewsletterSignup source={guideNewsletterSource(article.slug, [destinationCity])} />
+              {glutenFreeGuide && !tripPackPage ? (
+                <GfHotelsPackOffer page="guide" placement="end" />
+              ) : (
+                <NewsletterSignup source={guideNewsletterSource(article.slug, [destinationCity])} />
+              )}
               <WhatsAppChannelLink placement="restaurant-guide" className="mt-3 px-1" />
             </div>
           ) : (
             <div className="mb-10">
-              {tripPackPage && <TripPackOffer page={tripPackPage} placement="end" />}
+              {tripPackPage ? (
+                <TripPackOffer page={tripPackPage} placement="end" />
+              ) : (
+                glutenFreeGuide && <GfHotelsPackOffer page="guide" placement="end" />
+              )}
               <WhatsAppChannelLink placement="restaurant-guide" className="px-1" />
             </div>
           )}

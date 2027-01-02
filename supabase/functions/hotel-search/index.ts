@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { loadPlaceChecks, needsPaidCheck, recordPlaceCheck, REVIEW_FIELDS } from "../_shared/placeChecks.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -335,7 +336,10 @@ async function textSearch(query: string, apiKey: string): Promise<any[]> {
 }
 
 async function fetchDetails(placeId: string, apiKey: string): Promise<any | null> {
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=reviews,url,website&language=en&key=${apiKey}`;
+  // REVIEW_FIELDS = reviews,url (2026-12-30): `website` (Contact Data, billed
+  // on every call) is no longer read in live search; the hotel card links to
+  // Booking and Google Maps, and an existing hotels.website_url is kept.
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${REVIEW_FIELDS}&language=en&key=${apiKey}`;
 
   const response = await fetch(url);
   const data = await response.json();
@@ -526,7 +530,8 @@ async function persistEvidence(supabase: any, destination: string, allergiesArra
           slug,
           city: destination,
           address: r.address || null,
-          website_url: r.websiteUrl || null,
+          // Only set when known, so an existing website is never cleared.
+          ...(r.websiteUrl ? { website_url: r.websiteUrl } : {}),
           booking_url: r.bookingSearchUrl || null,
           latitude: r.lat ?? null,
           longitude: r.lng ?? null,
@@ -751,6 +756,11 @@ serve(async (req) => {
     // ---- STEP 3: Fetch details for top candidates, early stop at target ----
     const results: HotelResult[] = [];
     let detailsFetched = 0;
+    let skippedChecked = 0;
+    // Places checked before with no allergy mention and not yet due again
+    // (place_checks) are skipped at no charge. A place that passed is still
+    // read fresh, since the visitor is shown its quote.
+    const checks = await loadPlaceChecks(supabase, candidates.map((c: any) => c.place_id));
 
     for (const candidate of candidates) {
       if (results.length >= FAST_MODE.targetResults) {
@@ -762,6 +772,12 @@ serve(async (req) => {
         break;
       }
 
+      const prior = checks.get(candidate.place_id);
+      if (prior?.verdict === 'fail' && !needsPaidCheck(prior)) {
+        skippedChecked++;
+        continue;
+      }
+
       const details = await fetchDetails(candidate.place_id, apiKey);
       detailsFetched++;
       googleCalls++;
@@ -769,7 +785,16 @@ serve(async (req) => {
       const reviews = details?.reviews || [];
       const snippet = findBestSnippet(reviews);
 
-      if (!snippet) continue; // No real allergy evidence in the reviews we scanned — skip, do not fabricate
+      if (!snippet) {
+        // No real allergy evidence in the reviews we scanned — skip, do not fabricate
+        if (details) {
+          await recordPlaceCheck(supabase, {
+            placeId: candidate.place_id, kind: 'hotel', city: destination, verdict: 'fail',
+            reviewsSeen: Math.min(reviews.length, FAST_MODE.maxReviewsToScan), checkedBy: 'hotel-search',
+          }, prior);
+        }
+        continue;
+      }
 
       let confidenceLevel: 'high' | 'medium' | 'low' = 'low';
       if (snippet.score >= 0.7) confidenceLevel = 'high';
@@ -780,7 +805,7 @@ serve(async (req) => {
       results.push({
         name: candidate.name,
         address: candidate.formatted_address || '',
-        websiteUrl: details?.website || null,
+        websiteUrl: null,
         rating: candidate.rating ?? null,
         totalRatings: candidate.user_ratings_total ?? null,
         mapsUrl: details?.url || `https://www.google.com/maps/place/?q=place_id:${candidate.place_id}`,
@@ -833,7 +858,7 @@ serve(async (req) => {
     }
 
     console.log(`\n${'='.repeat(50)}`);
-    console.log(`💰 [${searchId}] COST LOG googleCalls=${googleCalls} results=${results.length} durationMs=${dur}`);
+    console.log(`💰 [${searchId}] COST LOG googleCalls=${googleCalls} skippedChecked=${skippedChecked} results=${results.length} durationMs=${dur}`);
     console.log(`${'='.repeat(50)}\n`);
 
     return new Response(JSON.stringify({

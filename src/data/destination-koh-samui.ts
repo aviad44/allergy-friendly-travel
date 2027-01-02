@@ -7,8 +7,8 @@ export const kohSamuiContent: DestinationContent = {
   ],
   faqs: [
     {
-      question: "Is Four Seasons Koh Samui safe for celiac guests?",
-      answer: "Yes, the resort has dedicated gluten-free food preparation areas and offers fresh gluten-free breads and pastries daily."
+      question: "How does Four Seasons Koh Samui handle celiac disease?",
+      answer: "The resort describes dedicated gluten-free preparation areas and fresh gluten-free breads and pastries. Confirm with the kitchen before you book and again on arrival."
     },
     {
       question: "What allergens can they accommodate?",

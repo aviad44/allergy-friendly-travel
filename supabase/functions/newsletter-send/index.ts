@@ -416,7 +416,9 @@ serve(async (req) => {
     const { count: confirmedCount, error: countErr } = await supabase
       .from("newsletter_subscribers")
       .select("id", { count: "exact", head: true })
-      .eq("status", "confirmed");
+      .eq("status", "confirmed")
+      // Gluten-free pack signups without the weekly box never get the issue (2026-12-29).
+      .eq("pack_only", false);
     if (countErr || confirmedCount === null) throw new Error(countErr?.message ?? "count failed");
 
     // Why we wouldn't send: "skip" reasons are expected and answer 200 (so the
@@ -479,6 +481,7 @@ serve(async (req) => {
           .from("newsletter_subscribers")
           .select("id, email, unsubscribe_token")
           .eq("status", "confirmed")
+          .eq("pack_only", false)
           .order("created_at")
           .range(f, t)
       ),

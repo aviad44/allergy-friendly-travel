@@ -43,13 +43,12 @@
     
     <!-- Preconnect for external resources with crossorigin -->
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
-    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
     
-    <!-- DNS prefetch as fallback -->
+    <!-- DNS prefetch as fallback. No preconnect to googletagmanager.com: it
+         is only contacted after analytics consent (2026-12-31). -->
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <link rel="dns-prefetch" href="https://images.unsplash.com" />
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
     
     <!-- Primary Meta Tags -->
     <meta name="author" content="Allergy Free Travel" />
@@ -77,22 +76,34 @@
     -->
 
     <!--
-      Analytics (GA4) + Meta Pixel, loaded on first interaction.
+      Analytics (GA4) + Meta Pixel, ONLY after the visitor's consent
+      (2026-12-31, privacy/legal fix; see src/utils/consent.ts and
+      src/components/consent/ConsentBanner.tsx).
       Both stubs (gtag -> dataLayer, fbq -> queue) are defined immediately, so
-      every call made before the real scripts arrive (PageView, the Search
-      event in src/pages/SearchResults.tsx, hotel_booking_click, ...) is
-      queued, not lost. The heavy scripts themselves (gtag.js ~187KB,
-      fbevents.js + config ~208KB) are only injected on the visitor's first
-      scroll/tap/keypress, or 5s after window 'load', whichever comes first —
-      previously they loaded right at 'load', competing with the mobile first
-      view for bandwidth and main-thread time (PageSpeed, 2026-10-07).
-      Trade-off, agreed with the site owner: a visitor who leaves within ~5s
-      without interacting isn't counted by either. Pixel use is disclosed in
-      Privacy.tsx.
+      calls made before the real scripts arrive (the Search event in
+      src/pages/SearchResults.tsx, hotel_booking_click, ...) are only queued
+      in this tab: nothing leaves the browser until a script is loaded, and
+      a script is only loaded for a category the visitor accepted:
+        analytics -> gtag.js (GA4)
+        ads       -> fbevents.js (Meta Pixel); never with Global Privacy
+                     Control on (navigator.globalPrivacyControl).
+      With no stored choice, or "Reject", nothing is loaded at all.
+      Google Consent Mode defaults are "denied" and are updated to match the
+      choice, so GA4 never sets ad cookies when only analytics was accepted.
+      Once accepted, loading still waits for the first scroll/tap/keypress
+      or 5s after window 'load' (PageSpeed, 2026-10-07), except right after
+      the visitor clicks a consent button.
+      The storage key and shape must match src/utils/consent.ts.
     -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
+      gtag('consent', 'default', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: 'denied'
+      });
       gtag('js', new Date());
       gtag('config', 'G-5PWZX00PL4', { 'send_page_view': false });
       gtag('event', 'page_view');
@@ -100,11 +111,21 @@
       !function(f){if(f.fbq)return;var n=f.fbq=function(){n.callMethod?
         n.callMethod.apply(n,arguments):n.queue.push(arguments)};
         if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];}(window);
+      // Health data guard (audience plan, 2027-01-01): no automatic events
+      // (button clicks, page data), no automatic PageView on in-app
+      // navigation (React sends those itself, see src/utils/metaPixel.ts),
+      // and no PageView for an address with the visitor's own allergies.
+      fbq.disablePushState = true;
+      fbq('set', 'autoConfig', false, '1064364525938635');
       fbq('init', '1064364525938635');
-      fbq('track', 'PageView');
 
       (function () {
-        var loaded = false;
+        var KEY = 'aft_consent_v1';
+        var gpc = false;
+        try { gpc = navigator.globalPrivacyControl === true; } catch (e) {}
+        var ready = false;
+        var gaLoaded = false;
+        var pixelLoaded = false;
         var events = ['scroll', 'pointerdown', 'keydown', 'touchstart'];
         function addScript(src) {
           var s = document.createElement('script');
@@ -112,15 +133,72 @@
           s.src = src;
           document.head.appendChild(s);
         }
-        function loadAnalytics() {
-          if (loaded) return;
-          loaded = true;
-          events.forEach(function (e) { window.removeEventListener(e, loadAnalytics, { passive: true }); });
-          addScript('https://www.googletagmanager.com/gtag/js?id=G-5PWZX00PL4');
-          addScript('https://connect.facebook.net/en_US/fbevents.js');
+        function readChoice() {
+          try {
+            var c = JSON.parse(localStorage.getItem(KEY) || 'null');
+            if (!c || c.v !== 1) return null;
+            return { analytics: c.analytics === true, ads: c.ads === true && !gpc };
+          } catch (e) {
+            return null;
+          }
         }
+        function clearCookies(prefixes) {
+          var host = location.hostname.replace(/^www\./, '');
+          document.cookie.split(';').forEach(function (c) {
+            var name = c.split('=')[0].trim();
+            if (!prefixes.some(function (p) { return name.indexOf(p) === 0; })) return;
+            [host, '.' + host, location.hostname].forEach(function (d) {
+              document.cookie = name + '=; Max-Age=0; path=/; domain=' + d;
+            });
+            document.cookie = name + '=; Max-Age=0; path=/';
+          });
+        }
+        function apply(choice) {
+          if (!choice) return;
+          var ads = choice.ads === true && !gpc;
+          gtag('consent', 'update', {
+            analytics_storage: choice.analytics ? 'granted' : 'denied',
+            ad_storage: ads ? 'granted' : 'denied',
+            ad_user_data: ads ? 'granted' : 'denied',
+            ad_personalization: ads ? 'granted' : 'denied'
+          });
+          if (!choice.analytics) clearCookies(['_ga', '_gid', '_gat']);
+          if (!ads) clearCookies(['_fbp', '_fbc']);
+          // A script already running can't be unloaded: reload once so a
+          // withdrawn category really stops.
+          if ((gaLoaded && !choice.analytics) || (pixelLoaded && !ads)) {
+            location.reload();
+            return;
+          }
+          if (!ready) return;
+          if (choice.analytics && !gaLoaded) {
+            gaLoaded = true;
+            addScript('https://www.googletagmanager.com/gtag/js?id=G-5PWZX00PL4');
+          }
+          if (ads && !pixelLoaded) {
+            pixelLoaded = true;
+            // PageView for the page on screen now, unless its address carries
+            // the visitor's allergies (same check as urlHasVisitorAllergies in
+            // src/utils/audienceContext.ts).
+            if (!/[?&](allergies|allergens)=/.test(location.search)) fbq('track', 'PageView');
+            addScript('https://connect.facebook.net/en_US/fbevents.js');
+          }
+        }
+        function loadAnalytics() {
+          if (!ready) {
+            ready = true;
+            events.forEach(function (e) { window.removeEventListener(e, loadAnalytics, { passive: true }); });
+          }
+          apply(readChoice());
+        }
+        // Called by the consent banner right after the visitor's click.
+        window.aftApplyConsent = function (choice) {
+          ready = true;
+          apply(choice);
+        };
         events.forEach(function (e) { window.addEventListener(e, loadAnalytics, { passive: true }); });
         // For pages where the first tap can also be the last (TripPackThanks.tsx).
+        // Still loads nothing without consent.
         window.loadAnalytics = loadAnalytics;
         window.addEventListener('load', function () { setTimeout(loadAnalytics, 5000); });
       })();
@@ -128,9 +206,8 @@
     <!-- Critical CSS will be loaded via main.tsx for better control -->
 </head>
 <body>
-    <noscript><img height="1" width="1" style="display:none"
-      src="https://www.facebook.com/tr?id=1064364525938635&amp;ev=PageView&amp;noscript=1"
-      alt="" /></noscript>
+    <!-- No <noscript> Meta Pixel image: it would fire without any consent
+         (2026-12-31). -->
     <div id="root"></div>
     <!-- Move all non-critical scripts to end of body for better performance -->
     <script type="module" src="/src/main.tsx"></script>

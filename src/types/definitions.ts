@@ -1,4 +1,5 @@
 import type { RegionSlug } from '@/utils/regions';
+import type { QuoteSource } from '@/utils/quoteSource';
 
 export interface Destination {
   id: DestinationId;
@@ -33,6 +34,10 @@ export interface Hotel {
   quote?: string;
   /** A different guest review of the same place that reports a problem (shown under the main quote). */
   warningQuote?: string;
+  /** Where `quote` came from: Google Maps link and retrieval date (src/utils/quoteSource.ts). */
+  quoteSource?: QuoteSource;
+  /** Where `warningQuote` came from. */
+  warningQuoteSource?: QuoteSource;
   allergenFriendly?: string[];
   isPurelyAllergyFriendly?: boolean;
   stars?: number;
