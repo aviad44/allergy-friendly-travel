@@ -9,6 +9,7 @@ import { DESTINATION_IMAGES } from "@/constants/destinations";
 import { DESTINATION_OG_IMAGES } from "@/utils/socialSharing";
 import { MetaManager } from "@/components/MetaManager";
 import { withBookingAffiliate, outboundRel } from "@/utils/bookingAffiliate";
+import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
 import { useBookingDates } from "@/utils/bookingDates";
 import { trackHotelBookingClick } from "@/utils/googleAnalytics";
 import { ArticleByline } from "@/components/ArticleByline";
@@ -76,6 +77,8 @@ export default function HotelChains() {
             </aside>
 
             <Separator className="my-8" />
+
+            <AffiliateNotice className="mb-6" />
 
             {/* Hotel Chain Sections */}
             <section className="mb-10">

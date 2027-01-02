@@ -1,0 +1,80 @@
+name: "Privacy: erase a subscriber"
+
+# Delete on request (audience data plan, 2027-01-01; docs/audience-data-plan.md).
+# When someone asks to be deleted, run this by hand: Actions -> "Privacy:
+# erase a subscriber" -> Run workflow, with their email address.
+#
+# It calls the newsletter Edge Function's admin action `erase`:
+#   1. Kit: removes every tag from the subscriber and unsubscribes them
+#      (Kit's API can't delete a record for good: afterwards, delete the
+#      subscriber in Kit's own app, Subscribers -> select -> Delete).
+#   2. Supabase: deletes the newsletter_subscribers row.
+# Reviews in place_reviews are counted, never deleted: they are published
+# content with their own flow, so the owner decides.
+#
+# dry_run (default true) only counts what would be erased. The address is
+# masked in the log straight away and the answer holds counts only. GitHub
+# keeps the run's inputs in its event data, visible to repository admins.
+# No schedule: manual only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Email address of the person who asked to be deleted"
+        required: true
+        type: string
+      dry_run:
+        description: "Only count what would be erased; change nothing"
+        type: boolean
+        default: true
+
+jobs:
+  erase:
+    name: Erase subscriber
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mask the address
+        env:
+          ERASE_EMAIL: ${{ inputs.email }}
+        run: echo "::add-mask::$ERASE_EMAIL"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Call newsletter Edge Function (erase)
+        env:
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+          ERASE_EMAIL: ${{ inputs.email }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: |
+          SUPABASE_URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d'"' -f2)
+          SUPABASE_ANON_KEY=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d'"' -f2)
+          BODY_JSON=$(python3 -c "import json,os; print(json.dumps({'action': 'erase', 'email': os.environ['ERASE_EMAIL'], 'dry_run': os.environ['DRY_RUN_INPUT'] == 'true'}))")
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "$SUPABASE_URL/functions/v1/newsletter" \
+            -H "Content-Type: application/json" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -d "$BODY_JSON")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP status: $HTTP_CODE"
+          echo "Response: $BODY"
+          {
+            echo "## Privacy: erase a subscriber"
+            echo ""
+            echo "Dry run: $DRY_RUN_INPUT"
+            echo ""
+            echo '```json'
+            echo "$BODY"
+            echo '```'
+            echo ""
+            echo "If kit_records > 0: delete the subscriber in Kit's app too (the API can only unsubscribe)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::newsletter erase returned HTTP $HTTP_CODE"
+            exit 1
+          fi

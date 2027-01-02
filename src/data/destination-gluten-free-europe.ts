@@ -9,7 +9,7 @@ export const glutenFreeEuropeContent: DestinationContent = {
   faqs: [
     {
       question: "Is it possible to travel safely in Europe with celiac disease?",
-      answer: "Yes, many European countries, particularly Italy, Spain, and the Nordic countries, have excellent awareness of celiac disease. Many restaurants offer gluten-free options, and staff are often knowledgeable about cross-contamination issues."
+      answer: "Many travelers with celiac disease do. Italy, Spain and the Nordic countries have good awareness of celiac disease. Many restaurants offer gluten-free options, and staff are often knowledgeable about cross-contamination issues."
     },
     {
       question: "Which European country is best for gluten-free travelers?",

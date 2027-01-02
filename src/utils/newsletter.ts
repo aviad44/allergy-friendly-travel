@@ -6,12 +6,25 @@ export interface NewsletterResult {
   code?: string;
   /** confirm/unsubscribe: the address was already in the requested state. */
   already?: boolean;
-  /** confirm: the guide this address asked for the London trip pack on, e.g. "london-hotels". */
+  /** confirm: the page this address asked for a pack on, e.g. "london-hotels" or "gluten-free-hotels". */
   trip_pack_page?: string;
 }
 
 type NewsletterRequest =
-  | { action: "subscribe"; email: string; source?: string; website?: string }
+  | {
+      action: "subscribe";
+      email: string;
+      source?: string;
+      website?: string;
+      /** Gluten-free hotels pack form: the visitor ticked the weekly newsletter box (2026-12-29). */
+      newsletter_opt_in?: boolean;
+      /** Audience plan (2027-01-01): where the signup happened (src/utils/audienceContext.ts). */
+      signup_page?: string | null;
+      signup_destination?: string | null;
+      /** What the page is about ("gluten"); the server keeps it only while KIT_TOPIC_TAGS=true. */
+      signup_topic?: string | null;
+      signup_campaign?: string | null;
+    }
   | { action: "confirm"; token: string }
   | { action: "unsubscribe"; token: string }
   | {
@@ -28,6 +41,9 @@ type NewsletterRequest =
       guide_path: string;
       /** Visitor ticked "Also send me travel guides" (2026-12-26): the email leads with the confirm button. */
       newsletter_opt_in?: boolean;
+      /** Audience plan (2027-01-01): page and landing campaign only, never a topic. */
+      signup_page?: string | null;
+      signup_campaign?: string | null;
     };
 
 /**

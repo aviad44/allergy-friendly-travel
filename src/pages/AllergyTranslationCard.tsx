@@ -39,6 +39,7 @@ const AllergyTranslationCard = () => {
         <meta property="og:description" content={`Create free printable allergy translation cards in ${SUPPORTED_LANGUAGE_COUNT} languages. Essential tool for travelers with food allergies. Download instantly.`} />
         <meta property="og:url" content="https://www.allergy-free-travel.com/allergy-translation-card/" />
         <meta property="og:image" content="https://www.allergy-free-travel.com/assets/og/allergy-translation-card.png" />
+        <meta property="og:image:secure_url" content="https://www.allergy-free-travel.com/assets/og/allergy-translation-card.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta property="og:locale" content="en_US" />

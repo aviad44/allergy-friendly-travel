@@ -124,3 +124,33 @@ export async function kitUnsubscribe(email: string): Promise<void> {
     );
   }
 }
+
+/**
+ * Delete on request (audience plan, 2027-01-01). Kit's API has no endpoint
+ * that deletes a subscriber for good, so this does what the API allows:
+ * removes every tag (so no destination, pack or topic tag stays on the
+ * record) and unsubscribes. The owner then deletes the subscriber in Kit's
+ * own app (Subscribers -> select -> Delete). Returns how many Kit records
+ * matched, never the address.
+ */
+export async function kitEraseSubscriber(email: string): Promise<{ found: number; tagsRemoved: number }> {
+  const body = await expectOk(
+    await kitFetch(`/subscribers?email_address=${encodeURIComponent(email)}&status=all`),
+    "find subscriber",
+  );
+  const subs = (body.subscribers as Array<{ id: number }> | undefined) ?? [];
+  let tagsRemoved = 0;
+  for (const s of subs) {
+    const tagsBody = await expectOk(await kitFetch(`/subscribers/${s.id}/tags?per_page=1000`), "list tags");
+    for (const t of (tagsBody.tags as Array<{ id: number }> | undefined) ?? []) {
+      const res = await kitFetch(`/tags/${t.id}/subscribers/${s.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(`remove tag: HTTP ${res.status}`);
+      tagsRemoved++;
+    }
+    await expectOk(
+      await kitFetch(`/subscribers/${s.id}/unsubscribe`, { method: "POST", body: "{}" }),
+      "unsubscribe",
+    );
+  }
+  return { found: subs.length, tagsRemoved };
+}

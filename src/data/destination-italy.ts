@@ -3,7 +3,7 @@ import { DestinationContent } from "@/types/definitions";
 export const italyContent: DestinationContent = {
   intro: [
     "Italy, and especially cities like Rome, Florence, Milan, and Naples, is widely praised among celiac travelers for its embrace of gluten‑free dining and accommodations. From certified restaurants and dedicated bakeries to hotels offering safe gluten‑free breakfasts, celiac guests are well supported with knowledgeable staff and clear protocols.",
-    "Italy offers unforgettable culinary experiences for celiac travelers—from Rome's pizza to Florence's pastries—while staying safe and enjoying authentic flavors."
+    "Italy offers unforgettable culinary experiences for celiac travelers—from Rome's pizza to Florence's pastries—while asking the right questions at every meal."
   ],
   
   hotels: [
@@ -61,7 +61,7 @@ export const italyContent: DestinationContent = {
         "Multiple locations in Rome"
       ],
       guestReview: "They have two separate kitchens, one that cooks just GF and the other cooks standard. My MIL felt comfortable eating here knowing that extra care was taken for those with GF diets. All meals are also lactose free.",
-      allergyInfo: "Proven track record of safe gluten-free dining",
+      allergyInfo: "Guests reported good gluten-free dining",
       isPurelyAllergyFriendly: true,
       websiteUrl: "https://www.reddit.com/r/Celiac/comments/1irpk66/gluten_free_in_rome/"
     },
@@ -88,7 +88,7 @@ export const italyContent: DestinationContent = {
     },
     {
       question: "What is AIC certification and why is it important?",
-      answer: "AIC (Italian Celiac Association) certification ensures restaurants follow strict gluten-free protocols. Look for this certification for the safest dining experiences."
+      answer: "AIC (Italian Celiac Association) certification ensures restaurants follow strict gluten-free protocols. Look for this certification, and still tell the staff about celiac disease at every meal."
     },
     {
       question: "Do Italian hotels charge extra for gluten-free breakfast?",
@@ -111,7 +111,7 @@ export const italyContent: DestinationContent = {
     },
     {
       title: "Look for AIC Certification",
-      content: "Choose restaurants with AIC (Italian Celiac Association) certification for the safest dining experience with strict gluten-free protocols."
+      content: "Look for restaurants with AIC (Italian Celiac Association) certification, which follow its gluten-free protocols, and still tell the staff about celiac disease."
     },
     {
       title: "Use Helpful Apps",

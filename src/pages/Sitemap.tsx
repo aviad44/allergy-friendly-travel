@@ -39,6 +39,8 @@ const MAIN_PAGES: SitemapLink[] = [
   { title: 'Turkish Allergy Card', path: '/allergy-translation-card/turkish' },
   { title: 'Privacy Policy', path: '/privacy' },
   { title: 'Terms of Use', path: '/terms' },
+  { title: 'Affiliate Disclosure', path: '/affiliate-disclosure' },
+  { title: 'Accessibility Statement', path: '/accessibility' },
 ];
 
 // Every non-root path on this site resolves (without a redirect) only with

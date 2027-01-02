@@ -69,6 +69,8 @@ const STATIC_PATHS = [
   { path: '/direct-chat', changefreq: 'monthly', priority: '0.6' },
   { path: '/sitemap', changefreq: 'monthly', priority: '0.4' },
   { path: '/privacy', changefreq: 'yearly', priority: '0.4' },
+  { path: '/affiliate-disclosure', changefreq: 'yearly', priority: '0.3' },
+  { path: '/accessibility', changefreq: 'yearly', priority: '0.3' },
 ];
 
 function urlEntry(loc, lastmod, changefreq, priority) {

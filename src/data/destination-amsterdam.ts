@@ -40,7 +40,7 @@ const tips: TravelTip[] = [
   },
   {
     title: "Look for Allergen Charts",
-    content: "Choose restaurants that display allergen charts or have confirmed safe practices. Many Amsterdam establishments are well-prepared for allergy needs."
+    content: "Choose restaurants that display allergen charts and can explain how they prevent cross-contamination. Many Amsterdam establishments are well-prepared for allergy needs."
   }
 ];
 
@@ -59,7 +59,7 @@ const languageTable: LanguageTable = {
 };
 
 const intro = [
-  "Amsterdam, the charming capital of the Netherlands, offers excellent opportunities for travelers with food allergies to enjoy a safe and memorable vacation. The city's world-class hotels and restaurants are increasingly allergy-aware, with many establishments providing dedicated allergy-free rooms and trained staff.",
+  "Amsterdam, the charming capital of the Netherlands, offers excellent opportunities for travelers with food allergies to plan a memorable vacation. The city's world-class hotels and restaurants are increasingly allergy-aware, with many establishments providing dedicated allergy-free rooms and trained staff.",
   "Whether you're managing nut allergies, gluten intolerance, dairy sensitivity, celiac disease, or dust allergies, Amsterdam's hospitality industry has evolved to accommodate diverse needs. From luxury hotels with hypoallergenic bedding to restaurants with clear allergen labeling, you can explore this beautiful canal city with confidence."
 ];
 

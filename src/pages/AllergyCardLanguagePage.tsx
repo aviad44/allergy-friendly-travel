@@ -31,11 +31,15 @@ const AllergyCardLanguagePage = ({ language }: { language: AllergyCardLanguage }
         <meta name="description" content={l.description} />
         <link rel="canonical" href={pageUrl} />
         <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />
-        <meta property="og:type" content="website" />
+        {/* article, not website: Pinterest builds Rich Pins only from
+            og:type article (Pinterest test audit, 2026-12-30). The generator
+            hub stays website. */}
+        <meta property="og:type" content="article" />
         <meta property="og:title" content={l.title} />
         <meta property="og:description" content={l.description} />
         <meta property="og:url" content={pageUrl} />
         <meta property="og:image" content={OG_IMAGE} />
+        <meta property="og:image:secure_url" content={OG_IMAGE} />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={l.title} />
         <meta name="twitter:description" content={l.description} />

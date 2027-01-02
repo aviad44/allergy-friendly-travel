@@ -17,7 +17,7 @@ import { PIZZA_CITIES, PIZZA_MORE_GUIDES, PIZZA_PLACE_COUNT, type PizzaCity } fr
 
 const BASE_URL = 'https://www.allergy-free-travel.com';
 const URL = `${BASE_URL}/destinations/gluten-free-pizza-celiac/`;
-const PUBLISHED_AT = '2026-12-29';
+const PUBLISHED_AT = '2027-01-02';
 // Same Unsplash photo (and credit) as the Rome restaurant guide's hero.
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1552832230-c0197dd311b5?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=80&w=1200&h=630';

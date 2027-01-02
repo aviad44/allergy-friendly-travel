@@ -18,7 +18,44 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] Gluten-free guides link to the gluten-free hubs and the PDF (2027-01-02)
+  - RATIONALE: gluten-free pages bring half the Booking clicks, but `/gluten-free-hotels/` gets them from paid social and ranks around 46 on Google; no guide linked to it or to `/gluten-free/`.
+  - HOW-TO: owner reviews the draft PR's preview on a gluten-free guide (e.g. `/destinations/rome/`, `/restaurants/gluten-free-eating-in-rome/`) and a non-gluten guide (e.g. `/destinations/crete/`), then merges.
+  - DoD: the links box and the PDF offer show on gluten-free guides only; Search Console shows impressions for `/gluten-free/` and a better position for `/gluten-free-hotels/` 4 to 8 weeks after merge; guide signups appear with `trip_pack_source` `gf-hotels-pack` and a guide's `signup_page`.
+- [ ] Audience data plan: GA4 events, Kit tags, weekly dashboard, privacy (2027-01-01)
+  - RATIONALE: owner wants to know who the site reaches (visits, signups, destinations, allergen topics, Booking clicks) lawfully, with consent, never sharing health data. See `docs/audience-data-plan.md`.
+  - HOW-TO: owner creates the GA4 custom dimensions and the `allergies` URL redaction; apply `20270101090000_newsletter_signup_audience.sql`; deploy `newsletter` + `weekly-content-plan`; merge. `KIT_TOPIC_TAGS=true` only after a lawyer's yes.
+  - DoD: GA4 DebugView shows `guide_view`, `card_download`, `search_no_result` with their parameters only after "Accept"; no facebook.com request from a `/search-results?...allergies=` page; a new confirmed signup has `dest-`/`campaign-` tags in Kit; the Monday run summary shows the audience dashboard; "Privacy: erase a subscriber" dry run returns counts only.
+- [ ] Guides stay complete without Supabase (duplicate-canonical fix, 2027-01-01)
+  - RATIONALE: 6 restaurant guides are out of Google as "duplicates" of another city's guide; Googlebot's renderer often doesn't load the article, which left an identical "Loading…" page.
+  - HOW-TO: after the owner approves: merge (deploys by itself), then request indexing for the 6 guides in Search Console.
+  - DoD: `seo_index_status` shows the 6 guides as indexed with their own canonical after Google re-crawls them (check 2 and 4 weeks after deploy).
+- [ ] Short links /go/<slug> (2026-12-31)
+  - RATIONALE: readable campaign links (go/card, go/nye-fb) that carry UTM tags, stay out of search and the sitemap, and can be repointed later. See `docs/go-links.md`.
+  - HOW-TO: owner checks the 4 slugs' destinations and UTMs in `netlify/go-links.mjs`, then merges. To add one: one line in `GO_LINKS`.
+  - DoD: on production, `curl -sI https://www.allergy-free-travel.com/go/card` shows 302, the tagged `Location` and `X-Robots-Tag: noindex, nofollow`; an unknown slug is a 404; "Short link tests" passes in the Deploy site job.
+- [ ] Privacy/legal: consent before analytics, new legal pages, quote sources (2026-12-31)
+  - RATIONALE: GA4 and the Meta Pixel loaded without consent on a health-related site; the privacy policy lacked the controller, legal bases, retention and processors; quotes had no source. See `docs/privacy-legal-audit-2026-12.md`.
+  - HOW-TO: owner fills `src/constants/legal.ts` and the [period] placeholders in `Privacy.tsx`, ideally after a lawyer's review; then merge. Optional after approval: run `supabase/manual/20261231_meta_no_worry_free.sql`.
+  - DoD: no request to googletagmanager.com or facebook.net before a choice (DevTools network tab); "Reject all" loads neither; no [placeholder] left on /privacy/, /terms/, /accessibility/.
+- [ ] Google Places: Text Search (New) for place IDs only, and every page counted (2026-12-30)
+  - RATIONALE: the legacy Text Search bills Contact and Atmosphere Data on every results page, up to 3 per query, and content-pipeline/discover-city counted those 3 pages as 1 call. An ID-only Text Search (New) request is free. See `docs/google-places-cost.md`.
+  - HOW-TO: after the owner approves: owner enables Places API (New) for the project and its key; merge; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts, `../_shared/placeChecks.ts`, `../_shared/textSearch.ts`) and discover-city (index.ts, both shared files). Watch one daily run for "search API: new".
+  - DoD: daily runs log `search API: new` and fewer paid calls; hotel-search and restaurants-search moved the same way after a week of numbers.
+- [ ] Google Places cost: checked-place registry and fewer paid fields (2026-12-30)
+  - RATIONALE: 69% of content-pipeline's December Google calls re-checked cities already scanned, and the `website` field adds Contact Data to every Details call. See `docs/google-places-cost.md`.
+  - HOW-TO: after the owner approves: merge; apply `supabase/migrations/20261230200000_place_checks.sql`; run `get_advisors(type: "security")`; deploy content-pipeline (index.ts, quality.ts, country.ts, evidence.ts and `../_shared/placeChecks.ts`), hotel-search, restaurants-search and discover-city, each with `../_shared/placeChecks.ts`. Then watch one daily run: the log line "Places: N already checked (no charge)" and new `place_checks` rows.
+  - DoD: `place_checks` fills; a repeat city run logs fewer paid calls; January's bill compared with December's. Open owner decisions: stored review text (terms), the ₪120 cap and daily quota, Text Search (New).
 
+
+- [ ] Pinterest 30-day test: 20 fresh pins, 5 a week (2026-12-30)
+  - RATIONALE: 90 days on Pinterest gave 90 impressions and 2 outbound clicks; the owner wants a fixed 4-week test on 20 pages before deciding whether Pinterest is worth more.
+  - HOW-TO: owner approves the profile/board changes and the Tokyo/Las Vegas/Rome meta fixes in `docs/pinterest-test-30-days.md`, creates the two new boards, merges the PR, then each Monday uploads `/pinterest-test/week-N.csv` (Settings > Import content) and fills `docs/pinterest-test-measurement.csv`.
+  - DoD: 20 pins live on the planned boards with `pinterest_test_w1..w4` UTMs; weekly numbers in the sheet; day-30 decision (2027-02-03) recorded here.
+- [ ] Direct Booking.com hotel links instead of searches (2026-12-28)
+  - RATIONALE: every hotel's Booking button opens a search by its name; a direct hotel page takes a reader or an AI agent straight to the hotel, with the same CJ tag.
+  - HOW-TO: owner adds the `BRAVE_SEARCH_API_KEY` repo secret, merges, then Actions -> "Booking hotel links": `lookup` with guide `rome` (14 active hotels) first, check the CSV, then scope `guides` with max_queries 500 (454 active hotels). Before the first `apply`: apply migration `20261228200000_keep_booking_hotel_links.sql`, and check one hotel-page link in CJ's Deep Link Generator. `apply` with `from_run_id` = the lookup run; undo with the rollback artifact.
+  - DoD: `high` hotels show `booking.com/hotel/...` behind the Booking button on the live guides; a CJ click on one lands on the hotel page; the next content-pipeline run leaves them in place.
 - [ ] Newsletter: confirmation reminder live + export view (2026-12-28)
   - RATIONALE: 10 pending vs 8 confirmed; owner wants one reminder 3-4 days after signup and a list he can always export and target.
   - HOW-TO: migration `20261228220000_newsletter_confirm_reminder_export.sql`, `newsletter` action `confirm_reminders`, `newsletter-reminders.yml` (daily via Site Agent), secret `NEWSLETTER_REMINDERS_LIVE=true`. Export: view `newsletter_subscribers_export`, email only `can_email` rows. Placements to build next: `docs/newsletter-growth-plan.md`.
@@ -60,6 +97,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
   - RATIONALE: fails the listing policy on `/about/#listing-policy`. Ottawa and Santiago are also thin.
   - HOW-TO: find better evidence before it is published again.
   - DoD: every place listed has a review that mentions a food allergy or diet need.
+- [ ] Gluten-free hotels pack: go live and measure (2026-12-29)
+  - RATIONALE: second lead magnet, on the page with the most Booking clicks (`/gluten-free-hotels/`, 17 in 28 days). Muse's gate decides the paid guide: 30 confirmed signups in 30 days means test selling, under 10 means stop.
+  - HOW-TO: in this order after the owner's approval: (1) apply migration `20261229210000_newsletter_gf_pack_welcome.sql`, (2) deploy `newsletter` and `newsletter-send` (both read `pack_only`), (3) merge, (4) one real signup with the box unticked and one ticked; check the PDF, the thank-you page, Kit (only the ticked one), (5) set `NEWSLETTER_POSTAL_ADDRESS`, `NEWSLETTER_REPLY_TO` and then `WELCOME_EMAILS_LIVE=true`; run Actions -> "Newsletter confirmation reminders" with dry run first. Picks: `src/data/tripPackGlutenFreeHotels.json` (when a review changes, reread it and update `summary` + `reviewHash`); email 3's hotels: `EMAIL3_HOTELS` in `newsletter/welcome-email.ts`. Test: `node --experimental-strip-types scripts/test-gf-hotels-pack.mjs`.
+  - DoD: test signups get the right confirm email, land on `/trip-pack/gluten-free-hotels/`, download 8 pages; the unticked one is not in Kit and gets the 4 welcome emails on days 0, 2, 5, 9; after 30 days the export view shows confirmed signups by `source`, and GA4 shows `trip_pack_*` with `page_source` and Booking clicks with `utm_source=gf_pack`.
 - [x] London trip pack: go live and measure (2026-12-26)
   - RATIONALE: first lead magnet; tests whether a useful PDF brings more email signups than the plain newsletter form.
   - HOW-TO: in this order after the owner's approval: (1) register `page_source` and `form` as event-scoped custom dimensions in GA4 (not retroactive), (2) apply migration `20261226080000_newsletter_trip_pack.sql`, (3) deploy the `newsletter` Edge Function, (4) merge, (5) run `supabase/manual/20261226_london_restaurant_guide_16.sql` and redeploy the site so the guide text and hub are rendered again. Then one real signup from each guide. Picks and questions: `src/data/tripPackLondon.json`; builder: `scripts/trip-pack.mjs`; test: `node --experimental-strip-types scripts/test-trip-pack.mjs`. When a review changes on a guide, reread it and update that place's `summary` and `reviewHash`.

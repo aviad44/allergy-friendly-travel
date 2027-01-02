@@ -4,7 +4,7 @@ import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MetaManager } from "@/components/MetaManager";
 import { callNewsletter } from "@/utils/newsletter";
-import { TRIP_PACK_THANKS_PATH, isTripPackPage } from "@/constants/tripPack";
+import { GF_PACK_THANKS_PATH, TRIP_PACK_THANKS_PATH, isGfPackPage, isTripPackPage } from "@/constants/tripPack";
 
 type Action = "confirm" | "unsubscribe";
 type Copy = { title: string; heading: string; intro: string; button: string; success: string };
@@ -35,6 +35,15 @@ const TRIP_PACK_COPY: Copy = {
   success: "Your email is confirmed.",
 };
 
+/** Confirm links from the gluten-free hotels pack email carry &pack=gluten-free-hotels (2026-12-29). */
+const GF_PACK_COPY: Copy = {
+  title: "Confirm your email | Allergy-Free Travel",
+  heading: "Get your gluten-free hotels PDF",
+  intro: "Confirm your email and you can download it right away.",
+  button: "Confirm and get the PDF",
+  success: "Your email is confirmed.",
+};
+
 const ERRORS: Record<string, string> = {
   invalid_token: "This link isn't valid. It may be incomplete or already replaced by a newer one.",
   expired: "This confirmation link has expired. Please sign up again to get a fresh one.",
@@ -49,7 +58,8 @@ export default function NewsletterAction({ action }: { action: Action }) {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
   const navigate = useNavigate();
-  const copy = action === "confirm" && params.get("pack") === "london" ? TRIP_PACK_COPY : COPY[action];
+  const packParam = action === "confirm" ? params.get("pack") : null;
+  const copy = packParam === "london" ? TRIP_PACK_COPY : packParam === "gluten-free-hotels" ? GF_PACK_COPY : COPY[action];
   const [status, setStatus] = useState<"idle" | "working" | "done" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -59,6 +69,10 @@ export default function NewsletterAction({ action }: { action: Action }) {
     if (result.ok) {
       if (action === "confirm" && isTripPackPage(result.trip_pack_page)) {
         navigate(`${TRIP_PACK_THANKS_PATH}?from=${result.trip_pack_page}`, { replace: true });
+        return;
+      }
+      if (action === "confirm" && isGfPackPage(result.trip_pack_page)) {
+        navigate(`${GF_PACK_THANKS_PATH}?from=${result.trip_pack_page}`, { replace: true });
         return;
       }
       setStatus("done");

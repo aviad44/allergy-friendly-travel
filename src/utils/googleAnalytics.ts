@@ -4,6 +4,7 @@
 // yet, or if an ad blocker stripped it out entirely.
 
 import { getBookingDates } from './bookingDates';
+import { getGuideContext, getLandingCampaign, type GuideTopic } from './audienceContext';
 
 declare global {
   interface Window {
@@ -39,10 +40,17 @@ export function loadAnalyticsNow() {
 // signal the site has. Mark this event as a GA4 Key event (Admin > Events >
 // find "hotel_booking_click" > toggle the star) to use it as a real
 // conversion metric for ad campaigns, instead of judging by reach/clicks alone.
+//
+// Audience plan (2027-01-01): this IS the plan's "booking_click". The name is
+// kept so GA4's history, the Key event star and ga4-report/weekly-content-plan
+// keep working. `city` comes from the guide (or search) on screen; it is
+// absent on cross-city pages (gluten-free hotels, verified hotels, chains).
 export function trackHotelBookingClick(hotelName: string, url?: string) {
+  const city = getGuideContext()?.destination;
   trackGAEvent('hotel_booking_click', {
     hotel_name: hotelName,
     link_url: url,
+    ...(city ? { city } : {}),
     // Date-picker pilot: did this click carry the visitor's stay dates?
     has_dates: getBookingDates() ? 'yes' : 'no',
   });
@@ -53,10 +61,64 @@ export function trackHotelBookingClick(hotelName: string, url?: string) {
 // hotel booking metric. In GA4, register `restaurant_name` as a custom
 // dimension (Admin > Custom definitions) to break this event down by name.
 export function trackRestaurantClick(restaurantName: string, url?: string) {
+  const city = getGuideContext()?.destination;
   trackGAEvent('restaurant_click', {
     restaurant_name: restaurantName,
     link_url: url,
+    ...(city ? { city } : {}),
   });
+}
+
+// ------------------------------------------------------------------------
+// Audience data plan (owner, 2027-01-01; docs/audience-data-plan.md).
+// Like every gtag call, these only queue in this tab until the visitor
+// accepts analytics (index.html): nothing reaches Google before consent.
+// No email address, free text or a visitor's own allergy selection is ever
+// sent. `topic` is what the guide page is about (the same fact its address
+// already tells GA4), not something the visitor told us.
+// Register `destination`, `topic`, `city`, `language`, `source_page` and
+// `campaign` as event-scoped custom dimensions in GA4 (Admin > Custom
+// definitions) before relying on them: a new dimension never applies to
+// events collected before it existed (see CLAUDE.md).
+
+/** A guide (hotel or restaurant) was viewed. Once per session per guide. */
+export function trackGuideView(slug: string, kind: 'hotels' | 'restaurants', destination: string | null, topic: GuideTopic) {
+  trackGAEventOncePerSession(
+    'guide_view',
+    { guide: slug.slice(0, 100), kind, ...(destination ? { destination } : {}), topic },
+    `guide_view_${slug}`,
+  );
+}
+
+/**
+ * The allergy card file was created and handed to the browser. `language` is
+ * the card's target language (it says where the visitor is going, not what
+ * they are allergic to). The selected allergies are NOT sent: see
+ * SEND_CARD_ALLERGENS_TO_GA4 in docs/audience-data-plan.md (needs a lawyer's
+ * view first).
+ */
+export function trackCardDownload(format: 'pdf' | 'png', language: string | null | undefined) {
+  const lang = String(language ?? '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 12);
+  trackGAEvent('card_download', { format, ...(lang ? { language: lang } : {}) });
+}
+
+/** A hotel or restaurant search found nothing to show. Destination only, never the allergies searched for. */
+export function trackSearchNoResult(destination: string, mode: 'hotels' | 'restaurants') {
+  trackGAEvent('search_no_result', { destination: destination.trim().toLowerCase().slice(0, 60), mode });
+}
+
+/** Path of the page on screen, without the query (which can carry a search's allergies). */
+function currentPagePath(): string {
+  try {
+    return window.location.pathname.slice(0, 120);
+  } catch {
+    return '';
+  }
+}
+
+/** The plan's "whatsapp_click": the WhatsApp channel link was clicked. */
+export function trackWhatsAppClick(placement: string) {
+  trackGAEvent('whatsapp_channel_click', { placement, source_page: currentPagePath() });
 }
 
 // Fires `eventName` at most once per browser session (tab-scoped
@@ -135,5 +197,8 @@ export function trackEmailSignup(source: string) {
   else if (source.startsWith('allergy-card')) form = 'allergy-card';
   else if (source === 'gluten-free') form = 'hub';
   else if (source === 'airline_policies') form = 'airlines';
-  trackGAEvent('email_signup', { form });
+  // Audience plan (2027-01-01): the page it happened on and the campaign the
+  // visitor landed from, so signups can be read by page and by source.
+  const campaign = getLandingCampaign();
+  trackGAEvent('email_signup', { form, source_page: currentPagePath(), ...(campaign ? { campaign } : {}) });
 }
