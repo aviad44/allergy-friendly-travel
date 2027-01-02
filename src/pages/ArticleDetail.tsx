@@ -21,6 +21,9 @@ import { TravelEssentials } from "@/components/TravelEssentials";
 import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
 import { tripPackPageFor } from "@/constants/tripPack";
+import { GfHotelsPackOffer } from "@/components/newsletter/GfHotelsPackOffer";
+import { GlutenFreeHubLinks } from "@/components/GlutenFreeHubLinks";
+import { isGlutenFreeGuide } from "@/utils/glutenGuide";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
 import { guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
@@ -287,6 +290,7 @@ const ArticleDetail = () => {
   const extraJsonLd = [articleJsonLd, hotelsList, faqJsonLd].filter(Boolean);
   const ctas = GUIDE_CTAS[article.slug];
   const tripPackPage = tripPackPageFor(article.slug);
+  const glutenFreeGuide = isGlutenFreeGuide(article.title, article.slug);
   // Quoted Quick answer (3 facts from the cards below), guide by guide while
   // the owner reviews each batch (src/data/evidenceGuides.ts). Falls back to
   // the generic one-paragraph answer when no excerpt qualifies.
@@ -392,9 +396,17 @@ const ArticleDetail = () => {
             <TravelEssentials city={destinationCity} kind="hotel" />
           </div>
 
+          {glutenFreeGuide && (
+            <div className="mb-10">
+              <GlutenFreeHubLinks kind="hotel" />
+            </div>
+          )}
+
           <div className="mb-10">
             {tripPackPage ? (
               <TripPackOffer page={tripPackPage} placement="end" />
+            ) : glutenFreeGuide ? (
+              <GfHotelsPackOffer page="guide" placement="end" />
             ) : (
               <NewsletterSignup source={guideNewsletterSource(article.slug, guideCities)} />
             )}

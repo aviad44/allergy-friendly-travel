@@ -105,6 +105,10 @@ jobs:
         # measured" rules, and that Meta gets no allergies (docs/audience-data-plan.md).
         run: node --experimental-strip-types scripts/test-audience.mjs
 
+      - name: Gluten-free guide tests
+        if: steps.mode.outputs.mode != 'hook'
+        run: node --experimental-strip-types scripts/test-gluten-guide.mjs
+
       - name: Build, prerender and verify canonicals
         if: steps.mode.outputs.mode != 'hook'
         run: npm run build && npm run prerender && npm run verify-seo
