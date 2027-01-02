@@ -22,7 +22,7 @@ import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 import { TripPackOffer } from "@/components/newsletter/TripPackOffer";
 import { tripPackPageFor } from "@/constants/tripPack";
 import { WhatsAppChannelLink } from "@/components/newsletter/WhatsAppChannelLink";
-import { guideNewsletterSource } from "@/utils/newsletter";
+import { guideMidNewsletterSource, guideNewsletterSource } from "@/utils/newsletter";
 import { MoreOptionsOnGoogleMaps } from "@/components/MoreOptionsOnGoogleMaps";
 import { ArticleByline } from "@/components/ArticleByline";
 import { AffiliateNotice } from "@/components/legal/AffiliateNotice";
@@ -369,6 +369,9 @@ const ArticleDetail = () => {
                 destinationName={placeName}
                 searchCity={destinationCity}
                 reviewsByHotel={reviewsByHotel}
+                afterThird={!tripPackPage && (
+                  <NewsletterSignup source={guideMidNewsletterSource(guideNewsletterSource(article.slug, guideCities))} />
+                )}
               />
               {destinationCity && <MoreOptionsOnGoogleMaps city={destinationCity} kind="hotels" />}
             </div>

@@ -5,6 +5,7 @@ import { HeroSection } from "@/components/hero/HeroSection";
 import { MetaManager } from "@/components/MetaManager";
 import { AllergyHotelsGuide } from "@/components/home/AllergyHotelsGuide";
 import { SeasonalPromo } from "@/components/home/SeasonalPromo";
+import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
 
 // Lazy load non-critical components
 const FeaturedDestinations = lazy(() => 
@@ -39,6 +40,15 @@ export default function Index() {
 
       {/* Seasonal: New Year's Eve hub until 6 Jan 2027 */}
       <SeasonalPromo />
+
+      {/* Newsletter signup near the top (2026-12-28): most ad visitors land
+          here, and before this the only form was in the footer. Right under
+          the hero once the seasonal box is gone. */}
+      <section className="px-4 py-6 sm:py-8 w-full">
+        <div className="container mx-auto max-w-2xl">
+          <NewsletterSignup source="home" />
+        </div>
+      </section>
       
       {/* Featured destinations */}
       <section className="py-10 sm:py-16 md:py-20 px-4 bg-gray-50 w-full">

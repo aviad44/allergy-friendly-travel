@@ -94,6 +94,16 @@ function toTagPart(s: string): string {
  * hotel in the guide is in one city, a hand-picked tag for multi-city pillar
  * guides ("christmas-guide"), otherwise the guide's slug.
  */
+/**
+ * Source for the signup box in the middle of a guide (after the 3rd place,
+ * 2026-12-28): the guide's own source plus "-mid", so the export list and the
+ * weekly numbers can tell it from the box at the end. Kit still gets the
+ * guide's tag (plus "guide-mid"), see kitTagsFor in the newsletter function.
+ */
+export function guideMidNewsletterSource(guideSource: string): string {
+  return `${guideSource.slice(0, TAG_MAX - 4)}-mid`;
+}
+
 export function guideNewsletterSource(slug: string, cities: Array<string | null | undefined>): string {
   if (GUIDE_TAG_OVERRIDES[slug]) return GUIDE_TAG_OVERRIDES[slug];
   const distinct = Array.from(new Set(cities.filter(Boolean).map((c) => toTagPart(c as string)))).filter(Boolean);

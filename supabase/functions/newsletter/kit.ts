@@ -63,6 +63,7 @@ export function kitTagFor(source: string | null | undefined): string {
 }
 
 const CARD_TAG = "allergy-card";
+const MID_SUFFIX = "-mid";
 
 /**
  * All Kit tags for a stored signup source. Signups from the translation card
@@ -75,6 +76,11 @@ export function kitTagsFor(source: string | null | undefined): string[] {
   const packTags = tripPackTags(source);
   if (packTags.length > 0) return packTags;
   const tag = kitTagFor(source);
+  // Box in the middle of a guide (2026-12-28): the guide's own tag, so Kit
+  // segments by city stay whole, plus one shared "guide-mid" tag.
+  if (tag.endsWith(MID_SUFFIX) && tag.length > MID_SUFFIX.length) {
+    return [kitTagFor(tag.slice(0, -MID_SUFFIX.length)), "guide-mid"];
+  }
   if (tag === CARD_TAG) return [CARD_TAG];
   if (tag.startsWith(`${CARD_TAG}-`)) return [CARD_TAG, tag];
   return [tag];
