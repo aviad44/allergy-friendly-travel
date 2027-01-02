@@ -18,6 +18,10 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 ---
 
 ## Automation reliability
+- [ ] "Support the project" $5 pilot after the allergy card (2027-01-02)
+  - RATIONALE: test whether visitors will pay voluntarily for the free card they just downloaded, with no ad spend or monthly cost.
+  - HOW-TO: owner picked PayPal (2027-01-02) and three amounts ($5 default, $10, $20). He creates three fixed-price sandbox links, then three live ones, in his own account; a test payment on the PR preview; he checks Israeli receipts with his accountant; then each `url` in `SUPPORT_TIERS` is set and the PR merged on his yes.
+  - DoD: 100 measured `support_offer_view` events; report of download sessions, views, clicks, completed payments (from the provider's report), gross and net revenue, and whether downloads or guide clicks dropped; decision to continue, change or stop.
 - [ ] Gluten-free guides link to the gluten-free hubs and the PDF (2027-01-02)
   - RATIONALE: gluten-free pages bring half the Booking clicks, but `/gluten-free-hotels/` gets them from paid social and ranks around 46 on Google; no guide linked to it or to `/gluten-free/`.
   - HOW-TO: owner reviews the draft PR's preview on a gluten-free guide (e.g. `/destinations/rome/`, `/restaurants/gluten-free-eating-in-rome/`) and a non-gluten guide (e.g. `/destinations/crete/`), then merges.
