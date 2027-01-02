@@ -63,6 +63,11 @@ Note: package.json scripts cannot be auto-updated here; use the commands above o
 
 - [x] Rome sponsored-box test (2026-12-28): cancelled the same day
   - Aviad, 2026-12-28: payment never buys entry, ranking or prominence. The box, its data file and the offer page `/for-restaurants/rome-sponsored/` were removed before any restaurant paid; the URL now answers 404.
+- [ ] Gluten-free pizza roundup for National Pizza Day, 9 Feb (2026-12-29)
+  - RATIONALE: Aviad picked it from the seasonal-content list (2026-12-29). Live by 21 Jan gives Google about three weeks before 9 Feb. Built from data already in the database, plus a one-off paid lookup for Naples and New York that Aviad approved (29 Google calls, about ₪1, 2026-12-29), since the database had no Naples place and no New York pizzeria with a gluten-free pizza review.
+  - HOW-TO: page `src/pages/destinations/GlutenFreePizza.tsx` at `/destinations/gluten-free-pizza-celiac/`, places and quotes `src/data/glutenFreePizza.ts` (stored quotes checked word for word against `restaurant_sources` on 2026-12-29; Naples and New York quotes copied from the lookup and not stored; no ratings). Clicks: GA4 `guide_cta_click` with `placement` `pizza_guide`, `?ref=pizza-guide-*`. Byline uses the site's shared `SITE_AUTHOR` (the "Team" byline question is still open).
+  - DoD: Aviad approves and merges by 21 Jan; page live and in the sitemap; indexing requested in Search Console; after 9 Feb, visits and guide clicks noted here; next January, re-check every quote and refresh.
+
 - [ ] New Year's Eve hub: go live and measure (2026-12-26)
   - RATIONALE: owner noticed there was no New Year's Eve page. Google is unlikely to rank a new page before 31 Dec, so this year's visits come from the home page box (where most Facebook ad visitors land), the Christmas markets guide box, and posts the owner shares himself. The URL has no year so it can be refreshed next December.
   - HOW-TO: page `src/pages/destinations/NewYearsEve.tsx`, cities and links `src/data/newYearsEveCities.ts` (every link is a published guide; no venue claims, no event dates or hours). Home box `src/components/home/SeasonalPromo.tsx` hides itself after 6 Jan 2027. Clicks: GA4 `guide_cta_click` with `placement` `nye_guide`, `home_seasonal` or the Christmas guide's placement, and `?ref=nye-guide-*` / `ref=home-nye` in page paths.
